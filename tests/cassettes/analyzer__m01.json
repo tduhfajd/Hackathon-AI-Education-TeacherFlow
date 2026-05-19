@@ -1,0 +1,12 @@
+{
+  "subject": "math",
+  "steps": 2,
+  "operations": ["умножение", "деление", "работа с дробями"],
+  "bloom_level": "apply",
+  "lexical_complexity": "A1",
+  "answer_form": "число",
+  "numeric_range_class": "fractions",
+  "solution_uniqueness": "unique",
+  "cefr_level": null,
+  "grammar_targets": null
+}

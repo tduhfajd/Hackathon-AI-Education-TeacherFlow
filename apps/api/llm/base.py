@@ -31,22 +31,31 @@ class LLMError(RuntimeError):
     """Raised for network, HTTP, OAuth, and schema-validation failures."""
 
 
-def render_messages(*, prompt: str, fixture_id: str) -> list[dict[str, str]]:
-    """Load `apps/api/prompts/{prompt}.md` and substitute `{fixture_id}`.
+def render_messages(
+    *,
+    prompt: str,
+    fixture_id: str,
+    variables: dict[str, str] | None = None,
+) -> list[dict[str, str]]:
+    """Load `apps/api/prompts/{prompt}.md` and substitute placeholders.
 
-    Day 1 PR #4 — prompts don't exist yet (land Day 2). Missing template
-    raises `LLMError` so live calls can't silently succeed with an empty
-    body. Real template engine (jinja, frontmatter parsing) arrives with
-    the prompts.
+    Always substitutes `{fixture_id}` for backwards compatibility with the
+    Day 1 contract. `variables` adds any other `{key}` substitutions —
+    Day 2+ prompts (analyzer, judges) need to inject the actual task text
+    via `{task_text}`, not just the fixture name. Missing keys are
+    silently left in the rendered prompt — easier to spot in a failing
+    cassette than a silently broken substitution.
     """
     path = PROMPTS_DIR / f"{prompt}.md"
     if not path.exists():
         raise LLMError(
             f"Prompt template missing at {path}. Live LLM backends require "
-            f"prompt files under apps/api/prompts/ — these land in Day 2."
+            f"prompt files under apps/api/prompts/."
         )
     template = path.read_text(encoding="utf-8")
     rendered = template.replace("{fixture_id}", fixture_id)
+    for key, value in (variables or {}).items():
+        rendered = rendered.replace("{" + key + "}", value)
     return [{"role": "user", "content": rendered}]
 
 

@@ -1,0 +1,178 @@
+"""Analyzer tests — difficulty profile extraction.
+
+Day 2 PR #11. Tests the analyzer module (which wraps LLM dispatch) and
+the AnalyzerOutput schema validation (cross-axis rules for subject
+extensions).
+
+The live closerouter call is NOT run in CI — that's what the cassette
+is for. The cassette was recorded once via a manual closerouter run and
+checked in. CI replays it with LLM_BACKEND=recorded.
+"""
+
+from __future__ import annotations
+
+import pytest
+from pydantic import ValidationError
+
+from apps.api.pipeline.analyzer import analyze, get_fixture_task_text
+from apps.api.pipeline.schemas import AnalyzerOutput
+
+
+# --- schema validation ----------------------------------------------------
+
+@pytest.mark.fast
+def test_analyzer_output_math_requires_numeric_fields() -> None:
+    """subject=math must have numeric_range_class and solution_uniqueness."""
+    with pytest.raises(ValidationError, match="numeric_range_class"):
+        AnalyzerOutput(
+            subject="math",
+            steps=2,
+            operations=["умножение"],
+            bloom_level="apply",
+            lexical_complexity="A2",
+            answer_form="число",
+            # Missing: numeric_range_class, solution_uniqueness
+        )
+
+
+@pytest.mark.fast
+def test_analyzer_output_math_rejects_english_fields() -> None:
+    """subject=math must NOT have cefr_level or grammar_targets."""
+    with pytest.raises(ValidationError, match="cefr_level"):
+        AnalyzerOutput(
+            subject="math",
+            steps=2,
+            operations=["умножение"],
+            bloom_level="apply",
+            lexical_complexity="A2",
+            answer_form="число",
+            numeric_range_class="int_0_100",
+            solution_uniqueness="unique",
+            cefr_level="A2",  # Invalid for math
+            grammar_targets=None,
+        )
+
+
+@pytest.mark.fast
+def test_analyzer_output_english_requires_cefr_and_grammar() -> None:
+    """subject=english must have cefr_level and grammar_targets."""
+    with pytest.raises(ValidationError, match="cefr_level"):
+        AnalyzerOutput(
+            subject="english",
+            steps=1,
+            operations=["перевод"],
+            bloom_level="apply",
+            lexical_complexity="A2",
+            answer_form="текст",
+            # Missing: cefr_level, grammar_targets
+        )
+
+
+@pytest.mark.fast
+def test_analyzer_output_english_rejects_math_fields() -> None:
+    """subject=english must NOT have numeric_range_class or solution_uniqueness."""
+    with pytest.raises(ValidationError, match="numeric_range_class"):
+        AnalyzerOutput(
+            subject="english",
+            steps=1,
+            operations=["перевод"],
+            bloom_level="apply",
+            lexical_complexity="A2",
+            answer_form="текст",
+            cefr_level="A2",
+            grammar_targets=["Present Simple"],
+            numeric_range_class="int_0_100",  # Invalid for english
+            solution_uniqueness=None,
+        )
+
+
+@pytest.mark.fast
+def test_analyzer_output_unknown_rejects_all_extensions() -> None:
+    """subject=unknown must have all subject-specific fields null."""
+    with pytest.raises(ValidationError, match="subject=unknown"):
+        AnalyzerOutput(
+            subject="unknown",
+            steps=1,
+            operations=["неизвестно"],
+            bloom_level="apply",
+            lexical_complexity="A2",
+            answer_form="текст",
+            numeric_range_class="int_0_100",  # Invalid for unknown
+        )
+
+
+@pytest.mark.fast
+def test_analyzer_output_valid_math() -> None:
+    """Valid math profile passes all cross-axis checks."""
+    out = AnalyzerOutput(
+        subject="math",
+        steps=2,
+        operations=["умножение", "деление"],
+        bloom_level="apply",
+        lexical_complexity="A2",
+        answer_form="число",
+        numeric_range_class="int_0_100",
+        solution_uniqueness="unique",
+        cefr_level=None,
+        grammar_targets=None,
+    )
+    assert out.subject == "math"
+    assert out.steps == 2
+
+
+@pytest.mark.fast
+def test_analyzer_output_valid_english() -> None:
+    """Valid english profile passes all cross-axis checks."""
+    out = AnalyzerOutput(
+        subject="english",
+        steps=1,
+        operations=["перевод"],
+        bloom_level="apply",
+        lexical_complexity="B1",
+        answer_form="текст",
+        cefr_level="B1",
+        grammar_targets=["Present Simple", "Past Simple"],
+        numeric_range_class=None,
+        solution_uniqueness=None,
+    )
+    assert out.subject == "english"
+    assert out.cefr_level == "B1"
+
+
+# --- analyzer module ------------------------------------------------------
+
+@pytest.mark.fast
+def test_analyze_fake_backend_loads_fixture() -> None:
+    """LLM_BACKEND=fake (default) loads the canned fixture and strips _meta."""
+    out = analyze(task_text="ignored by fake backend", fixture_id="m01")
+    assert out.subject == "math"
+    assert out.steps == 2
+    assert out.operations == ["умножение", "деление"]
+
+
+@pytest.mark.fast
+def test_get_fixture_task_text_m01() -> None:
+    """Fixture m01 has _meta.task_text for live runs."""
+    text = get_fixture_task_text("m01")
+    assert "Найдите 3/4 от числа 60" in text
+
+
+def test_analyze_recorded_backend_replays_cassette() -> None:
+    """LLM_BACKEND=recorded replays the cassette from tests/cassettes/.
+
+    Not marked `fast` — it's deterministic but exercises the full
+    render_messages → schema validation path, which is slightly heavier
+    than the fake fixture load.
+    """
+    import os
+
+    os.environ["LLM_BACKEND"] = "recorded"
+    try:
+        out = analyze(task_text="ignored by recorded backend", fixture_id="m01")
+        assert out.subject == "math"
+        assert out.steps == 2
+        # Cassette was recorded from a live closerouter run — may differ
+        # slightly from the fake fixture (that's expected; judges arbitrate).
+        assert "умножение" in out.operations or "деление" in out.operations
+    finally:
+        os.environ.pop("LLM_BACKEND", None)

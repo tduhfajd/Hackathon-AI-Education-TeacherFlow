@@ -63,8 +63,9 @@ class CloseRouterClient:
         fixture_id: str,
         schema: type[T],
         request_id: str | None = None,
+        variables: dict[str, str] | None = None,
     ) -> T:
-        messages = render_messages(prompt=prompt, fixture_id=fixture_id)
+        messages = render_messages(prompt=prompt, fixture_id=fixture_id, variables=variables)
         raw = self._post_chat(messages=messages, request_id=request_id)
         try:
             return schema.model_validate(raw)
@@ -125,12 +126,32 @@ class CloseRouterClient:
         except (KeyError, IndexError, TypeError) as exc:
             raise LLMError(f"CloseRouter response missing choices[0].message.content: {body}") from exc
 
+        content = _strip_code_fences(content)
+
         try:
             return json.loads(content)
         except json.JSONDecodeError as exc:
             raise LLMError(
                 f"CloseRouter content is not valid JSON: {content[:500]}"
             ) from exc
+
+
+def _strip_code_fences(content: str) -> str:
+    """Strip markdown code fences Claude likes to wrap JSON in.
+
+    Claude (and other chat models) routinely returns ```json\\n{...}\\n```
+    even with explicit "respond with JSON only" instructions. Stripping
+    fences here is cheaper than a retry round-trip.
+    """
+    s = content.strip()
+    if s.startswith("```"):
+        # Drop opening fence + optional language tag, then closing fence.
+        first_newline = s.find("\n")
+        if first_newline != -1:
+            s = s[first_newline + 1 :]
+        if s.endswith("```"):
+            s = s[:-3]
+    return s.strip()
 
 
 def _format_closerouter_error(resp: httpx.Response) -> str:
