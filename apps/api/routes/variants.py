@@ -1,0 +1,234 @@
+"""Variants routes — POST /variant_sets (idempotent, 202), GET /variant_sets/{id}.
+
+Day 4 PR #18. POST kicks off a fire-and-forget asyncio.Task that runs the
+full pipeline; the response returns immediately with job + set ids so the
+UI can poll `GET /generation_jobs/{id}`. GET returns the composite
+EvaluationView payload: profile + variants + per-variant verdicts +
+latest-job status.
+
+Idempotency: see `pipeline/idempotency.py`. The race between two parallel
+POSTs is handled by a UNIQUE(idempotency_key) constraint + try/except
+IntegrityError → re-select pattern.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from apps.api.auth.dependencies import get_current_user
+from apps.api.db.models import GenerationJob, User, Variant, VariantSet
+from apps.api.db.session import get_session
+from apps.api.pipeline.idempotency import compute_idempotency_key
+from apps.api.pipeline.job_runner import spawn_job
+from apps.api.routes.tasks import load_owned_task
+
+router = APIRouter(prefix="/variant_sets", tags=["variants"])
+
+
+# --- Schemas ---------------------------------------------------------------
+
+class CreateVariantSetRequest(BaseModel):
+    task_id: int
+    n_variants: int = Field(ge=2, le=10)
+    fixture_id: str = Field(min_length=1, max_length=100)
+    expected_answer: str = ""
+    params: dict[str, Any] = Field(default_factory=dict)
+
+
+class CreateVariantSetResponse(BaseModel):
+    variant_set_id: int
+    job_id: int
+    status: Literal["pending", "queued", "running", "ok", "failed", "partial"]
+    idempotent_replay: bool
+
+
+class VariantResponse(BaseModel):
+    idx: int
+    content: str
+    answer: str | None
+    judge_results_json: dict | None
+    is_locked_by_user: bool
+
+    model_config = {"from_attributes": True}
+
+
+class LatestJobResponse(BaseModel):
+    id: int
+    status: str
+    step: str | None
+    error_code: str | None
+    error_detail: str | None
+    started_at: datetime | None
+    finished_at: datetime | None
+    llm_wallclock_ms: int
+
+    model_config = {"from_attributes": True}
+
+
+class VariantSetResponse(BaseModel):
+    id: int
+    task_id: int
+    n_variants: int
+    status: str
+    created_at: datetime
+    profile: dict | None
+    variants: list[VariantResponse]
+    latest_job: LatestJobResponse | None
+
+
+# --- Helpers ---------------------------------------------------------------
+
+def _canonical_params(body: CreateVariantSetRequest) -> dict[str, Any]:
+    """Merge n_variants/fixture_id into params so the idempotency key
+    distinguishes them — otherwise two requests with different n_variants
+    would collapse onto the same key."""
+    return {
+        **body.params,
+        "n_variants": body.n_variants,
+        "fixture_id": body.fixture_id,
+        "expected_answer": body.expected_answer,
+    }
+
+
+async def _latest_job(session: AsyncSession, variant_set_id: int) -> GenerationJob | None:
+    result = await session.execute(
+        select(GenerationJob)
+        .where(GenerationJob.variant_set_id == variant_set_id)
+        .order_by(GenerationJob.id.desc())
+        .limit(1)
+    )
+    return result.scalar_one_or_none()
+
+
+# --- Routes ----------------------------------------------------------------
+
+@router.post(
+    "",
+    response_model=CreateVariantSetResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def create_variant_set(
+    body: CreateVariantSetRequest,
+    request: Request,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> CreateVariantSetResponse:
+    task = await load_owned_task(session, body.task_id, user.id)
+
+    canonical = _canonical_params(body)
+    key = compute_idempotency_key(
+        task_id=task.id, params=canonical, user_id=user.id
+    )
+
+    # Idempotent replay: same (user, task, params) → return the existing
+    # set + its latest job. UI keeps polling that job_id.
+    existing = (await session.execute(
+        select(VariantSet).where(VariantSet.idempotency_key == key)
+    )).scalar_one_or_none()
+    if existing is not None:
+        latest = await _latest_job(session, existing.id)
+        return CreateVariantSetResponse(
+            variant_set_id=existing.id,
+            job_id=latest.id if latest else 0,
+            status=existing.status,
+            idempotent_replay=True,
+        )
+
+    vs = VariantSet(
+        task_id=task.id,
+        n_variants=body.n_variants,
+        params_json=canonical,
+        policy_name="default",
+        policy_version="0.1",
+        prompt_versions_json={},
+        status="pending",
+        idempotency_key=key,
+    )
+    session.add(vs)
+    try:
+        await session.flush()  # surface UNIQUE before we add the job row
+    except IntegrityError:
+        # Lost the race: another concurrent POST inserted the same key.
+        # Roll back and serve the existing row.
+        await session.rollback()
+        existing = (await session.execute(
+            select(VariantSet).where(VariantSet.idempotency_key == key)
+        )).scalar_one_or_none()
+        if existing is None:
+            # Shouldn't happen — UNIQUE fired but row vanished.
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="idempotency race resolution failed",
+            )
+        latest = await _latest_job(session, existing.id)
+        return CreateVariantSetResponse(
+            variant_set_id=existing.id,
+            job_id=latest.id if latest else 0,
+            status=existing.status,
+            idempotent_replay=True,
+        )
+
+    job = GenerationJob(variant_set_id=vs.id, status="queued")
+    session.add(job)
+    await session.commit()
+    # Commit BEFORE spawning so the worker (its own session) can read the rows.
+
+    request_id = getattr(request.state, "request_id", None)
+    spawn_job(
+        request.app,
+        variant_set_id=vs.id,
+        job_id=job.id,
+        task_text=task.original_text,
+        expected_answer=body.expected_answer,
+        n_variants=body.n_variants,
+        fixture_id=body.fixture_id,
+        request_id=request_id,
+    )
+
+    return CreateVariantSetResponse(
+        variant_set_id=vs.id,
+        job_id=job.id,
+        status="queued",
+        idempotent_replay=False,
+    )
+
+
+@router.get("/{variant_set_id}", response_model=VariantSetResponse)
+async def get_variant_set(
+    variant_set_id: int,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> VariantSetResponse:
+    vs = (await session.execute(
+        select(VariantSet)
+        .where(VariantSet.id == variant_set_id)
+        .options(selectinload(VariantSet.variants))
+    )).scalar_one_or_none()
+    if vs is None:
+        raise HTTPException(status_code=404, detail="variant_set not found")
+
+    # Ownership via the parent task.
+    await load_owned_task(session, vs.task_id, user.id)
+
+    latest = await _latest_job(session, vs.id)
+    return VariantSetResponse(
+        id=vs.id,
+        task_id=vs.task_id,
+        n_variants=vs.n_variants,
+        status=vs.status,
+        created_at=vs.created_at,
+        profile=vs.analyzed_profile_json,
+        variants=sorted(
+            [VariantResponse.model_validate(v) for v in vs.variants],
+            key=lambda v: v.idx,
+        ),
+        latest_job=LatestJobResponse.model_validate(latest) if latest else None,
+    )

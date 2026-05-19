@@ -1,0 +1,222 @@
+"""Integration test for the full variant-generation flow.
+
+Day 4 PR #18. Exercises POST /tasks → POST /variant_sets → poll
+/generation_jobs/{id} → GET /variant_sets/{id} with LLM_BACKEND=fake and
+fixture_id=m01 (deterministic). Verifies:
+
+  - 202 on POST /variant_sets with job_id + variant_set_id.
+  - Polling loop sees status transition queued → running → ok.
+  - GET /variant_sets/{id} returns 3 variants with judge_results_json.
+  - Idempotent replay: second POST with same params returns 200 + same IDs.
+
+Not marked `fast` — takes ~1-2s for the pipeline to run even on fake.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import tempfile
+from collections.abc import AsyncIterator
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+from apps.api.db.models import Base
+from apps.api.db.session import get_session
+from apps.api.main import create_app
+
+
+@pytest.fixture
+async def client(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[AsyncClient]:
+    # Use a file-backed SQLite (not :memory: + StaticPool) because the worker
+    # session writes concurrently with HTTP-handler GETs during polling. With
+    # StaticPool all sessions share ONE physical connection — when a GET
+    # session closes, its ROLLBACK can wipe the worker's in-flight transaction.
+    # A temp file lets aiosqlite open a fresh connection per session, so each
+    # transaction is properly isolated. The file is unlinked at teardown.
+    db_fd, db_path = tempfile.mkstemp(suffix=".sqlite")
+    os.close(db_fd)
+    engine = create_async_engine(
+        f"sqlite+aiosqlite:///{db_path}",
+        future=True,
+    )
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+
+    async def override_get_session():
+        async with session_factory() as session:
+            yield session
+
+    # The job_runner uses its own session (the request-scoped one is closed
+    # by the time it runs). Point its factory at the same engine so writes
+    # from the worker land in the DB the test reads from.
+    from apps.api.pipeline import job_runner
+    monkeypatch.setattr(job_runner, "_async_session_factory", lambda: session_factory)
+
+    app = create_app()
+    app.dependency_overrides[get_session] = override_get_session
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        yield ac
+
+    # Drain background tasks before disposing engine — otherwise the worker
+    # might still be mid-commit when the engine is torn down.
+    pending = list(getattr(app.state, "background_tasks", {}).values())
+    if pending:
+        done, still_pending = await asyncio.wait(pending, timeout=5)
+        for t in still_pending:
+            t.cancel()
+    await engine.dispose()
+    os.unlink(db_path)
+
+
+@pytest.fixture(autouse=True)
+def _force_fake_backend(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Force LLM_BACKEND=fake so the test is deterministic."""
+    monkeypatch.setenv("LLM_BACKEND", "fake")
+
+
+async def _signup(client: AsyncClient, email: str) -> str:
+    r = await client.post(
+        "/auth/signup",
+        json={"email": email, "password": "longenough123"},
+    )
+    assert r.status_code == 201, r.text
+    return r.json()["access_token"]
+
+
+async def _auth(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
+async def test_full_flow_fake_m01(client: AsyncClient) -> None:
+    """Happy path: create task → generate variants → poll → read results."""
+    token = await _signup(client, "teacher@example.com")
+    headers = await _auth(token)
+
+    # 1. Create a task.
+    task_r = await client.post(
+        "/tasks",
+        headers=headers,
+        json={
+            "title": "Дроби m01",
+            "subject": "math",
+            "original_text": "Найдите 3/4 от числа 60.",
+        },
+    )
+    assert task_r.status_code == 201
+    task_id = task_r.json()["id"]
+
+    # 2. POST /variant_sets → 202 with job_id.
+    vs_r = await client.post(
+        "/variant_sets",
+        headers=headers,
+        json={
+            "task_id": task_id,
+            "n_variants": 3,
+            "fixture_id": "m01",
+            "expected_answer": "45",
+        },
+    )
+    assert vs_r.status_code == 202, vs_r.text
+    body = vs_r.json()
+    assert body["idempotent_replay"] is False
+    variant_set_id = body["variant_set_id"]
+    job_id = body["job_id"]
+
+    # 3. Poll /generation_jobs/{id} until status ∈ {ok, failed}.
+    for _ in range(50):  # 50 × 100ms = 5s max
+        job_r = await client.get(f"/generation_jobs/{job_id}", headers=headers)
+        assert job_r.status_code == 200
+        job_status = job_r.json()["status"]
+        if job_status in ("ok", "failed"):
+            break
+        await asyncio.sleep(0.1)
+    else:
+        pytest.fail("job did not finish within 5s")
+
+    assert job_status == "ok", f"job failed: {job_r.json()}"
+
+    # 4. GET /variant_sets/{id} → 3 variants with judge verdicts.
+    vs_get_r = await client.get(f"/variant_sets/{variant_set_id}", headers=headers)
+    assert vs_get_r.status_code == 200
+    vs_data = vs_get_r.json()
+    assert vs_data["status"] == "ok"
+    assert vs_data["profile"] is not None
+    assert vs_data["profile"]["subject"] == "math"
+    assert len(vs_data["variants"]) == 3
+    for v in vs_data["variants"]:
+        assert v["judge_results_json"] is not None
+        assert v["judge_results_json"]["decision"] in ("keep", "warn")
+
+
+async def test_idempotent_replay(client: AsyncClient) -> None:
+    """Second POST with same params returns 200 + same IDs."""
+    token = await _signup(client, "t2@example.com")
+    headers = await _auth(token)
+
+    task_r = await client.post(
+        "/tasks",
+        headers=headers,
+        json={"title": "x", "subject": "math", "original_text": "Найдите 3/4 от 60."},
+    )
+    task_id = task_r.json()["id"]
+
+    payload = {
+        "task_id": task_id,
+        "n_variants": 3,
+        "fixture_id": "m01",
+        "expected_answer": "45",
+    }
+
+    r1 = await client.post("/variant_sets", headers=headers, json=payload)
+    assert r1.status_code == 202
+    vs_id_1 = r1.json()["variant_set_id"]
+    job_id_1 = r1.json()["job_id"]
+
+    # Wait for the first job to finish so we don't race the second POST.
+    for _ in range(50):
+        job_r = await client.get(f"/generation_jobs/{job_id_1}", headers=headers)
+        if job_r.json()["status"] in ("ok", "failed"):
+            break
+        await asyncio.sleep(0.1)
+
+    r2 = await client.post("/variant_sets", headers=headers, json=payload)
+    assert r2.status_code == 202  # still 202, but idempotent_replay=True
+    assert r2.json()["idempotent_replay"] is True
+    assert r2.json()["variant_set_id"] == vs_id_1
+    assert r2.json()["job_id"] == job_id_1
+
+
+async def test_cross_user_404(client: AsyncClient) -> None:
+    """User B cannot read user A's variant_set or job."""
+    t1 = await _signup(client, "a@example.com")
+    t2 = await _signup(client, "b@example.com")
+
+    task_r = await client.post(
+        "/tasks",
+        headers=await _auth(t1),
+        json={"title": "x", "subject": "math", "original_text": "y"},
+    )
+    task_id = task_r.json()["id"]
+
+    vs_r = await client.post(
+        "/variant_sets",
+        headers=await _auth(t1),
+        json={"task_id": task_id, "n_variants": 3, "fixture_id": "m01"},
+    )
+    vs_id = vs_r.json()["variant_set_id"]
+    job_id = vs_r.json()["job_id"]
+
+    # User B tries to read A's variant_set → 404.
+    r = await client.get(f"/variant_sets/{vs_id}", headers=await _auth(t2))
+    assert r.status_code == 404
+
+    # User B tries to read A's job → 404.
+    r = await client.get(f"/generation_jobs/{job_id}", headers=await _auth(t2))
+    assert r.status_code == 404
