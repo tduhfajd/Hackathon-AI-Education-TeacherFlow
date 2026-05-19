@@ -10,6 +10,7 @@ Judges:
   - semantic   (PR #15): not a paraphrase? answer differs? language preserved?
 """
 
+from apps.api.pipeline.judges.difficulty import difficulty_judge
 from apps.api.pipeline.judges.structural import structural_judge
 
-__all__ = ["structural_judge"]
+__all__ = ["difficulty_judge", "structural_judge"]

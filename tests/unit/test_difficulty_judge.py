@@ -1,0 +1,162 @@
+"""DifficultyJudge tests — cognitive load comparison.
+
+Day 3 PR #14. Tests the difficulty_judge module (LLM dispatch) and the
+DifficultyJudgeOutput schema validation (pass/delta_estimate consistency).
+
+The live closerouter call is NOT run in CI — that's what the cassette is
+for. The cassette was recorded once via a manual closerouter run and
+checked in. CI replays it with LLM_BACKEND=recorded.
+"""
+
+from __future__ import annotations
+
+import pytest
+from pydantic import ValidationError
+
+from apps.api.pipeline.judges import difficulty_judge
+from apps.api.pipeline.schemas import AnalyzerOutput, DifficultyJudgeOutput
+
+
+# --- schema validation ----------------------------------------------------
+
+@pytest.mark.fast
+def test_difficulty_judge_output_pass_consistent_with_delta_zero() -> None:
+    """delta=0 → pass=true."""
+    out = DifficultyJudgeOutput(
+        delta_estimate=0,
+        pass_=True,
+        score=10,
+        reasoning="Сопоставимая сложность.",
+    )
+    assert out.pass_ is True
+    assert out.delta_estimate == 0
+
+
+@pytest.mark.fast
+def test_difficulty_judge_output_pass_consistent_with_delta_one() -> None:
+    """delta=+1 or -1 → pass=true (boundary)."""
+    out_plus = DifficultyJudgeOutput(
+        delta_estimate=1, pass_=True, score=8, reasoning="Немного сложнее."
+    )
+    out_minus = DifficultyJudgeOutput(
+        delta_estimate=-1, pass_=True, score=8, reasoning="Немного легче."
+    )
+    assert out_plus.pass_ is True
+    assert out_minus.pass_ is True
+
+
+@pytest.mark.fast
+def test_difficulty_judge_output_pass_consistent_with_delta_two() -> None:
+    """abs(delta)=2 → pass=false."""
+    out = DifficultyJudgeOutput(
+        delta_estimate=2, pass_=False, score=5, reasoning="Заметно сложнее."
+    )
+    assert out.pass_ is False
+
+
+@pytest.mark.fast
+def test_difficulty_judge_output_rejects_pass_delta_mismatch_positive() -> None:
+    """pass=true with delta=+2 is a contradiction."""
+    with pytest.raises(ValidationError, match="contradicts delta_estimate"):
+        DifficultyJudgeOutput(
+            delta_estimate=2, pass_=True, score=5, reasoning="Заметно сложнее."
+        )
+
+
+@pytest.mark.fast
+def test_difficulty_judge_output_rejects_pass_delta_mismatch_negative() -> None:
+    """pass=false with delta=0 is a contradiction."""
+    with pytest.raises(ValidationError, match="contradicts delta_estimate"):
+        DifficultyJudgeOutput(
+            delta_estimate=0, pass_=False, score=2, reasoning="Не подходит."
+        )
+
+
+@pytest.mark.fast
+def test_difficulty_judge_output_rejects_delta_out_of_range() -> None:
+    """delta_estimate must be in [-3, +3]."""
+    with pytest.raises(ValidationError):
+        DifficultyJudgeOutput(
+            delta_estimate=5, pass_=False, score=0, reasoning="Слишком большой delta."
+        )
+
+
+@pytest.mark.fast
+def test_difficulty_judge_output_alias_pass() -> None:
+    """Field 'pass' is aliased to 'pass_' for Python keyword avoidance."""
+    out = DifficultyJudgeOutput.model_validate(
+        {
+            "delta_estimate": 0,
+            "pass": True,
+            "score": 10,
+            "reasoning": "OK",
+        }
+    )
+    assert out.pass_ is True
+
+
+# --- difficulty_judge module ----------------------------------------------
+
+@pytest.mark.fast
+def test_difficulty_judge_fake_backend_loads_fixture() -> None:
+    """LLM_BACKEND=fake (default) loads the canned fixture and strips _meta."""
+    profile = AnalyzerOutput(
+        subject="math",
+        steps=2,
+        operations=["умножение", "деление"],
+        bloom_level="apply",
+        lexical_complexity="A2",
+        answer_form="число",
+        invariants=["задача на дроби", "формат: a/b от c"],
+        numeric_range_class="int_0_100",
+        solution_uniqueness="unique",
+    )
+    out = difficulty_judge(
+        reference_text="Найдите 3/4 от числа 60.",
+        variant_text="Найдите 2/5 от числа 80.",
+        reference_profile=profile,
+        fixture_id="m01",
+        variant_idx=0,
+    )
+    assert out.pass_ is True
+    assert out.delta_estimate == 0
+    assert out.score == 10
+
+
+def test_difficulty_judge_recorded_backend_replays_cassette() -> None:
+    """LLM_BACKEND=recorded replays the cassette from tests/cassettes/.
+
+    Not marked `fast` — exercises full render_messages → schema validation.
+    """
+    import os
+
+    os.environ["LLM_BACKEND"] = "recorded"
+    try:
+        profile = AnalyzerOutput(
+            subject="math",
+            steps=2,
+            operations=["умножение", "деление"],
+            bloom_level="apply",
+            lexical_complexity="A2",
+            answer_form="число",
+            invariants=[
+                "задача на нахождение дроби от числа",
+                "формат: 'найти a/b от c'",
+                "результат — целое число",
+                "числа в диапазоне 0-100",
+                "требуется два арифметических действия",
+            ],
+            numeric_range_class="int_0_100",
+            solution_uniqueness="unique",
+        )
+        out = difficulty_judge(
+            reference_text="Найдите 3/4 от числа 60.",
+            variant_text="Найдите 2/5 от числа 80.",
+            reference_profile=profile,
+            fixture_id="m01",
+            variant_idx=0,
+        )
+        assert out.pass_ is True
+        assert out.delta_estimate == 0
+    finally:
+        os.environ.pop("LLM_BACKEND", None)

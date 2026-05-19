@@ -182,3 +182,39 @@ class StructuralJudgeOutput(BaseModel):
                 "pass=false but missing_invariants is empty — must list what failed"
             )
         return self
+
+
+class DifficultyJudgeOutput(BaseModel):
+    """DifficultyJudge verdict — does the variant match the reference's cognitive load?
+
+    Plan §4.2 / methodology §3. delta_estimate is a -3..+3 ordinal scale; pass
+    is the derived `abs(delta) ≤ 1` rule. The judge complements the
+    deterministic profile-distance check by catching semantic shifts the
+    numeric axes miss (e.g. same Bloom level but added analytical step).
+    """
+
+    delta_estimate: int = Field(
+        ...,
+        ge=-3,
+        le=3,
+        description="-3=much easier, 0=comparable, +3=much harder than reference.",
+    )
+    pass_: bool = Field(..., alias="pass", description="True iff abs(delta_estimate) ≤ 1.")
+    score: int = Field(..., ge=0, le=10, description="0=different difficulty class, 10=perfect match.")
+    reasoning: str = Field(..., min_length=1, max_length=500)
+
+    model_config = {"populate_by_name": True}
+
+    @model_validator(mode="after")
+    def _check_pass_matches_delta(self) -> "DifficultyJudgeOutput":
+        # pass is fully derivable from delta_estimate, but we ask the LLM
+        # to set both so a disagreement reveals confused reasoning rather
+        # than getting silently masked.
+        expected_pass = abs(self.delta_estimate) <= 1
+        if self.pass_ != expected_pass:
+            raise ValueError(
+                f"pass={self.pass_} contradicts delta_estimate={self.delta_estimate} "
+                f"(expected pass={expected_pass} since abs(delta) "
+                f"{'<=' if expected_pass else '>'} 1)"
+            )
+        return self
