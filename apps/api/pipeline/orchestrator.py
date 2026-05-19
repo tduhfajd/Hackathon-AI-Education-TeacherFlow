@@ -1,0 +1,197 @@
+"""Pipeline orchestrator — analyzer → generator → 3 judges → voting → repair.
+
+Day 3 PR #16. Wires the full end-to-end generation pipeline. Plan §1.4 +
+§4. This is the inner-loop entry point for `make goldset` and for the
+spike notebook; the HTTP layer (Day 4+) wraps this in an asyncio.Task.
+
+Pipeline phases:
+  1. Analyzer       — extract difficulty profile + invariants from reference
+  2. Generator      — produce N variants of the reference task
+  3. Three judges   — structural (per variant) + difficulty (per variant)
+                      + semantic (set-level)
+  4. Voting         — combine judge verdicts per variant
+  5. Repair loop    — for variants flagged `repair`, regen up to MAX_RETRIES
+                      times with judge feedback in the prompt
+  6. Final assembly — return list of (variant, decision) pairs
+
+Retry budget is per-variant_set (4 total), not per-variant (would explode
+at N=10). See CLAUDE.md §5.
+
+Repair is best-effort: for Day 3 we just re-run the generator with the
+same inputs and re-judge. Day 4+ will inject the judge reasonings into the
+generator prompt so the LLM knows what to fix. For now, retries exist to
+absorb LLM nondeterminism, not to "teach" the model.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from apps.api.pipeline.analyzer import analyze
+from apps.api.pipeline.generator import generate
+from apps.api.pipeline.judges import (
+    difficulty_judge,
+    semantic_judge,
+    structural_judge,
+)
+from apps.api.pipeline.schemas import (
+    AnalyzerOutput,
+    DifficultyJudgeOutput,
+    GeneratorOutput,
+    SemanticJudgeOutput,
+    StructuralJudgeOutput,
+    VotingDecision,
+)
+from apps.api.pipeline.voting import vote_on_variant
+
+# Per CLAUDE.md §5: 4 retries per variant_set total (NOT per variant).
+MAX_REPAIR_RETRIES = 4
+
+
+@dataclass
+class PipelineResult:
+    """End-to-end output of run_pipeline: profile + variants + per-variant verdicts."""
+
+    profile: AnalyzerOutput
+    variants: GeneratorOutput
+    decisions: list[VotingDecision]
+    structural_results: list[StructuralJudgeOutput]
+    difficulty_results: list[DifficultyJudgeOutput]
+    semantic_result: SemanticJudgeOutput
+    repair_attempts: int
+
+    @property
+    def pass_rate(self) -> float:
+        """Fraction of variants with decision in {keep, warn}."""
+        if not self.decisions:
+            return 0.0
+        accepted = sum(1 for d in self.decisions if d.decision in ("keep", "warn"))
+        return accepted / len(self.decisions)
+
+
+def run_pipeline(
+    *,
+    task_text: str,
+    expected_answer: str,
+    n_variants: int,
+    fixture_id: str,
+    request_id: str | None = None,
+) -> PipelineResult:
+    """Run the full analyzer → generator → judges → voting pipeline.
+
+    `fixture_id` selects the goldset entry whose fake/recorded cassettes
+    are replayed when LLM_BACKEND is fake or recorded. For closerouter or
+    gigachat, fixture_id only affects cassette key naming.
+
+    Repair is currently a coarse re-run: if any variant flagged `repair`,
+    we re-call the generator and re-judge the whole set. Day 4+ will
+    inject judge feedback into the generator prompt for targeted repair.
+    """
+    profile = analyze(
+        task_text=task_text, fixture_id=fixture_id, request_id=request_id
+    )
+
+    variants = generate(
+        task_text=task_text,
+        expected_answer=expected_answer,
+        profile=profile,
+        n_variants=n_variants,
+        fixture_id=fixture_id,
+        request_id=request_id,
+    )
+
+    repair_attempts = 0
+    while True:
+        structural_results, difficulty_results, semantic_result = _judge_all(
+            profile=profile,
+            reference_text=task_text,
+            variants=variants,
+            fixture_id=fixture_id,
+            request_id=request_id,
+        )
+
+        is_repair_attempt = repair_attempts >= MAX_REPAIR_RETRIES
+        decisions = [
+            vote_on_variant(
+                variant_idx=v.idx,
+                structural=structural_results[v.idx],
+                difficulty=difficulty_results[v.idx],
+                semantic=semantic_result,
+                is_repair_attempt=is_repair_attempt,
+            )
+            for v in variants.variants
+        ]
+
+        needs_repair = any(d.decision == "repair" for d in decisions)
+        if not needs_repair or is_repair_attempt:
+            break
+
+        repair_attempts += 1
+        # Coarse repair for Day 3: regenerate the whole set. Targeted
+        # per-variant repair with judge feedback in the prompt is Day 4+.
+        variants = generate(
+            task_text=task_text,
+            expected_answer=expected_answer,
+            profile=profile,
+            n_variants=n_variants,
+            fixture_id=fixture_id,
+            request_id=request_id,
+        )
+
+    return PipelineResult(
+        profile=profile,
+        variants=variants,
+        decisions=decisions,
+        structural_results=structural_results,
+        difficulty_results=difficulty_results,
+        semantic_result=semantic_result,
+        repair_attempts=repair_attempts,
+    )
+
+
+def _judge_all(
+    *,
+    profile: AnalyzerOutput,
+    reference_text: str,
+    variants: GeneratorOutput,
+    fixture_id: str,
+    request_id: str | None,
+) -> tuple[
+    list[StructuralJudgeOutput],
+    list[DifficultyJudgeOutput],
+    SemanticJudgeOutput,
+]:
+    """Run all three judges. Structural + difficulty are per-variant;
+    semantic is set-level (one call for the whole GeneratorOutput).
+
+    Sequential for now — async fan-out lands when the HTTP layer (Day 4+)
+    wires this into the asyncio.Task worker.
+    """
+    structural_results = [
+        structural_judge(
+            analyzer_output=profile,
+            variant_text=v.text,
+            fixture_id=fixture_id,
+            variant_idx=v.idx,
+            request_id=request_id,
+        )
+        for v in variants.variants
+    ]
+    difficulty_results = [
+        difficulty_judge(
+            reference_text=reference_text,
+            variant_text=v.text,
+            reference_profile=profile,
+            fixture_id=fixture_id,
+            variant_idx=v.idx,
+            request_id=request_id,
+        )
+        for v in variants.variants
+    ]
+    semantic_result = semantic_judge(
+        reference_text=reference_text,
+        variants=variants,
+        fixture_id=fixture_id,
+        request_id=request_id,
+    )
+    return structural_results, difficulty_results, semantic_result

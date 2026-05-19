@@ -1,0 +1,12 @@
+{
+  "delta_estimate": 0,
+  "pass": true,
+  "score": 10,
+  "reasoning": "Оба задания: 2 шага, умножение + деление, Bloom=apply, дроби int_0_100, результат — целое число. Изменены только числа (5/6 от 42 vs 3/4 от 60). delta=0.",
+  "_meta": {
+    "fixture_id": "m01",
+    "variant_idx": 2,
+    "variant_text": "Найдите 5/6 от числа 42.",
+    "note": "Synthetic fixture mirroring v0 verdict."
+  }
+}

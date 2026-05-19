@@ -1,0 +1,309 @@
+"""Pipeline schemas — Pydantic v2 models that LLM responses validate against.
+
+Day 2 lands the AnalyzerOutput. GeneratorOutput, judge schemas, etc.
+follow on Days 3–6.
+
+Source of truth: `instructions-and-cases/docs/difficulty-methodology.md` §2.
+The analyzer extracts a difficulty profile of 5 base axes + subject-specific
+extensions (math: numeric_range_class, solution_uniqueness; english: cefr_level,
+grammar_targets).
+"""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, Field, model_validator
+
+# Source of truth for axis enums — referenced by judge schemas later.
+SUBJECTS = ("math", "english", "unknown")
+BLOOM_LEVELS = ("remember", "understand", "apply", "analyze", "evaluate", "create")
+LEXICAL_LEVELS = ("A1", "A2", "B1", "B2", "C1")
+ANSWER_FORMS = ("число", "выражение", "список", "текст", "выбор")
+NUMERIC_RANGES = (
+    "int_0_10",
+    "int_0_100",
+    "int_100_1000",
+    "fractions",
+    "decimals",
+    "negative",
+    "mixed",
+)
+SOLUTION_UNIQUENESS = ("unique", "multiple", "parametric")
+
+
+class AnalyzerOutput(BaseModel):
+    """Difficulty profile extracted by the analyzer LLM.
+
+    The 7 base fields are required for every subject. The subject-specific
+    fields (numeric_range_class, solution_uniqueness for math; cefr_level,
+    grammar_targets for english) are required for their subject and must be
+    null for the other — the cross-axis validator below enforces this so
+    we don't end up with stale english fields hanging off a math task.
+    """
+
+    subject: Literal["math", "english", "unknown"]
+    steps: int = Field(..., ge=1, le=20, description="Atomic solution steps.")
+    operations: list[str] = Field(..., min_length=1, max_length=10)
+    bloom_level: Literal["remember", "understand", "apply", "analyze", "evaluate", "create"]
+    lexical_complexity: Literal["A1", "A2", "B1", "B2", "C1"]
+    answer_form: Literal["число", "выражение", "список", "текст", "выбор"]
+    invariants: list[str] = Field(
+        ...,
+        min_length=1,
+        max_length=10,
+        description=(
+            "Plain-language invariants that must hold in every generated variant. "
+            "StructuralJudge checks these against each variant text. Example for "
+            "'Найдите 3/4 от числа 60': ['задача на нахождение дроби от числа', "
+            "'формат: найти X/Y от Z', 'единственный численный ответ']."
+        ),
+    )
+
+    # Math-specific — required if subject == 'math', null otherwise.
+    numeric_range_class: (
+        Literal["int_0_10", "int_0_100", "int_100_1000", "fractions", "decimals", "negative", "mixed"]
+        | None
+    ) = None
+    solution_uniqueness: Literal["unique", "multiple", "parametric"] | None = None
+
+    # English-specific — required if subject == 'english', null otherwise.
+    cefr_level: Literal["A1", "A2", "B1", "B2", "C1"] | None = None
+    grammar_targets: list[str] | None = None
+
+    @model_validator(mode="after")
+    def _check_subject_extensions(self) -> "AnalyzerOutput":
+        # subject=unknown means we couldn't classify — both extension blocks
+        # must be null (we can't trust either set of fields).
+        if self.subject == "math":
+            if self.numeric_range_class is None or self.solution_uniqueness is None:
+                raise ValueError(
+                    "subject=math requires numeric_range_class and solution_uniqueness"
+                )
+            if self.cefr_level is not None or self.grammar_targets is not None:
+                raise ValueError(
+                    "subject=math: cefr_level and grammar_targets must be null"
+                )
+        elif self.subject == "english":
+            if self.cefr_level is None or self.grammar_targets is None:
+                raise ValueError(
+                    "subject=english requires cefr_level and grammar_targets"
+                )
+            if self.numeric_range_class is not None or self.solution_uniqueness is not None:
+                raise ValueError(
+                    "subject=english: numeric_range_class and solution_uniqueness must be null"
+                )
+        else:  # unknown
+            if any(
+                v is not None
+                for v in (
+                    self.numeric_range_class,
+                    self.solution_uniqueness,
+                    self.cefr_level,
+                    self.grammar_targets,
+                )
+            ):
+                raise ValueError(
+                    "subject=unknown: all subject-specific fields must be null"
+                )
+        return self
+
+
+class GeneratedVariant(BaseModel):
+    """One variant in a GeneratorOutput.variants list."""
+
+    idx: int = Field(..., ge=0, le=9, description="0-indexed; plan caps N at 10.")
+    text: str = Field(..., min_length=1)
+    answer: str = Field(..., min_length=1)
+
+
+class GeneratorOutput(BaseModel):
+    """Raw output of the generator LLM — N candidate variants of one task.
+
+    Validation here is structural only (right count, indices in range,
+    no duplicate idx, no exact-text duplicates of the original). Semantic
+    quality (same difficulty? answer differs? language preserved?) is the
+    judges' job — generator output that passes this schema may still get
+    failed by the judges and that's normal.
+    """
+
+    variants: list[GeneratedVariant] = Field(..., min_length=2, max_length=10)
+
+    @model_validator(mode="after")
+    def _check_unique_indices(self) -> "GeneratorOutput":
+        idxs = [v.idx for v in self.variants]
+        if len(set(idxs)) != len(idxs):
+            raise ValueError(f"duplicate idx values in variants: {idxs}")
+        # Indices must form a contiguous 0..N-1 range — anything else
+        # signals the LLM got confused about numbering.
+        expected = set(range(len(self.variants)))
+        if set(idxs) != expected:
+            raise ValueError(
+                f"variant idx values must be 0..{len(self.variants)-1}; got {sorted(idxs)}"
+            )
+        return self
+
+
+class StructuralJudgeOutput(BaseModel):
+    """StructuralJudge verdict on whether a variant preserves task invariants.
+
+    The judge takes the analyzer's invariants[] and the variant's text, and
+    decides whether each invariant still holds. Plan §4.1: structural pass
+    is one of three votes feeding the majority rule (with DifficultyJudge
+    and SemanticJudge).
+    """
+
+    pass_: bool = Field(..., alias="pass", description="True if all invariants hold.")
+    missing_invariants: list[str] = Field(
+        default_factory=list,
+        max_length=10,
+        description="Invariants from the reference that are not preserved.",
+    )
+    extras: list[str] = Field(
+        default_factory=list,
+        max_length=10,
+        description="Structural additions in the variant not present in the reference.",
+    )
+    score: int = Field(..., ge=0, le=10, description="0=fail, 10=perfect structural match.")
+    reasoning: str = Field(..., min_length=1, max_length=500)
+
+    model_config = {"populate_by_name": True}
+
+    @model_validator(mode="after")
+    def _check_pass_consistency(self) -> "StructuralJudgeOutput":
+        # If pass=True, missing_invariants must be empty — otherwise the
+        # judge contradicts itself. Score should also be ≥7 on a pass.
+        if self.pass_ and self.missing_invariants:
+            raise ValueError(
+                "pass=true but missing_invariants is non-empty — contradiction"
+            )
+        if not self.pass_ and not self.missing_invariants:
+            raise ValueError(
+                "pass=false but missing_invariants is empty — must list what failed"
+            )
+        return self
+
+
+class DifficultyJudgeOutput(BaseModel):
+    """DifficultyJudge verdict — does the variant match the reference's cognitive load?
+
+    Plan §4.2 / methodology §3. delta_estimate is a -3..+3 ordinal scale; pass
+    is the derived `abs(delta) ≤ 1` rule. The judge complements the
+    deterministic profile-distance check by catching semantic shifts the
+    numeric axes miss (e.g. same Bloom level but added analytical step).
+    """
+
+    delta_estimate: int = Field(
+        ...,
+        ge=-3,
+        le=3,
+        description="-3=much easier, 0=comparable, +3=much harder than reference.",
+    )
+    pass_: bool = Field(..., alias="pass", description="True iff abs(delta_estimate) ≤ 1.")
+    score: int = Field(..., ge=0, le=10, description="0=different difficulty class, 10=perfect match.")
+    reasoning: str = Field(..., min_length=1, max_length=500)
+
+    model_config = {"populate_by_name": True}
+
+    @model_validator(mode="after")
+    def _check_pass_matches_delta(self) -> "DifficultyJudgeOutput":
+        # pass is fully derivable from delta_estimate, but we ask the LLM
+        # to set both so a disagreement reveals confused reasoning rather
+        # than getting silently masked.
+        expected_pass = abs(self.delta_estimate) <= 1
+        if self.pass_ != expected_pass:
+            raise ValueError(
+                f"pass={self.pass_} contradicts delta_estimate={self.delta_estimate} "
+                f"(expected pass={expected_pass} since abs(delta) "
+                f"{'<=' if expected_pass else '>'} 1)"
+            )
+        return self
+
+
+class AnswerCollision(BaseModel):
+    """One answer-collision report from SemanticJudge: variants that share an answer."""
+
+    ids: list[int] = Field(..., min_length=2, max_length=10)
+    answer: str = Field(..., min_length=1)
+
+
+class SemanticJudgeOutput(BaseModel):
+    """SemanticJudge verdict — uniqueness across all N variants.
+
+    Plan §4.3. Unlike Structural and Difficulty (per-variant), Semantic looks
+    at the whole set: are any two variants paraphrases? do any share an
+    answer? are there trivial number-substitutions? The judge runs once per
+    GeneratorOutput, not per variant.
+    """
+
+    duplicate_pairs: list[list[int]] = Field(
+        default_factory=list,
+        max_length=45,  # C(10,2) = 45 max pairs at N=10
+        description="Pairs [i, j] (i<j) where formulations match >70%.",
+    )
+    answer_collisions: list[AnswerCollision] = Field(
+        default_factory=list,
+        max_length=10,
+        description="Groups of variants sharing the same answer.",
+    )
+    trivial_copies: list[list[int]] = Field(
+        default_factory=list,
+        max_length=45,
+        description="Pairs [i, j] differing only by single-token substitution.",
+    )
+    pass_: bool = Field(..., alias="pass", description="True iff all three lists are empty.")
+    score: int = Field(..., ge=0, le=10)
+    reasoning: str = Field(..., min_length=1, max_length=500)
+
+    model_config = {"populate_by_name": True}
+
+    @model_validator(mode="after")
+    def _check_pass_consistency(self) -> "SemanticJudgeOutput":
+        any_problems = bool(
+            self.duplicate_pairs or self.answer_collisions or self.trivial_copies
+        )
+        if self.pass_ and any_problems:
+            raise ValueError(
+                "pass=true but duplicate_pairs/answer_collisions/trivial_copies non-empty"
+            )
+        if not self.pass_ and not any_problems:
+            raise ValueError(
+                "pass=false but no problems listed — must report at least one"
+            )
+        # Validate pair shape: each [i, j] must have exactly 2 distinct ints with i<j.
+        for label, pairs in (
+            ("duplicate_pairs", self.duplicate_pairs),
+            ("trivial_copies", self.trivial_copies),
+        ):
+            for pair in pairs:
+                if len(pair) != 2 or pair[0] >= pair[1]:
+                    raise ValueError(
+                        f"{label}: each pair must be [i, j] with i<j; got {pair}"
+                    )
+        return self
+
+
+VOTING_DECISIONS = ("keep", "warn", "repair", "needs_review")
+
+
+class VotingDecision(BaseModel):
+    """Per-variant verdict combining 3 judge outputs + profile distance.
+
+    Plan §4.4 voting rules:
+      - All 3 judges pass + profile pass            → keep
+      - 2/3 judges pass + profile pass/warn          → warn
+      - ≤1 judge pass (or profile fail on bloom/answer_form) → repair
+      - After max_retries on repair                  → needs_review
+
+    `decision` and `reasons` are computed in pipeline/voting.py from the
+    raw judge outputs; this model is the typed result, not a request shape.
+    """
+
+    variant_idx: int = Field(..., ge=0, le=9)
+    decision: Literal["keep", "warn", "repair", "needs_review"]
+    pass_count: int = Field(..., ge=0, le=3, description="How many of the 3 judges passed.")
+    reasons: list[str] = Field(
+        default_factory=list,
+        max_length=10,
+        description="Human-readable reasons (joined judge reasonings) for UI display.",
+    )

@@ -1,0 +1,213 @@
+"""Parser tests — txt/pdf/docx → ParsedDoc.
+
+All fast (no network, no DB). Fixtures generated in-test rather than
+committed as binary blobs:
+  - keeps the repo grep-able
+  - guarantees fixtures match the library versions we actually run
+  - lets us assert on inputs we ourselves wrote (no surprise content)
+
+PDFs are generated via pypdf since it's already a dependency (the
+"write" side of the library is rarely used but reliable for tiny synthetic
+docs). DOCX via python-docx.
+"""
+
+from __future__ import annotations
+
+from io import BytesIO
+
+import pytest
+from docx import Document
+from pypdf import PdfWriter
+
+from apps.api.pipeline.parser import (
+    ParsedDoc,
+    ParserError,
+    UnsupportedMimeTypeError,
+    parse,
+)
+
+DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+
+def _make_docx(paragraphs: list[str]) -> bytes:
+    doc = Document()
+    for p in paragraphs:
+        doc.add_paragraph(p)
+    buf = BytesIO()
+    doc.save(buf)
+    return buf.getvalue()
+
+
+def _make_blank_pdf(n_pages: int) -> bytes:
+    """Build an N-page PDF with blank pages.
+
+    pypdf's text extraction returns None/empty for these — fine for testing
+    page_count and the corrupt-PDF branch, not for testing text content.
+    For text-content tests we use a hand-rolled minimal PDF below.
+    """
+    writer = PdfWriter()
+    for _ in range(n_pages):
+        writer.add_blank_page(width=595, height=842)  # A4
+    buf = BytesIO()
+    writer.write(buf)
+    return buf.getvalue()
+
+
+# A hand-rolled single-page PDF with one extractable text run.
+# Built once via reportlab in a scratch session; checked-in here as a
+# bytes literal so we don't pull reportlab into deps just for tests.
+_PDF_WITH_TEXT = (
+    b"%PDF-1.4\n"
+    b"1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
+    b"2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
+    b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]"
+    b"/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n"
+    b"4 0 obj<</Length 44>>stream\n"
+    b"BT /F1 24 Tf 100 700 Td (Hello World) Tj ET\n"
+    b"endstream endobj\n"
+    b"5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n"
+    b"xref\n0 6\n"
+    b"0000000000 65535 f\n"
+    b"0000000009 00000 n\n"
+    b"0000000052 00000 n\n"
+    b"0000000098 00000 n\n"
+    b"0000000183 00000 n\n"
+    b"0000000273 00000 n\n"
+    b"trailer<</Size 6/Root 1 0 R>>\n"
+    b"startxref\n330\n%%EOF\n"
+)
+
+
+# --- mime dispatch --------------------------------------------------------
+
+@pytest.mark.fast
+def test_unsupported_mime_raises() -> None:
+    with pytest.raises(UnsupportedMimeTypeError):
+        parse(b"\x89PNG\r\n", "image/png")
+
+
+@pytest.mark.fast
+def test_unsupported_mime_message_lists_supported() -> None:
+    """Error message must guide the user to a valid type."""
+    with pytest.raises(UnsupportedMimeTypeError, match="text/plain"):
+        parse(b"x", "application/octet-stream")
+
+
+# --- txt ------------------------------------------------------------------
+
+@pytest.mark.fast
+def test_parse_txt_basic() -> None:
+    doc = parse(b"Reshite uravnenie: x + 5 = 12", "text/plain")
+    assert isinstance(doc, ParsedDoc)
+    assert doc.source_type == "text"
+    assert doc.text == "Reshite uravnenie: x + 5 = 12"
+    assert doc.char_count == 29
+    assert doc.page_count is None
+
+
+@pytest.mark.fast
+def test_parse_txt_strips_nul_bytes() -> None:
+    """NUL bytes break Postgres TEXT; must be stripped silently."""
+    doc = parse(b"a\x00b\x00c", "text/plain")
+    assert doc.text == "abc"
+
+
+@pytest.mark.fast
+def test_parse_txt_collapses_blank_lines() -> None:
+    """3+ blank lines → exactly 2 (preserve paragraph boundaries, kill noise)."""
+    raw = b"para one\n\n\n\n\npara two\n\n\n\npara three"
+    doc = parse(raw, "text/plain")
+    assert doc.text == "para one\n\npara two\n\npara three"
+
+
+@pytest.mark.fast
+def test_parse_txt_preserves_intra_paragraph_spacing() -> None:
+    """Math worksheets use whitespace meaningfully — don't squash it."""
+    doc = parse(b"x  =  2", "text/plain")
+    assert doc.text == "x  =  2"
+
+
+@pytest.mark.fast
+def test_parse_txt_rstrips_lines() -> None:
+    doc = parse(b"line one   \nline two\t\t", "text/plain")
+    assert doc.text == "line one\nline two"
+
+
+@pytest.mark.fast
+def test_parse_txt_handles_cyrillic_utf8() -> None:
+    doc = parse("Реши: x + 5 = 12".encode("utf-8"), "text/plain")
+    assert "Реши" in doc.text
+
+
+@pytest.mark.fast
+def test_parse_txt_invalid_utf8_replaces_not_raises() -> None:
+    """A stray byte in a worksheet shouldn't 500 the upload."""
+    doc = parse(b"good\xffbad", "text/plain")
+    assert "good" in doc.text
+    assert "bad" in doc.text
+
+
+@pytest.mark.fast
+def test_parse_txt_empty_input() -> None:
+    doc = parse(b"", "text/plain")
+    assert doc.text == ""
+    assert doc.char_count == 0
+
+
+# --- pdf ------------------------------------------------------------------
+
+@pytest.mark.fast
+def test_parse_pdf_extracts_text_and_page_count() -> None:
+    doc = parse(_PDF_WITH_TEXT, "application/pdf")
+    assert doc.source_type == "pdf"
+    assert doc.page_count == 1
+    assert "Hello World" in doc.text
+
+
+@pytest.mark.fast
+def test_parse_pdf_multipage_blank_counts_pages() -> None:
+    """Blank pages should still count — image-only PDFs are a valid input."""
+    data = _make_blank_pdf(3)
+    doc = parse(data, "application/pdf")
+    assert doc.source_type == "pdf"
+    assert doc.page_count == 3
+
+
+@pytest.mark.fast
+def test_parse_pdf_corrupt_raises_parser_error() -> None:
+    with pytest.raises(ParserError, match="corrupt PDF"):
+        parse(b"not a pdf at all", "application/pdf")
+
+
+# --- docx -----------------------------------------------------------------
+
+@pytest.mark.fast
+def test_parse_docx_extracts_paragraphs() -> None:
+    data = _make_docx(["First paragraph.", "Second paragraph."])
+    doc = parse(data, DOCX_MIME)
+    assert doc.source_type == "docx"
+    assert doc.page_count is None
+    assert doc.text == "First paragraph.\n\nSecond paragraph."
+
+
+@pytest.mark.fast
+def test_parse_docx_cyrillic() -> None:
+    data = _make_docx(["Реши уравнение", "x + 5 = 12"])
+    doc = parse(data, DOCX_MIME)
+    assert "Реши уравнение" in doc.text
+    assert "x + 5 = 12" in doc.text
+
+
+@pytest.mark.fast
+def test_parse_docx_corrupt_raises_parser_error() -> None:
+    with pytest.raises(ParserError, match="corrupt DOCX"):
+        parse(b"not a docx", DOCX_MIME)
+
+
+@pytest.mark.fast
+def test_parse_docx_empty_doc_returns_empty_text() -> None:
+    """A docx with zero paragraphs is structurally valid — return empty text,
+    don't raise. The route layer can reject empty payloads if it wants."""
+    data = _make_docx([])
+    doc = parse(data, DOCX_MIME)
+    assert doc.text == ""

@@ -1,0 +1,99 @@
+"""Analyzer — extracts difficulty profile from a single task.
+
+Day 2 deliverable. Wraps the LLM call so callers pass `task_text` directly
+instead of constructing prompts themselves. The schema validation
+(AnalyzerOutput cross-axis rules) catches the common subject-extension
+mistakes the LLM makes — e.g. setting `numeric_range_class` on an english
+task — and on live backends the retry-on-validation loop in
+CloseRouterClient takes one more shot before raising.
+
+Backend selection:
+  - LLM_BACKEND=closerouter — used for Day 3-7 prompt iteration
+  - LLM_BACKEND=recorded    — used by goldset gate in CI when no key
+  - LLM_BACKEND=fake        — default; reads the canned fixture
+  - LLM_BACKEND=gigachat    — production hot-path (Day 1+ work, plan D10)
+
+The fixture loaded under LLM_BACKEND=fake includes a `_meta` block we
+strip before validation — it carries provenance (source_fixture, task_text,
+expected_answer) that helps debugging but isn't part of the schema.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+
+from apps.api.llm.base import LLMError
+from apps.api.llm.closerouter_client import CloseRouterClient
+from apps.api.llm.fake_client import FakeLLMClient
+from apps.api.llm.recorded_client import RecordedLLMClient
+from apps.api.pipeline.schemas import AnalyzerOutput
+
+PROMPT_NAME = "analyzer"
+FIXTURES_DIR = Path(__file__).resolve().parent.parent / "prompts" / "fixtures" / PROMPT_NAME
+
+
+def analyze(*, task_text: str, fixture_id: str, request_id: str | None = None) -> AnalyzerOutput:
+    """Run the analyzer on `task_text` and return a validated profile.
+
+    `fixture_id` is the cassette/fixture key — for live backends it's
+    used to name the recorded response and trace logs; for fake/recorded
+    backends it's the lookup key.
+    """
+    backend = os.environ.get("LLM_BACKEND", "fake")
+
+    if backend == "fake":
+        # Static fixture — _meta is strippable provenance.
+        return _load_fixture(fixture_id)
+
+    if backend == "recorded":
+        client = RecordedLLMClient()
+        return client.call(
+            prompt=PROMPT_NAME,
+            fixture_id=fixture_id,
+            schema=AnalyzerOutput,
+            request_id=request_id,
+        )
+
+    if backend == "closerouter":
+        client = CloseRouterClient()
+        return client.call(
+            prompt=PROMPT_NAME,
+            fixture_id=fixture_id,
+            schema=AnalyzerOutput,
+            request_id=request_id,
+            variables={"task_text": task_text},
+        )
+
+    if backend == "gigachat":
+        # Wired Day 3+ — plan D10.
+        raise NotImplementedError(
+            "gigachat backend for analyzer is Day 3+ work — use closerouter for dev iteration."
+        )
+
+    raise LLMError(f"unknown LLM_BACKEND: {backend!r}")
+
+
+def _load_fixture(fixture_id: str) -> AnalyzerOutput:
+    path = FIXTURES_DIR / f"{fixture_id}.json"
+    if not path.exists():
+        raise LLMError(
+            f"Analyzer fixture missing: {path}. Available fixtures: "
+            f"{sorted(p.stem for p in FIXTURES_DIR.glob('*.json'))}"
+        )
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    raw.pop("_meta", None)
+    return AnalyzerOutput.model_validate(raw)
+
+
+def get_fixture_task_text(fixture_id: str) -> str:
+    """Pull `_meta.task_text` from a fake fixture — used by the eval script."""
+    path = FIXTURES_DIR / f"{fixture_id}.json"
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    text = (raw.get("_meta") or {}).get("task_text")
+    if not text:
+        raise LLMError(
+            f"Fixture {fixture_id} missing _meta.task_text — required for live runs."
+        )
+    return text

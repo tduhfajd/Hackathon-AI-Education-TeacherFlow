@@ -1,0 +1,14 @@
+{
+  "variants": [
+    {"idx": 0, "text": "Найдите 2/5 от числа 80.", "answer": "32"},
+    {"idx": 1, "text": "Найдите 3/8 от числа 56.", "answer": "21"},
+    {"idx": 2, "text": "Найдите 5/6 от числа 42.", "answer": "35"}
+  ],
+  "_meta": {
+    "source_fixture": "docs/goldset/math/m01-fractions-mult.yaml",
+    "original_task": "Найдите 3/4 от числа 60.",
+    "original_answer": "45",
+    "n_variants": 3,
+    "note": "Recorded from closerouter (Claude Sonnet 4.6) on 2026-05-19. All variants preserve profile (find X/Y of Z, 2 steps, int_0_100) but produce different answers (32, 21, 35 vs original 45)."
+  }
+}
