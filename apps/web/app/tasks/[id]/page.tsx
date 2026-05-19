@@ -1,40 +1,241 @@
 "use client";
 
+import * as React from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 
 import { useAuthGuard } from "@/components/auth/use-auth-guard";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { VariantCard } from "@/components/variants/variant-card";
+import { useGenerationFlow } from "@/components/variants/use-generation-flow";
+import {
+  ApiError,
+  tasks as tasksApi,
+  type Task,
+} from "@/lib/api-client";
+
+// Day 5: fixture_id is hard-pinned to a goldset entry so the fake backend
+// returns deterministic variants. Day 6+ derives this from task_text or
+// switches to a live LLM backend.
+const FIXTURE_BY_SUBJECT: Record<string, string> = {
+  math: "m01",
+  english: "e01",
+};
 
 export default function TaskDetailPage() {
-  const state = useAuthGuard();
-  const params = useParams();
+  const authState = useAuthGuard();
+  const params = useParams<{ id: string }>();
+  const taskId = Number(params.id);
 
-  if (state.kind === "loading") {
+  if (authState.kind === "loading") {
     return (
       <main className="flex min-h-screen items-center justify-center text-muted-foreground">
         Загрузка…
       </main>
     );
   }
-  if (state.kind === "unauthed") return null;
+  if (authState.kind === "unauthed") return null;
+
+  if (!Number.isFinite(taskId)) {
+    return (
+      <main className="container mx-auto max-w-4xl px-6 py-10">
+        <p className="text-sm text-destructive">Некорректный идентификатор.</p>
+      </main>
+    );
+  }
 
   return (
-    <main className="container mx-auto max-w-4xl px-6 py-10">
-      <div className="mb-6">
-        <Link href="/dashboard">
-          <Button variant="ghost" size="sm">
-            ← Назад к списку
-          </Button>
-        </Link>
-      </div>
-
-      <div className="rounded-lg border bg-muted/30 p-8 text-center">
-        <p className="text-sm text-muted-foreground">
-          Страница задания #{params.id} появится в PR #21 (EvaluationView с
-          поллингом генерации).
-        </p>
-      </div>
+    <main className="container mx-auto max-w-5xl px-6 py-10">
+      <Link href="/dashboard">
+        <Button variant="ghost" size="sm" className="-ml-3">
+          ← Назад к списку
+        </Button>
+      </Link>
+      <TaskDetailBody taskId={taskId} />
     </main>
+  );
+}
+
+function TaskDetailBody({ taskId }: { taskId: number }) {
+  const [task, setTask] = React.useState<Task | null>(null);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const t = await tasksApi.get(taskId);
+        if (!cancelled) setTask(t);
+      } catch (err) {
+        if (cancelled) return;
+        const msg =
+          err instanceof ApiError
+            ? err.message
+            : "Не удалось загрузить задание.";
+        setLoadError(msg);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [taskId]);
+
+  if (loadError) {
+    return (
+      <p className="mt-6 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        {loadError}
+      </p>
+    );
+  }
+  if (task === null) {
+    return (
+      <p className="mt-6 text-sm text-muted-foreground">Загрузка задания…</p>
+    );
+  }
+
+  return (
+    <div className="mt-4 space-y-8">
+      <ReferenceCard task={task} />
+      <GenerationSection task={task} />
+    </div>
+  );
+}
+
+function ReferenceCard({ task }: { task: Task }) {
+  return (
+    <section className="rounded-lg border bg-card p-6">
+      <h1 className="text-2xl font-semibold tracking-tight">{task.title}</h1>
+      <p className="mt-1 text-xs uppercase tracking-wide text-muted-foreground">
+        Эталон
+      </p>
+      <p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed">
+        {task.original_text}
+      </p>
+    </section>
+  );
+}
+
+function GenerationSection({ task }: { task: Task }) {
+  const [nVariants, setNVariants] = React.useState(3);
+  const { state, start } = useGenerationFlow();
+
+  const fixture = FIXTURE_BY_SUBJECT[task.subject] ?? "m01";
+
+  const onGenerate = () => {
+    void start({
+      task_id: task.id,
+      n_variants: nVariants,
+      fixture_id: fixture,
+    });
+  };
+
+  return (
+    <section className="space-y-6">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h2 className="text-xl font-semibold">Сгенерированные варианты</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Анализатор + 3 LLM-судьи проверят каждый вариант по сложности,
+            структуре и уникальности.
+          </p>
+        </div>
+        <div className="flex items-end gap-3">
+          <div className="space-y-1">
+            <Label htmlFor="n_variants" className="text-xs">
+              Количество
+            </Label>
+            <Select
+              id="n_variants"
+              value={String(nVariants)}
+              onChange={(e) => setNVariants(Number(e.target.value))}
+              disabled={state.kind === "starting" || state.kind === "polling"}
+              className="w-24"
+            >
+              {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <Button
+            onClick={onGenerate}
+            disabled={state.kind === "starting" || state.kind === "polling"}
+          >
+            {state.kind === "ready" ? "Сгенерировать ещё" : "Сгенерировать"}
+          </Button>
+        </div>
+      </header>
+
+      <GenerationStatus state={state} />
+      <GenerationResult state={state} />
+    </section>
+  );
+}
+
+function GenerationStatus({
+  state,
+}: {
+  state: ReturnType<typeof useGenerationFlow>["state"];
+}) {
+  if (state.kind === "idle") return null;
+  if (state.kind === "error") {
+    return (
+      <p
+        role="alert"
+        className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive"
+      >
+        {state.message}
+      </p>
+    );
+  }
+  if (state.kind === "ready") {
+    const elapsed = state.variantSet.latest_job?.llm_wallclock_ms;
+    return (
+      <p className="text-xs text-muted-foreground">
+        Готово{elapsed ? ` за ${(elapsed / 1000).toFixed(1)} с` : ""}.
+      </p>
+    );
+  }
+  // starting | polling
+  const statusLabel =
+    state.kind === "starting"
+      ? "Запускаем генерацию…"
+      : `Генерация: ${state.job?.status ?? "queued"}${state.job?.step ? ` (${state.job.step})` : ""}`;
+  return (
+    <div className="flex items-center gap-3 rounded-md bg-muted/40 px-4 py-3 text-sm">
+      <span
+        aria-hidden
+        className="inline-block h-2 w-2 animate-pulse rounded-full bg-primary"
+      />
+      <span>{statusLabel}</span>
+    </div>
+  );
+}
+
+function GenerationResult({
+  state,
+}: {
+  state: ReturnType<typeof useGenerationFlow>["state"];
+}) {
+  if (state.kind !== "ready") return null;
+  const { variantSet } = state;
+
+  if (variantSet.variants.length === 0) {
+    return (
+      <p className="rounded-md bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+        Пайплайн отработал, но не вернул вариантов.
+      </p>
+    );
+  }
+
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      {variantSet.variants.map((v) => (
+        <VariantCard key={v.idx} variant={v} />
+      ))}
+    </div>
   );
 }

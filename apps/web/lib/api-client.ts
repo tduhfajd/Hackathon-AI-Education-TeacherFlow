@@ -136,3 +136,115 @@ export const tasks = {
   get: (id: number) => apiGet<Task>(`/tasks/${id}`),
   create: (body: CreateTaskRequest) => apiPost<Task>("/tasks", body),
 };
+
+// --- Variant sets + generation jobs ---------------------------------------
+
+export type VariantSetStatus =
+  | "pending"
+  | "queued"
+  | "running"
+  | "ok"
+  | "failed"
+  | "partial";
+
+export type VotingDecision = "keep" | "warn" | "repair" | "needs_review";
+
+export interface StructuralVerdict {
+  pass: boolean;
+  missing_invariants: string[];
+  extras: string[];
+  score: number;
+  reasoning: string;
+}
+
+export interface DifficultyVerdict {
+  pass: boolean;
+  delta_estimate: number;
+  score: number;
+  reasoning: string;
+}
+
+export interface SemanticVerdict {
+  pass: boolean;
+  duplicate_pairs: number[][];
+  answer_collisions: { ids: number[]; answer: string }[];
+  trivial_copies: number[][];
+  score: number;
+  reasoning: string;
+}
+
+export interface VariantJudgeResults {
+  structural: StructuralVerdict;
+  difficulty: DifficultyVerdict;
+  semantic: SemanticVerdict;
+  decision: VotingDecision;
+  pass_count: number;
+  reasons: string[];
+}
+
+export interface VariantPayload {
+  idx: number;
+  content: string;
+  answer: string | null;
+  judge_results_json: VariantJudgeResults | null;
+  is_locked_by_user: boolean;
+}
+
+export interface LatestJob {
+  id: number;
+  status: string;
+  step: string | null;
+  error_code: string | null;
+  error_detail: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  llm_wallclock_ms: number;
+}
+
+export interface VariantSet {
+  id: number;
+  task_id: number;
+  n_variants: number;
+  status: VariantSetStatus;
+  created_at: string;
+  profile: Record<string, unknown> | null;
+  variants: VariantPayload[];
+  latest_job: LatestJob | null;
+}
+
+export interface CreateVariantSetRequest {
+  task_id: number;
+  n_variants: number;
+  fixture_id: string;
+  expected_answer?: string;
+  params?: Record<string, unknown>;
+}
+
+export interface CreateVariantSetResponse {
+  variant_set_id: number;
+  job_id: number;
+  status: VariantSetStatus;
+  idempotent_replay: boolean;
+}
+
+export interface GenerationJob {
+  id: number;
+  variant_set_id: number;
+  status: string;
+  step: string | null;
+  error_code: string | null;
+  error_detail: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  llm_wallclock_ms: number;
+}
+
+export const variantSets = {
+  create: (body: CreateVariantSetRequest) =>
+    apiPost<CreateVariantSetResponse>("/variant_sets", body),
+  get: (id: number) => apiGet<VariantSet>(`/variant_sets/${id}`),
+};
+
+export const generationJobs = {
+  get: (id: number) => apiGet<GenerationJob>(`/generation_jobs/${id}`),
+};
