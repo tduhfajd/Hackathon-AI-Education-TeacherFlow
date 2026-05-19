@@ -1,6 +1,12 @@
 "use client";
 
+import * as React from "react";
+
 import { LogoutButton, useAuthGuard } from "@/components/auth/use-auth-guard";
+import { TaskCreateForm } from "@/components/tasks/task-create-form";
+import { TaskList } from "@/components/tasks/task-list";
+import { Button } from "@/components/ui/button";
+import { ApiError, tasks as tasksApi, type Task } from "@/lib/api-client";
 
 export default function DashboardPage() {
   const state = useAuthGuard();
@@ -25,9 +31,68 @@ export default function DashboardPage() {
         </div>
         <LogoutButton />
       </header>
-      <section className="mt-10 rounded-lg border bg-muted/30 p-6 text-sm text-muted-foreground">
-        Список заданий и форма создания появятся в PR #20.
-      </section>
+
+      <DashboardBody />
     </main>
+  );
+}
+
+function DashboardBody() {
+  const [items, setItems] = React.useState<Task[] | null>(null);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
+  const [creating, setCreating] = React.useState(false);
+
+  const reload = React.useCallback(async () => {
+    setLoadError(null);
+    try {
+      const list = await tasksApi.list();
+      setItems(list);
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : "Не удалось загрузить список заданий.";
+      setLoadError(msg);
+      setItems([]);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  return (
+    <section className="mt-10 space-y-6">
+      {!creating && (
+        <div className="flex justify-end">
+          <Button onClick={() => setCreating(true)}>+ Новое задание</Button>
+        </div>
+      )}
+
+      {creating && (
+        <TaskCreateForm
+          onCancel={() => setCreating(false)}
+          onCreated={() => {
+            setCreating(false);
+            void reload();
+          }}
+        />
+      )}
+
+      {loadError && (
+        <p
+          role="alert"
+          className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        >
+          {loadError}
+        </p>
+      )}
+
+      {items === null ? (
+        <p className="text-sm text-muted-foreground">Загрузка заданий…</p>
+      ) : (
+        <TaskList tasks={items} />
+      )}
+    </section>
   );
 }
