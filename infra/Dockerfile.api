@@ -1,0 +1,26 @@
+FROM python:3.12-slim
+
+WORKDIR /app
+
+# System dependencies for psycopg2 + future WeasyPrint (Day 8)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc \
+    libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Python deps before app copy for better layer caching
+COPY pyproject.toml ./
+RUN pip install --no-cache-dir -e ".[dev]"
+
+# Application code (mounted as volume in compose for hot-reload)
+COPY apps/ ./apps/
+COPY scripts/ ./scripts/
+COPY alembic.ini ./
+
+# Entrypoint
+COPY infra/docker-entrypoint.sh ./infra/
+RUN chmod +x ./infra/docker-entrypoint.sh
+
+EXPOSE 8000
+
+CMD ["/app/infra/docker-entrypoint.sh"]

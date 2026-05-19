@@ -1,0 +1,68 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: teacherflow-postgres
+    environment:
+      POSTGRES_USER: teacherflow
+      POSTGRES_PASSWORD: teacherflow_dev_password
+      POSTGRES_DB: teacherflow
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U teacherflow"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: teacherflow-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.api
+    container_name: teacherflow-api
+    environment:
+      DATABASE_URL: postgresql+asyncpg://teacherflow:teacherflow_dev_password@postgres:5432/teacherflow
+      ALEMBIC_DATABASE_URL: postgresql://teacherflow:teacherflow_dev_password@postgres:5432/teacherflow
+      REDIS_URL: redis://redis:6379/0
+      API_PORT: 8000
+      CORS_ORIGINS: http://localhost:3000,http://localhost:8080
+      LLM_BACKEND: fake
+    env_file:
+      - ../.env
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ../apps/api:/app/apps/api
+      - ../tests:/app/tests
+      - ../scripts:/app/scripts
+    command: /app/infra/docker-entrypoint.sh
+
+  nginx:
+    image: nginx:1.25-alpine
+    container_name: teacherflow-nginx
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/teacherflow.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - api
+
+volumes:
+  postgres_data:

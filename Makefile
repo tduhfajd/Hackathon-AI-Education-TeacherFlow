@@ -41,9 +41,9 @@ logs: ## Tail logs of all compose services
 	@docker compose -f infra/docker-compose.yml logs -f --tail=100
 
 .PHONY: seed
-seed: ## Run Alembic migrations + seed policies (Day 1 PR #5 work)
+seed: ## Run Alembic migrations + seed policies (alembic.ini is at repo root)
 	@if [ -f apps/api/seed/policies.py ]; then \
-		alembic -c apps/api/db/alembic.ini upgrade head && \
+		alembic upgrade head && \
 		$(PYTHON) -m apps.api.seed.policies; \
 	else \
 		echo "seed not wired yet — Day 1 PR #5 work."; \
