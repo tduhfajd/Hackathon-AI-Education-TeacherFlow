@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>{{ title }}</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 20mm 18mm;
+      @bottom-right {
+        content: "стр. " counter(page) " / " counter(pages);
+        font-family: "DejaVu Sans", sans-serif;
+        font-size: 9pt;
+        color: #888;
+      }
+      @bottom-left {
+        content: "TeacherFlow · policy {{ policy_version }}";
+        font-family: "DejaVu Sans", sans-serif;
+        font-size: 9pt;
+        color: #888;
+      }
+    }
+
+    body {
+      font-family: "DejaVu Sans", "Liberation Sans", sans-serif;
+      font-size: 11pt;
+      line-height: 1.5;
+      color: #1a1a1a;
+    }
+
+    header {
+      border-bottom: 2px solid #1a1a1a;
+      padding-bottom: 8mm;
+      margin-bottom: 8mm;
+    }
+
+    h1 {
+      font-size: 18pt;
+      margin: 0 0 4mm 0;
+    }
+
+    .subject-tag {
+      display: inline-block;
+      background: #e5e7eb;
+      padding: 1mm 3mm;
+      border-radius: 3mm;
+      font-size: 9pt;
+      text-transform: uppercase;
+      letter-spacing: 0.5pt;
+    }
+
+    .variant {
+      page-break-inside: avoid;
+      margin-bottom: 10mm;
+      padding-bottom: 6mm;
+      border-bottom: 1px dashed #ccc;
+    }
+
+    .variant-header {
+      font-weight: bold;
+      font-size: 12pt;
+      margin-bottom: 3mm;
+    }
+
+    .formula {
+      font-family: "DejaVu Serif", serif;
+      font-style: italic;
+      padding: 1mm 2mm;
+      background: #f3f4f6;
+      border-radius: 1mm;
+    }
+
+    .diagram {
+      margin: 4mm 0;
+      text-align: center;
+    }
+
+    .answer-section {
+      page-break-before: always;
+    }
+
+    .answer-section h2 {
+      font-size: 14pt;
+      border-bottom: 1px solid #1a1a1a;
+      padding-bottom: 2mm;
+    }
+
+    .answer {
+      margin-bottom: 4mm;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>{{ title }}</h1>
+    <span class="subject-tag">{{ subject }}</span>
+  </header>
+
+  <main>
+    {% for v in variants %}
+    <section class="variant">
+      <div class="variant-header">Вариант {{ v.idx }}</div>
+      <div class="content">{{ v.content | safe }}</div>
+    </section>
+    {% endfor %}
+  </main>
+
+  <section class="answer-section">
+    <h2>Ответы</h2>
+    {% for v in variants %}
+    <div class="answer">
+      <strong>Вариант {{ v.idx }}:</strong> {{ v.answer | safe }}
+    </div>
+    {% endfor %}
+  </section>
+</body>
+</html>

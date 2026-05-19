@@ -2,10 +2,20 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-# System dependencies for psycopg2 + future WeasyPrint (Day 8)
+# System dependencies:
+#   gcc, libpq-dev — psycopg2 build
+#   libpango-1.0-0, libpangoft2-1.0-0 — WeasyPrint text shaping (Pango ≥1.44)
+#   libcairo2 — WeasyPrint vector/PDF backend
+#   libharfbuzz0b — complex script shaping (used by Pango)
+#   fonts-dejavu-core — guaranteed Cyrillic + math glyphs (template default)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc \
     libpq-dev \
+    libpango-1.0-0 \
+    libpangoft2-1.0-0 \
+    libcairo2 \
+    libharfbuzz0b \
+    fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Python deps before app copy for better layer caching
