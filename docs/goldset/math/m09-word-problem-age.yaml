@@ -1,0 +1,30 @@
+id: m09-word-problem-age
+subject: math
+level: "5-6"
+source: vpr-2024
+original_task:
+  text: |
+    Маше 12 лет, а её брат на 4 года младше. Сколько лет брату?
+  expected_answer: "8"
+  expected_profile:
+    steps: 1
+    operations: ["вычитание"]
+    bloom_level: understand
+    lexical_complexity: A2
+    answer_form: число
+    numeric_range_class: int_0_100
+    solution_uniqueness: unique
+reference_variant:
+  text: |
+    Пете 15 лет, а его сестра на 3 года младше. Сколько лет сестре?
+  expected_answer: "12"
+  why_accepted: "Те же оси: 1 шаг, вычитание, understand, тип ответа число, A2."
+rejection_cases:
+  - text: |
+      Маше 12 лет, её брат на 4 года младше, а сестра вдвое старше брата. Сколько лет сестре?
+    expected_reject_reason: step_delta
+    note: "Шагов стало 2 (найти возраст брата, затем удвоить) — другая структура."
+  - text: |
+      Mary is 12 years old, and her brother is 4 years younger. How old is the brother?
+    expected_reject_reason: lexical_jump
+    note: "Сменился язык русский → английский, нарушает ось lexical_complexity и предмет."

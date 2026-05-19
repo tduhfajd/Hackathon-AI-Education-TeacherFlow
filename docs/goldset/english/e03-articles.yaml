@@ -1,0 +1,34 @@
+id: e03-articles
+subject: english
+level: "A2"
+source: cambridge-ket
+original_task:
+  text: |
+    Choose the correct article: a, an, or the.
+    I saw _____ elephant at the zoo yesterday.
+  expected_answer: "an"
+  expected_profile:
+    steps: 1
+    operations: ["articles", "indefinite-article"]
+    bloom_level: apply
+    lexical_complexity: A2
+    answer_form: выбор
+    cefr_level: A2
+    grammar_targets: ["articles", "indefinite-article"]
+reference_variant:
+  text: |
+    Choose the correct article: a, an, or the.
+    She bought _____ apple from the market.
+  expected_answer: "an"
+  why_accepted: "Те же оси: артикли, перед гласным звуком, A2, тип ответа выбор."
+rejection_cases:
+  - text: |
+      Choose the correct article: a, an, or the.
+      I saw elephant at the zoo yesterday.
+    expected_reject_reason: duplicate_phrasing
+    note: "Тот же контекст без вариативности — почти копия."
+  - text: |
+      Choose the correct article: a, an, or the.
+      _____ Sun rises in the east.
+    expected_reject_reason: bloom_drift
+    note: "Уникальный референт (the Sun) — другое грамматическое правило, чем 'a/an перед гласной'."

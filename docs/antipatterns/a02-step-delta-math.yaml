@@ -1,0 +1,13 @@
+id: a02-step-delta-math
+subject: math
+reject_reason: step_delta
+original_task:
+  text: |
+    В коробке 24 конфеты. Маша съела 1/3. Сколько конфет осталось?
+  expected_answer: "16"
+bad_variant:
+  text: |
+    В коробке 24 конфеты. Маша съела 1/3, потом Петя съел половину оставшихся, затем Аня съела ещё 2. Сколько конфет осталось?
+  expected_answer: "6"
+why_rejected: "Шагов выросло с 2 (найти 1/3, вычесть) до 5+ — задача стала качественно сложнее, нарушает ось `steps` на +3."
+expected_judge: difficulty

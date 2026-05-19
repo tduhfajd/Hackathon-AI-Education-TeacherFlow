@@ -1,0 +1,30 @@
+id: m08-mixed-fraction
+subject: math
+level: "5-6"
+source: viilenkin-5
+original_task:
+  text: |
+    Представьте смешанное число 2 целых 3/5 в виде неправильной дроби.
+  expected_answer: "13/5"
+  expected_profile:
+    steps: 2
+    operations: ["умножение", "сложение"]
+    bloom_level: apply
+    lexical_complexity: A2
+    answer_form: выражение
+    numeric_range_class: frac_simple
+    solution_uniqueness: unique
+reference_variant:
+  text: |
+    Представьте смешанное число 4 целых 1/3 в виде неправильной дроби.
+  expected_answer: "13/3"
+  why_accepted: "Те же оси: 2 шага (умножить целую часть на знаменатель, прибавить числитель), apply, тип ответа выражение."
+rejection_cases:
+  - text: |
+      Представьте неправильную дробь 13/5 в виде смешанного числа.
+    expected_reject_reason: bloom_drift
+    note: "Обратная задача — другая операция (деление с остатком), меняет операции и порядок шагов."
+  - text: |
+      Представьте смешанное число 2 целых 3/5 в виде неправильной дроби, а затем сократите.
+    expected_reject_reason: step_delta
+    note: "Добавлен шаг сокращения — 3 вместо 2."

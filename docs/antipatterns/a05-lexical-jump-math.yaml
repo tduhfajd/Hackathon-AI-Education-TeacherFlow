@@ -1,0 +1,13 @@
+id: a05-lexical-jump-math
+subject: math
+reject_reason: lexical_jump
+original_task:
+  text: |
+    Найдите сумму чисел 12 и 8.
+  expected_answer: "20"
+bad_variant:
+  text: |
+    Пусть даны два натуральных числа a, b ∈ ℕ, такие что a = 12 и b = 8. Найдите значение бинарной операции a + b на множестве натуральных чисел.
+  expected_answer: "20"
+why_rejected: "Та же арифметика, но лексика выросла A2 → B2+ (множества, бинарные операции, формальная нотация). Нарушает ось `lexical_complexity`."
+expected_judge: difficulty

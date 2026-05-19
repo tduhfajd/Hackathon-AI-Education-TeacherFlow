@@ -1,0 +1,30 @@
+id: m05-proportion
+subject: math
+level: "5-6"
+source: viilenkin-6
+original_task:
+  text: |
+    За 3 часа автомобиль проехал 180 км. Сколько километров он проедет за 5 часов при той же скорости?
+  expected_answer: "300"
+  expected_profile:
+    steps: 2
+    operations: ["деление", "умножение"]
+    bloom_level: apply
+    lexical_complexity: A2
+    answer_form: число
+    numeric_range_class: int_0_1000
+    solution_uniqueness: unique
+reference_variant:
+  text: |
+    За 4 часа поезд проехал 240 км. Сколько километров он проедет за 7 часов при той же скорости?
+  expected_answer: "420"
+  why_accepted: "Те же оси: 2 шага (найти скорость, умножить на время), пропорция, apply, тип ответа число."
+rejection_cases:
+  - text: |
+      За 3 часа автомобиль проехал 180 км. Сколько километров он проедет за 5 часов?
+    expected_reject_reason: answer_unverifiable
+    note: "Удалено условие 'при той же скорости' — ответ становится неоднозначным."
+  - text: |
+      За 3 часа автомобиль проехал 180 км, потом увеличил скорость на 20% и ехал ещё 5 часов. Сколько всего проехал?
+    expected_reject_reason: step_delta
+    note: "Шагов стало 4 — добавлены проценты и сложение расстояний."

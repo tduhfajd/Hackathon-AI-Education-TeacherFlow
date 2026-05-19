@@ -1,0 +1,13 @@
+id: a01-answer-collision-math
+subject: math
+reject_reason: answer_collision
+original_task:
+  text: |
+    Найдите 3/4 от числа 80.
+  expected_answer: "60"
+bad_variant:
+  text: |
+    Найдите 6/8 от числа 80.
+  expected_answer: "60"
+why_rejected: "6/8 = 3/4, ответ совпадает с исходным (60). Это не вариант, а та же задача с косметической заменой дроби."
+expected_judge: structural

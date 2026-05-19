@@ -1,0 +1,13 @@
+id: a04-bloom-drift-math
+subject: math
+reject_reason: bloom_drift
+original_task:
+  text: |
+    Найдите площадь прямоугольника со сторонами 6 см и 4 см.
+  expected_answer: "24"
+bad_variant:
+  text: |
+    Прямоугольник имеет площадь 24 см². Его периметр на 4 см больше периметра квадрата с такой же площадью. Найдите стороны прямоугольника.
+  expected_answer: "8 и 3"
+why_rejected: "Bloom-уровень сместился `apply` → `analyze` — задача требует обратного хода, сравнения, и подбора вариантов. Это другой тип когнитивной нагрузки."
+expected_judge: difficulty

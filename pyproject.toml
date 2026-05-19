@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "teacherflow"
+version = "0.1.0"
+description = "TeacherFlow Day 0 proof kit and prompt evaluation tooling."
+requires-python = ">=3.12"
+dependencies = [
+  "pydantic>=2.12,<3",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8,<10",
+  "pyyaml>=6,<7",
+]
+
+[tool.setuptools.packages.find]
+include = ["apps*"]

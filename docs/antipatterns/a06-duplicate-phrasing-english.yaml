@@ -1,0 +1,15 @@
+id: a06-duplicate-phrasing-english
+subject: english
+reject_reason: duplicate_phrasing
+original_task:
+  text: |
+    Put the verb into the Past Simple.
+    Last summer we _____ (travel) to Spain.
+  expected_answer: "travelled"
+bad_variant:
+  text: |
+    Put the verb into the Past Simple.
+    Last summer we _____ (travel) to Spain.
+  expected_answer: "travelled"
+why_rejected: "Полное дублирование текста — это не вариант, а копия. SemanticJudge должен поймать через косинусное сходство ≈ 1.0."
+expected_judge: semantic

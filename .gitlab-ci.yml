@@ -1,0 +1,27 @@
+default:
+  image: python:3.12-slim
+  tags: [docker, teacherflow]
+
+stages: [test]
+
+variables:
+  PIP_CACHE_DIR: /cache/pip
+  LLM_BACKEND: fake
+  GIGACHAT_ASYNC: "1"
+
+day0-smoke:
+  stage: test
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"
+  script:
+    - python -m pip install --upgrade pip
+    - pip install --quiet -e ".[dev]"
+    - python -m compileall apps scripts
+    - python scripts/eval_prompt.py --prompt analyzer --fixture m01
+    - |
+      if [ -f tests/goldset.py ] && [ -f tests/antipattern.py ]; then
+        LLM_BACKEND=gigachat pytest tests/goldset.py tests/antipattern.py -q
+      else
+        echo "Day 1 goldset gate is not wired yet; smoke checks passed."
+      fi

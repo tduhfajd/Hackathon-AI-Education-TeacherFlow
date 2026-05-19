@@ -1,0 +1,34 @@
+id: e05-prepositions-time
+subject: english
+level: "A2"
+source: cambridge-ket
+original_task:
+  text: |
+    Choose the correct preposition: in, on, or at.
+    My birthday is _____ July.
+  expected_answer: "in"
+  expected_profile:
+    steps: 1
+    operations: ["prepositions", "time-prepositions"]
+    bloom_level: apply
+    lexical_complexity: A2
+    answer_form: выбор
+    cefr_level: A2
+    grammar_targets: ["prepositions", "time-prepositions"]
+reference_variant:
+  text: |
+    Choose the correct preposition: in, on, or at.
+    We go on holiday _____ August.
+  expected_answer: "in"
+  why_accepted: "Те же оси: предлог времени с месяцем (in + month), A2, тип ответа выбор."
+rejection_cases:
+  - text: |
+      Choose the correct preposition: in, on, or at.
+      The meeting starts _____ 3 o'clock.
+    expected_reject_reason: bloom_drift
+    note: "Предлог времени с часом (at + time) — другое подправило, чем in + month."
+  - text: |
+      Choose the correct preposition.
+      My birthday is _____ July.
+    expected_reject_reason: answer_unverifiable
+    note: "Удалён список вариантов — задача стала открытой, нарушает ось answer_form."

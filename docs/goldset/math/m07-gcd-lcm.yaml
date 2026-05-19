@@ -1,0 +1,30 @@
+id: m07-gcd-lcm
+subject: math
+level: "5-6"
+source: viilenkin-6
+original_task:
+  text: |
+    Найдите наибольший общий делитель чисел 24 и 36.
+  expected_answer: "12"
+  expected_profile:
+    steps: 2
+    operations: ["деление", "сравнение"]
+    bloom_level: apply
+    lexical_complexity: A2
+    answer_form: число
+    numeric_range_class: int_0_100
+    solution_uniqueness: unique
+reference_variant:
+  text: |
+    Найдите наибольший общий делитель чисел 18 и 30.
+  expected_answer: "6"
+  why_accepted: "Те же оси: 2 шага (разложение, выбор общих множителей), apply, тип ответа число."
+rejection_cases:
+  - text: |
+      Найдите наибольший общий делитель чисел 144 и 216.
+    expected_reject_reason: lexical_jump
+    note: "Диапазон чисел вышел за int_0_100 — алгоритм тот же, но вычислительная нагрузка выросла."
+  - text: |
+      Найдите все общие делители чисел 24 и 36.
+    expected_reject_reason: answer_unverifiable
+    note: "Тип ответа стал множеством (число → набор), нарушает ось answer_form и solution_uniqueness."

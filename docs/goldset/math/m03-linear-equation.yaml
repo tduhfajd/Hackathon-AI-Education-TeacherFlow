@@ -1,0 +1,34 @@
+id: m03-linear-equation
+subject: math
+level: "5-6"
+source: viilenkin-6
+original_task:
+  text: |
+    Решите уравнение: 3x + 7 = 22.
+  expected_answer: "5"
+  expected_profile:
+    steps: 2
+    operations: ["вычитание", "деление", "уравнение"]
+    bloom_level: apply
+    lexical_complexity: A2
+    answer_form: число
+    numeric_range_class: int_0_100
+    solution_uniqueness: unique
+reference_variant:
+  text: |
+    Решите уравнение: 4x + 5 = 29.
+  expected_answer: "6"
+  why_accepted: "Те же оси: 2 шага (перенос, деление), операция уравнение, apply, единственный целый ответ."
+rejection_cases:
+  - text: |
+      Решите уравнение: 3x² + 7 = 22.
+    expected_reject_reason: bloom_drift
+    note: "Квадратное уравнение — apply → analyze (нужно извлечь корень и рассмотреть знаки)."
+  - text: |
+      Решите уравнение: 3x + 7 = 22.
+    expected_reject_reason: duplicate_phrasing
+    note: "Идентичный текст — это не вариант, а копия."
+  - text: |
+      Решите уравнение: 3x + 7 = 22 в множестве действительных чисел, опишите ОДЗ.
+    expected_reject_reason: lexical_jump
+    note: "Терминология (ОДЗ, множество действительных чисел) повышает lexical_complexity до B1+."

@@ -1,0 +1,30 @@
+id: m06-area-rectangle
+subject: math
+level: "5-6"
+source: viilenkin-5
+original_task:
+  text: |
+    Найдите площадь прямоугольника со сторонами 8 см и 5 см.
+  expected_answer: "40"
+  expected_profile:
+    steps: 1
+    operations: ["умножение"]
+    bloom_level: apply
+    lexical_complexity: A2
+    answer_form: число
+    numeric_range_class: int_0_100
+    solution_uniqueness: unique
+reference_variant:
+  text: |
+    Найдите площадь прямоугольника со сторонами 7 см и 6 см.
+  expected_answer: "42"
+  why_accepted: "Те же оси: 1 шаг, умножение, apply, тип ответа число, диапазон int_0_100."
+rejection_cases:
+  - text: |
+      Найдите периметр прямоугольника со сторонами 8 см и 5 см.
+    expected_reject_reason: step_delta
+    note: "Периметр требует 2 шага (сумма + умножение на 2) вместо 1 — другая структура."
+  - text: |
+      Найдите площадь прямоугольника со сторонами 8 см и 5 см.
+    expected_reject_reason: duplicate_phrasing
+    note: "Идентичный текст — копия, а не вариант."

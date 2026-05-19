@@ -1,0 +1,15 @@
+id: a03-step-delta-english
+subject: english
+reject_reason: step_delta
+original_task:
+  text: |
+    Complete the sentence with the correct form of the verb.
+    He _____ (read) a book every evening.
+  expected_answer: "reads"
+bad_variant:
+  text: |
+    Read the sentence, identify the subject, determine the tense, then complete it with the correct form of the verb. After that, rewrite the sentence in the negative form and in the question form.
+    He _____ (read) a book every evening.
+  expected_answer: "reads; He does not read a book every evening; Does he read a book every evening?"
+why_rejected: "Из задания с 1 шагом (поставить глагол в нужную форму) стало задание с 3 шагами и 3 разными целевыми формами — это другой тип упражнения."
+expected_judge: difficulty

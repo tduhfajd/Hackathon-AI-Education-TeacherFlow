@@ -1,0 +1,34 @@
+id: m01-fractions-mult
+subject: math
+level: "5-6"
+source: viilenkin-5
+original_task:
+  text: |
+    Найдите 3/4 от числа 60.
+  expected_answer: "45"
+  expected_profile:
+    steps: 2
+    operations: ["умножение", "деление"]
+    bloom_level: apply
+    lexical_complexity: A2
+    answer_form: число
+    numeric_range_class: int_0_100
+    solution_uniqueness: unique
+reference_variant:
+  text: |
+    Найдите 2/5 от числа 35.
+  expected_answer: "14"
+  why_accepted: "Те же оси: 2 шага (60·3 затем :4 → или 35·2 затем :5), операции умножение+деление, apply, тип ответа число, диапазон int_0_100."
+rejection_cases:
+  - text: |
+      Найдите 3/4 от числа 60 и затем прибавьте 7.
+    expected_reject_reason: step_delta
+    note: "Шагов стало 3 вместо 2 — добавлено сложение."
+  - text: |
+      Find 3/4 of 60.
+    expected_reject_reason: lexical_jump
+    note: "Сменился язык — нарушает ось lexical_complexity (русский ↔ английский)."
+  - text: |
+      Найдите 9/12 от числа 60.
+    expected_reject_reason: answer_collision
+    note: "9/12 = 3/4, значит ответ тот же (45) — это та же задача, не вариант."

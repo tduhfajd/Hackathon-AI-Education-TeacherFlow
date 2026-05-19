@@ -1,0 +1,34 @@
+id: e02-past-simple-regular
+subject: english
+level: "A2"
+source: spotlight-6
+original_task:
+  text: |
+    Put the verb in brackets into the Past Simple.
+    Yesterday I _____ (visit) my grandmother.
+  expected_answer: "visited"
+  expected_profile:
+    steps: 1
+    operations: ["past-simple", "regular-verbs"]
+    bloom_level: apply
+    lexical_complexity: A2
+    answer_form: открытый
+    cefr_level: A2
+    grammar_targets: ["past-simple", "regular-verbs"]
+reference_variant:
+  text: |
+    Put the verb in brackets into the Past Simple.
+    Last week she _____ (cook) dinner for her family.
+  expected_answer: "cooked"
+  why_accepted: "Те же оси: past simple правильного глагола, A2, тип ответа открытый."
+rejection_cases:
+  - text: |
+      Put the verb in brackets into the Past Simple.
+      Yesterday I _____ (go) to the cinema.
+    expected_reject_reason: bloom_drift
+    note: "Неправильный глагол go→went меняет ось grammar_targets с regular-verbs на irregular-verbs."
+  - text: |
+      Put the verb in brackets into the Past Simple Continuous.
+      Yesterday at 5pm I _____ (visit) my grandmother.
+    expected_reject_reason: bloom_drift
+    note: "Past continuous вместо past simple — другая целевая грамматика."

@@ -1,0 +1,39 @@
+.claude
+instructions-and-cases
+recommendation
+DESIGN.md
+
+# Secrets — НИКОГДА не коммитить
+.env
+.env.local
+.env.*.local
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / Next
+node_modules/
+.next/
+out/
+dist/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+
+# CI / build artefacts
+*.log
+coverage/
+.coverage
+htmlcov/

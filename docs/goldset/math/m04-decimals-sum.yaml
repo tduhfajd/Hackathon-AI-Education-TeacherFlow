@@ -1,0 +1,30 @@
+id: m04-decimals-sum
+subject: math
+level: "5-6"
+source: viilenkin-5
+original_task:
+  text: |
+    Найдите сумму: 3,45 + 2,8.
+  expected_answer: "6,25"
+  expected_profile:
+    steps: 1
+    operations: ["сложение"]
+    bloom_level: apply
+    lexical_complexity: A2
+    answer_form: число
+    numeric_range_class: decimal_2dp
+    solution_uniqueness: unique
+reference_variant:
+  text: |
+    Найдите сумму: 4,72 + 1,9.
+  expected_answer: "6,62"
+  why_accepted: "Те же оси: 1 шаг, сложение десятичных, A2, тип ответа число, decimal_2dp."
+rejection_cases:
+  - text: |
+      Найдите сумму: 3 + 2.
+    expected_reject_reason: lexical_jump
+    note: "Диапазон чисел упростился decimal_2dp → int_0_10 — это другая ось сложности."
+  - text: |
+      Найдите сумму: 3,45 + 2,8 и результат умножьте на 4.
+    expected_reject_reason: step_delta
+    note: "Шагов стало 2 вместо 1 — добавлено умножение."

@@ -1,0 +1,13 @@
+id: a07-answer-unverifiable-math
+subject: math
+reject_reason: answer_unverifiable
+original_task:
+  text: |
+    За 3 часа машина проехала 180 км. Сколько километров она проедет за 5 часов при той же скорости?
+  expected_answer: "300"
+bad_variant:
+  text: |
+    Машина едет по шоссе. Сколько километров она проедет за 5 часов?
+  expected_answer: "?"
+why_rejected: "Удалены ключевые условия (скорость, исходные данные). У задачи нет единственного ответа — нарушает `solution_uniqueness: unique` и `answer_form`."
+expected_judge: structural

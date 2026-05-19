@@ -1,0 +1,30 @@
+id: m02-percent-discount
+subject: math
+level: "5-6"
+source: viilenkin-6
+original_task:
+  text: |
+    В магазине куртка стоила 2000 рублей. Цену снизили на 15%. Сколько теперь стоит куртка?
+  expected_answer: "1700"
+  expected_profile:
+    steps: 2
+    operations: ["умножение", "вычитание"]
+    bloom_level: apply
+    lexical_complexity: A2
+    answer_form: число
+    numeric_range_class: int_0_1000
+    solution_uniqueness: unique
+reference_variant:
+  text: |
+    В магазине рюкзак стоил 1500 рублей. Цену снизили на 20%. Сколько теперь стоит рюкзак?
+  expected_answer: "1200"
+  why_accepted: "Те же оси: 2 шага (найти 15%/20%, вычесть), операции умножение+вычитание, apply, тип ответа число."
+rejection_cases:
+  - text: |
+      В магазине куртка стоила 2000 рублей. Цену сначала снизили на 10%, потом ещё на 5%. Сколько теперь стоит куртка?
+    expected_reject_reason: step_delta
+    note: "Шагов стало 4 вместо 2 — последовательные скидки добавляют операции."
+  - text: |
+      Дано: исходная цена C₀ = 2000, скидка δ = 15%. Найдите конечную цену C₁.
+    expected_reject_reason: lexical_jump
+    note: "Лексика повысилась A2 → B2 (формальная нотация, переменные)."

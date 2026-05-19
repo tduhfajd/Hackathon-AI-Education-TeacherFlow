@@ -1,0 +1,30 @@
+id: m10-ratio
+subject: math
+level: "5-6"
+source: viilenkin-6
+original_task:
+  text: |
+    В классе 24 ученика. Отношение мальчиков к девочкам равно 5 : 3. Сколько мальчиков в классе?
+  expected_answer: "15"
+  expected_profile:
+    steps: 2
+    operations: ["сложение", "деление", "умножение"]
+    bloom_level: apply
+    lexical_complexity: A2
+    answer_form: число
+    numeric_range_class: int_0_100
+    solution_uniqueness: unique
+reference_variant:
+  text: |
+    В классе 28 учеников. Отношение мальчиков к девочкам равно 4 : 3. Сколько мальчиков в классе?
+  expected_answer: "16"
+  why_accepted: "Те же оси: 2 шага (сумма долей → значение одной доли → умножение на 5/4), apply, тип ответа число."
+rejection_cases:
+  - text: |
+      В классе 24 ученика. Отношение мальчиков к девочкам 5 : 3. Сколько мальчиков и сколько девочек?
+    expected_reject_reason: step_delta
+    note: "Шагов стало 3 — нужно посчитать обе категории."
+  - text: |
+      В классе 24 ученика. Отношение мальчиков к девочкам равно 5 : 3. Сколько мальчиков в классе?
+    expected_reject_reason: duplicate_phrasing
+    note: "Идентичный текст — копия, не вариант."
