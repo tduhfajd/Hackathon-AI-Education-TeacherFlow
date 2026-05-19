@@ -142,7 +142,10 @@ sudo systemctl restart gitlab-runner
 
 ⚠️ **Не коммить эти значения в `.env`**. Локально `.env` собираешь из `.env.example`, где они пустые.
 
-Чтобы переменная стала Protected, ветка тоже должна быть Protected: **Settings → Repository → Protected branches → main → Allowed to push: Maintainers**.
+Чтобы переменная стала Protected, ветка тоже должна быть Protected:
+**Settings → Repository → Protected branches → main → Allowed to push: No one,
+Allowed to merge: Maintainers**. Прямые push в `main` запрещены; все изменения
+идут через merge request.
 
 ---
 
@@ -157,6 +160,9 @@ git push -u origin main
 ```
 
 Если просит SSH-ключ — добавь свой публичный ключ в **GitLab → User Settings → SSH Keys**.
+
+После первичного bootstrap прямой push в `main` больше не используется. Рабочий
+процесс: создать ветку, открыть merge request, дождаться CI и влить через merge.
 
 ---
 
@@ -222,8 +228,8 @@ day0-smoke:
 - [ ] Шаг 2: проект `learning/teacherflow` создан, registration token получен
 - [ ] Шаг 3: `sudo gitlab-runner register` выполнен, `verify` прошёл
 - [ ] Шаг 5: `GIGACHAT_AUTH_KEY` + `GIGACHAT_SCOPE` + `CLOSEROUTER_API_KEY` в Variables, **Protected + Masked**
-- [ ] Шаг 5: `main` отмечена как Protected branch
-- [ ] Шаг 6: `git push -u origin main` прошёл
+- [ ] Шаг 5: `main` отмечена как Protected branch: push `No one`, merge `Maintainers`
+- [ ] Шаг 6: первичный `git push -u origin main` прошёл; дальнейшие изменения идут только через MR
 - [ ] Шаг 7: `.gitlab-ci.yml` в корне, `tags` совпадают с зарегистрированными
 - [ ] Шаг 8: первый pipeline запустился (не важно — упал или прошёл, факт запуска == всё работает)
 
