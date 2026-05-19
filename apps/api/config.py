@@ -49,7 +49,15 @@ class Settings(BaseSettings):
     # --- 4. Redis -------------------------------------------------------------
     redis_url: str = "redis://localhost:6379/0"
 
-    # --- 5. Public URLs / CORS -------------------------------------------------
+    # --- 5. Auth / JWT --------------------------------------------------------
+    jwt_secret: str = Field(
+        default="INSECURE_DEV_SECRET_CHANGE_IN_PRODUCTION",
+        description="Secret key for signing JWT tokens. Generate via `openssl rand -base64 32`.",
+    )
+    jwt_algorithm: str = "HS256"
+    jwt_access_token_expire_minutes: int = 60 * 24 * 7  # 7 days
+
+    # --- 6. Public URLs / CORS -------------------------------------------------
     public_api_url: str = "http://localhost:8000"
     public_web_url: str = "http://localhost:3000"
     public_share_url: str = "http://localhost:3000/share"

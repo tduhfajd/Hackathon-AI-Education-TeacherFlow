@@ -64,7 +64,13 @@ TASK_SOURCE_TYPES = ("text", "pdf", "docx", "img")
 class User(Base):
     __tablename__ = "users"
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    # BigInteger.with_variant(Integer, "sqlite") makes the table usable by
+    # the test suite (aiosqlite in-memory) — SQLite needs INTEGER PRIMARY KEY
+    # for autoincrement, BigInteger doesn't trigger that. No effect on
+    # Postgres in production.
+    id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"), primary_key=True
+    )
     email: Mapped[str] = mapped_column(String(320), nullable=False, unique=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     created_at: Mapped[datetime] = mapped_column(

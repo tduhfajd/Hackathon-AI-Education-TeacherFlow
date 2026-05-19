@@ -19,13 +19,18 @@ dependencies = [
   "psycopg2-binary>=2.9,<3",
   "weasyprint>=63,<64",
   "jinja2>=3.1,<4",
+  "bcrypt>=4.2,<5",
+  "pyjwt>=2.9,<3",
+  "email-validator>=2.2,<3",
 ]
 
 [project.optional-dependencies]
 dev = [
   "pytest>=8,<10",
+  "pytest-asyncio>=0.24,<1",
   "pyyaml>=6,<7",
   "pypdf>=5.0,<6",
+  "aiosqlite>=0.20,<1",
 ]
 
 [tool.setuptools.packages.find]
@@ -40,3 +45,4 @@ markers = [
   "smoke: hits a running stack via HTTP; opt-in via `pytest -m smoke`",
   "goldset: methodology gate — pass-rate ≥80% on goldset + reject-rate ≥80% on antipatterns",
 ]
+asyncio_mode = "auto"
