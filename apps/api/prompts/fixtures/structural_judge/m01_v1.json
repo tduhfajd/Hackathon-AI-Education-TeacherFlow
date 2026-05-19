@@ -1,0 +1,14 @@
+{
+  "pass": true,
+  "missing_invariants": [],
+  "extras": [],
+  "score": 10,
+  "reasoning": "Все инварианты сохранены: формат 'найти a/b от c' (3/8 от 56), правильная дробь, целое число в условии, результат целый (21), диапазон 0-100, два арифметических действия.",
+  "_meta": {
+    "fixture_id": "m01",
+    "variant_idx": 1,
+    "variant_text": "Найдите 3/8 от числа 56.",
+    "variant_answer": "21",
+    "note": "Synthetic fixture mirroring v0 verdict — same structural profile."
+  }
+}

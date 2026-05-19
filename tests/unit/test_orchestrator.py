@@ -1,0 +1,121 @@
+"""Orchestrator tests — end-to-end pipeline wiring.
+
+Day 3 PR #16. Covers:
+  - Happy path on m01 with fake backend → 3 keep + pass_rate 1.0
+  - Repair loop triggers when a judge fails on first attempt
+  - needs_review when retries exhausted but variants still fail
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from apps.api.pipeline import orchestrator
+from apps.api.pipeline.orchestrator import MAX_REPAIR_RETRIES, run_pipeline
+from apps.api.pipeline.schemas import DifficultyJudgeOutput, StructuralJudgeOutput
+
+
+@pytest.mark.fast
+def test_run_pipeline_m01_happy_path(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LLM_BACKEND", "fake")
+    result = run_pipeline(
+        task_text="Найдите 3/4 от числа 60.",
+        expected_answer="45",
+        n_variants=3,
+        fixture_id="m01",
+    )
+    assert len(result.decisions) == 3
+    assert [d.decision for d in result.decisions] == ["keep", "keep", "keep"]
+    assert result.pass_rate == 1.0
+    assert result.repair_attempts == 0
+    assert result.profile.steps == 2
+    assert len(result.variants.variants) == 3
+
+
+@pytest.mark.fast
+def test_pipeline_result_pass_rate_includes_warn() -> None:
+    """pass_rate counts keep + warn as accepted (only repair/needs_review hurt)."""
+    from apps.api.pipeline.orchestrator import PipelineResult
+    from apps.api.pipeline.schemas import VotingDecision
+
+    decisions = [
+        VotingDecision(variant_idx=0, decision="keep", pass_count=3, reasons=[]),
+        VotingDecision(variant_idx=1, decision="warn", pass_count=2, reasons=["x"]),
+        VotingDecision(variant_idx=2, decision="repair", pass_count=1, reasons=["y"]),
+    ]
+    r = PipelineResult.__new__(PipelineResult)
+    r.decisions = decisions
+    assert r.pass_rate == pytest.approx(2 / 3)
+
+
+@pytest.mark.fast
+def test_pipeline_result_pass_rate_empty() -> None:
+    from apps.api.pipeline.orchestrator import PipelineResult
+
+    r = PipelineResult.__new__(PipelineResult)
+    r.decisions = []
+    assert r.pass_rate == 0.0
+
+
+@pytest.mark.fast
+def test_repair_loop_exhausts_retries_then_needs_review(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two judges fail → pass_count=1 → repair on attempts 0..3, needs_review on attempt 4."""
+    monkeypatch.setenv("LLM_BACKEND", "fake")
+
+    bad_structural = StructuralJudgeOutput.model_validate({
+        "pass": False,
+        "missing_invariants": ["формат изменён"],
+        "extras": [],
+        "score": 3,
+        "reasoning": "Always fails for this test.",
+    })
+    bad_difficulty = DifficultyJudgeOutput.model_validate({
+        "delta_estimate": 2,
+        "pass": False,
+        "score": 4,
+        "reasoning": "Notably harder.",
+    })
+
+    s_calls = {"n": 0}
+    d_calls = {"n": 0}
+
+    def fail_structural(**_):
+        s_calls["n"] += 1
+        return bad_structural
+
+    def fail_difficulty(**_):
+        d_calls["n"] += 1
+        return bad_difficulty
+
+    monkeypatch.setattr(orchestrator, "structural_judge", fail_structural)
+    monkeypatch.setattr(orchestrator, "difficulty_judge", fail_difficulty)
+
+    result = run_pipeline(
+        task_text="Найдите 3/4 от числа 60.",
+        expected_answer="45",
+        n_variants=3,
+        fixture_id="m01",
+    )
+
+    assert result.repair_attempts == MAX_REPAIR_RETRIES
+    assert all(d.decision == "needs_review" for d in result.decisions)
+    # Each judge ran once per variant per attempt: 3 × (4 retries + 1 initial) = 15
+    assert s_calls["n"] == 3 * (MAX_REPAIR_RETRIES + 1)
+    assert d_calls["n"] == 3 * (MAX_REPAIR_RETRIES + 1)
+    assert result.pass_rate == 0.0
+
+
+@pytest.mark.fast
+def test_repair_loop_exits_early_on_full_pass(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No repair needed → repair_attempts stays at 0."""
+    monkeypatch.setenv("LLM_BACKEND", "fake")
+    result = run_pipeline(
+        task_text="Найдите 3/4 от числа 60.",
+        expected_answer="45",
+        n_variants=3,
+        fixture_id="m01",
+    )
+    assert result.repair_attempts == 0
+    assert all(d.decision == "keep" for d in result.decisions)

@@ -69,9 +69,18 @@ test-fast: ## Pre-commit safety net: only `@pytest.mark.fast` tests; must finish
 	$(PYTEST) -q -m fast
 
 .PHONY: goldset
-goldset: ## Methodology gate: pass-rate ≥80% on goldset + reject-rate ≥80% on antipatterns
+goldset: ## Methodology gate (LIVE): LLM_BACKEND=gigachat GIGACHAT_ASYNC=1, pass-rate ≥80%
 	@if [ -f tests/goldset.py ] && [ -f tests/antipattern.py ]; then \
-		$(PYTEST) -q tests/goldset.py tests/antipattern.py; \
+		LLM_BACKEND=gigachat GIGACHAT_ASYNC=1 $(PYTEST) -q tests/goldset.py tests/antipattern.py; \
+	else \
+		echo "goldset gate not wired yet — Day 1 PR #5 / Day 3 work."; \
+		exit 1; \
+	fi
+
+.PHONY: goldset-fake
+goldset-fake: ## Methodology gate (FAKE): replays cassettes, skips entries without fixtures
+	@if [ -f tests/goldset.py ] && [ -f tests/antipattern.py ]; then \
+		LLM_BACKEND=fake $(PYTEST) -v tests/goldset.py tests/antipattern.py; \
 	else \
 		echo "goldset gate not wired yet — Day 1 PR #5 / Day 3 work."; \
 		exit 1; \

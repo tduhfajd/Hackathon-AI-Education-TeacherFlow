@@ -1,0 +1,14 @@
+{
+  "pass": true,
+  "missing_invariants": [],
+  "extras": [],
+  "score": 10,
+  "reasoning": "Все инварианты сохранены: формат 'найти a/b от c' (5/6 от 42), правильная дробь, целое число в условии, результат целый (35), диапазон 0-100, два арифметических действия.",
+  "_meta": {
+    "fixture_id": "m01",
+    "variant_idx": 2,
+    "variant_text": "Найдите 5/6 от числа 42.",
+    "variant_answer": "35",
+    "note": "Synthetic fixture mirroring v0 verdict."
+  }
+}
