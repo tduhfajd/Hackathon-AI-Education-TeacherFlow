@@ -22,6 +22,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from sqlalchemy import (
+    JSON,
     BigInteger,
     Boolean,
     CheckConstraint,
@@ -37,6 +38,12 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+# Portable variants — keep JSONB/ARRAY on Postgres (production), fall back to
+# JSON on SQLite (aiosqlite in tests). SQLite doesn't speak JSONB/ARRAY but
+# JSON is enough for round-tripping dicts and lists in test paths.
+_JSONB = JSONB().with_variant(JSON(), "sqlite")
+_TEXT_ARRAY = ARRAY(Text).with_variant(JSON(), "sqlite")
 
 # Stable naming for autogen migrations — without this, Alembic emits
 # DB-default constraint names that differ between Postgres versions and
@@ -90,7 +97,9 @@ class Task(Base):
         Index("ix_tasks_user_id_created_at", "user_id", "created_at"),
     )
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"), primary_key=True
+    )
     user_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
@@ -99,11 +108,15 @@ class Task(Base):
     source_type: Mapped[str] = mapped_column(String(20), nullable=False)
     source_blob_ref: Mapped[str | None] = mapped_column(String(500), nullable=True)
     original_text: Mapped[str] = mapped_column(Text, nullable=False)
-    analyzed_json: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    analyzed_json: Mapped[dict | None] = mapped_column(_JSONB, nullable=True)
+    # No server_default — Postgres '{}' literal doesn't parse on SQLite (which
+    # stores list as JSON). Python-side default=list keeps both dialects happy.
     tags: Mapped[list[str]] = mapped_column(
-        ARRAY(Text), nullable=False, server_default="{}"
+        _TEXT_ARRAY, nullable=False, default=list
     )
-    pinned: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    pinned: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -125,15 +138,21 @@ class VariantSet(Base):
         UniqueConstraint("idempotency_key", name="uq_variant_sets_idempotency_key"),
     )
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"), primary_key=True
+    )
     task_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False
     )
     n_variants: Mapped[int] = mapped_column(Integer, nullable=False)
-    params_json: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    params_json: Mapped[dict] = mapped_column(_JSONB, nullable=False)
     policy_name: Mapped[str] = mapped_column(String(50), nullable=False)
     policy_version: Mapped[str] = mapped_column(String(20), nullable=False)
-    prompt_versions_json: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    prompt_versions_json: Mapped[dict] = mapped_column(_JSONB, nullable=False)
+    # Day 4: cached AnalyzerOutput so GET /variant_sets/{id} returns the full
+    # difficulty profile without re-running the pipeline. Populated by the
+    # job_runner after run_pipeline completes.
+    analyzed_profile_json: Mapped[dict | None] = mapped_column(_JSONB, nullable=True)
     status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="pending")
     idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
@@ -162,7 +181,9 @@ class GenerationJob(Base):
         Index("ix_generation_jobs_variant_set_id", "variant_set_id"),
     )
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"), primary_key=True
+    )
     variant_set_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("variant_sets.id", ondelete="CASCADE"), nullable=False
     )
@@ -186,17 +207,19 @@ class Variant(Base):
         UniqueConstraint("variant_set_id", "idx", name="uq_variants_set_idx"),
     )
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"), primary_key=True
+    )
     variant_set_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("variant_sets.id", ondelete="CASCADE"), nullable=False
     )
     idx: Mapped[int] = mapped_column(Integer, nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     answer: Mapped[str | None] = mapped_column(Text, nullable=True)
-    judge_results_json: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
-    judge_raw_responses_json: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    judge_results_json: Mapped[dict | None] = mapped_column(_JSONB, nullable=True)
+    judge_raw_responses_json: Mapped[dict | None] = mapped_column(_JSONB, nullable=True)
     is_locked_by_user: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, server_default="false"
+        Boolean, nullable=False, default=False, server_default="false"
     )
 
     variant_set: Mapped[VariantSet] = relationship(back_populates="variants")
@@ -208,7 +231,9 @@ class ShareLink(Base):
         UniqueConstraint("slug", name="uq_share_links_slug"),
     )
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"), primary_key=True
+    )
     variant_set_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("variant_sets.id", ondelete="CASCADE"), nullable=False
     )
@@ -216,7 +241,7 @@ class ShareLink(Base):
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     view_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     is_public_readonly: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, server_default="true"
+        Boolean, nullable=False, default=True, server_default="true"
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()

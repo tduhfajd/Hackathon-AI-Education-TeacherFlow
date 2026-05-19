@@ -1,0 +1,167 @@
+"""Integration tests for tasks routes — POST/GET/list, auth, cross-user 404.
+
+Day 4 PR #17. aiosqlite in-memory, full table set so subsequent PRs that
+reuse this harness (variants flow) only need to extend, not rewrite.
+
+Pattern mirrors test_auth_routes.py: per-test engine + dependency override
+for get_session. We create ALL tables (not just `tasks`) so the model's
+SQLite-shim columns get exercised end-to-end — that's the point of PR #17.
+"""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+from apps.api.db.models import Base
+from apps.api.db.session import get_session
+from apps.api.main import create_app
+
+
+@pytest.fixture
+async def client() -> AsyncIterator[AsyncClient]:
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:", future=True)
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+
+    async def override_get_session():
+        async with session_factory() as session:
+            yield session
+
+    app = create_app()
+    app.dependency_overrides[get_session] = override_get_session
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        yield ac
+
+    await engine.dispose()
+
+
+async def _signup(client: AsyncClient, email: str) -> str:
+    r = await client.post(
+        "/auth/signup",
+        json={"email": email, "password": "longenough123"},
+    )
+    assert r.status_code == 201, r.text
+    return r.json()["access_token"]
+
+
+async def _auth(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
+# --- create ---------------------------------------------------------------
+
+async def test_create_task_returns_201_with_body(client: AsyncClient) -> None:
+    token = await _signup(client, "t1@example.com")
+    r = await client.post(
+        "/tasks",
+        headers=await _auth(token),
+        json={
+            "title": "Дроби",
+            "subject": "math",
+            "original_text": "Найдите 3/8 от числа 56.",
+            "tags": ["дроби", "5-класс"],
+        },
+    )
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["title"] == "Дроби"
+    assert body["subject"] == "math"
+    assert body["source_type"] == "text"  # default
+    assert body["tags"] == ["дроби", "5-класс"]
+    assert body["pinned"] is False
+    assert isinstance(body["id"], int)
+
+
+async def test_create_task_without_token_401(client: AsyncClient) -> None:
+    r = await client.post(
+        "/tasks",
+        json={"title": "x", "subject": "math", "original_text": "y"},
+    )
+    assert r.status_code == 401
+
+
+async def test_create_task_invalid_subject_422(client: AsyncClient) -> None:
+    token = await _signup(client, "t2@example.com")
+    r = await client.post(
+        "/tasks",
+        headers=await _auth(token),
+        json={"title": "x", "subject": "history", "original_text": "y"},
+    )
+    assert r.status_code == 422
+
+
+async def test_create_task_empty_title_422(client: AsyncClient) -> None:
+    token = await _signup(client, "t3@example.com")
+    r = await client.post(
+        "/tasks",
+        headers=await _auth(token),
+        json={"title": "", "subject": "math", "original_text": "y"},
+    )
+    assert r.status_code == 422
+
+
+# --- list -----------------------------------------------------------------
+
+async def test_list_tasks_returns_own_only_newest_first(client: AsyncClient) -> None:
+    t1 = await _signup(client, "a@example.com")
+    t2 = await _signup(client, "b@example.com")
+    # a creates two, b creates one — a should see only their own, newest first.
+    await client.post("/tasks", headers=await _auth(t1),
+                      json={"title": "first", "subject": "math", "original_text": "x"})
+    await client.post("/tasks", headers=await _auth(t1),
+                      json={"title": "second", "subject": "english", "original_text": "y"})
+    await client.post("/tasks", headers=await _auth(t2),
+                      json={"title": "other-user", "subject": "math", "original_text": "z"})
+
+    r = await client.get("/tasks", headers=await _auth(t1))
+    assert r.status_code == 200
+    titles = [t["title"] for t in r.json()]
+    assert titles == ["second", "first"]
+
+
+async def test_list_tasks_without_token_401(client: AsyncClient) -> None:
+    r = await client.get("/tasks")
+    assert r.status_code == 401
+
+
+# --- get ------------------------------------------------------------------
+
+async def test_get_task_owner_returns_200(client: AsyncClient) -> None:
+    token = await _signup(client, "owner@example.com")
+    cr = await client.post(
+        "/tasks", headers=await _auth(token),
+        json={"title": "mine", "subject": "math", "original_text": "x"},
+    )
+    task_id = cr.json()["id"]
+
+    r = await client.get(f"/tasks/{task_id}", headers=await _auth(token))
+    assert r.status_code == 200
+    assert r.json()["title"] == "mine"
+
+
+async def test_get_task_cross_user_returns_404_not_403(client: AsyncClient) -> None:
+    """Cross-user MUST be 404, not 403 — never leak existence to other users."""
+    t1 = await _signup(client, "owner@example.com")
+    t2 = await _signup(client, "stranger@example.com")
+    cr = await client.post(
+        "/tasks", headers=await _auth(t1),
+        json={"title": "private", "subject": "math", "original_text": "x"},
+    )
+    task_id = cr.json()["id"]
+
+    r = await client.get(f"/tasks/{task_id}", headers=await _auth(t2))
+    assert r.status_code == 404
+
+
+async def test_get_task_missing_returns_404(client: AsyncClient) -> None:
+    token = await _signup(client, "x@example.com")
+    r = await client.get("/tasks/999999", headers=await _auth(token))
+    assert r.status_code == 404

@@ -18,7 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from apps.api.config import get_settings
 from apps.api.middleware import RequestIDMiddleware
-from apps.api.routes import auth, health
+from apps.api.routes import auth, health, tasks
 
 
 def create_app() -> FastAPI:
@@ -41,6 +41,7 @@ def create_app() -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(auth.router)
+    app.include_router(tasks.router)
 
     return app
 
