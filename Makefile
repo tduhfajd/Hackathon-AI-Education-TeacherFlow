@@ -1,0 +1,116 @@
+# teacherflow — developer Makefile
+#
+# Conventions:
+#   - All commands assume repo root (where this file lives).
+#   - Python via the active venv. Run `python -m venv .venv && source .venv/bin/activate`
+#     once, then `pip install -e ".[dev]"` to bootstrap.
+#   - `make help` lists targets.
+#
+# Don't add cleverness here. Each target is one short command or a tiny shell
+# block. If a target grows past ~5 lines, move it to scripts/ and call from here.
+
+PYTHON ?= python3
+PIP    ?= $(PYTHON) -m pip
+PYTEST ?= $(PYTHON) -m pytest
+
+# `make eval-prompt PROMPT=analyzer FIXTURE=m01`
+PROMPT  ?= analyzer
+FIXTURE ?= m01
+
+# Default LLM backend for local runs. CI overrides to `gigachat`.
+export LLM_BACKEND ?= fake
+
+.DEFAULT_GOAL := help
+
+
+## ------------------------------------------------------------------ ##
+##  Dev loop                                                           ##
+## ------------------------------------------------------------------ ##
+
+.PHONY: dev
+dev: ## Bring up the full stack via docker compose (Day 6+ once compose lands)
+	@if [ -f infra/docker-compose.yml ]; then \
+		docker compose -f infra/docker-compose.yml up --build; \
+	else \
+		echo "infra/docker-compose.yml not wired yet — Day 1 PR #6 work."; \
+		exit 1; \
+	fi
+
+.PHONY: logs
+logs: ## Tail logs of all compose services
+	@docker compose -f infra/docker-compose.yml logs -f --tail=100
+
+.PHONY: seed
+seed: ## Run Alembic migrations + seed policies (Day 1 PR #5 work)
+	@if [ -f apps/api/seed/policies.py ]; then \
+		alembic -c apps/api/db/alembic.ini upgrade head && \
+		$(PYTHON) -m apps.api.seed.policies; \
+	else \
+		echo "seed not wired yet — Day 1 PR #5 work."; \
+		exit 1; \
+	fi
+
+.PHONY: install
+install: ## Install Python dev dependencies into the active venv
+	$(PIP) install --upgrade pip
+	$(PIP) install -e ".[dev]"
+
+
+## ------------------------------------------------------------------ ##
+##  Tests                                                              ##
+## ------------------------------------------------------------------ ##
+
+.PHONY: test
+test: ## Full pytest run (unit + integration; goldset gate excluded — use `make goldset`)
+	$(PYTEST) -q
+
+.PHONY: test-fast
+test-fast: ## Pre-commit safety net: only `@pytest.mark.fast` tests; must finish <5 sec
+	$(PYTEST) -q -m fast
+
+.PHONY: goldset
+goldset: ## Methodology gate: pass-rate ≥80% on goldset + reject-rate ≥80% on antipatterns
+	@if [ -f tests/goldset.py ] && [ -f tests/antipattern.py ]; then \
+		$(PYTEST) -q tests/goldset.py tests/antipattern.py; \
+	else \
+		echo "goldset gate not wired yet — Day 1 PR #5 / Day 3 work."; \
+		exit 1; \
+	fi
+
+.PHONY: eval-prompt
+eval-prompt: ## Inner-loop: one prompt × one fixture. Vars: PROMPT=analyzer FIXTURE=m01
+	$(PYTHON) scripts/eval_prompt.py --prompt $(PROMPT) --fixture $(FIXTURE)
+
+
+## ------------------------------------------------------------------ ##
+##  Ops / sanity                                                       ##
+## ------------------------------------------------------------------ ##
+
+.PHONY: smoke
+smoke: ## Hit /healthz + /readyz on the running stack. Vars: API_URL=http://localhost:8000
+	$(PYTHON) scripts/smoke.py
+
+.PHONY: lint
+lint: ## Ruff check (lint + format check) over apps/ scripts/ tests/
+	@if $(PYTHON) -c "import ruff" 2>/dev/null; then \
+		$(PYTHON) -m ruff check apps scripts tests; \
+	else \
+		echo "ruff not installed; run \`make install\` first."; \
+		exit 1; \
+	fi
+
+.PHONY: clean
+clean: ## Remove caches, build artefacts (does not touch .env or data)
+	rm -rf .pytest_cache .mypy_cache .ruff_cache build dist *.egg-info
+	find . -type d -name __pycache__ -not -path "./.venv/*" -exec rm -rf {} +
+
+
+## ------------------------------------------------------------------ ##
+##  Help                                                               ##
+## ------------------------------------------------------------------ ##
+
+.PHONY: help
+help: ## Show this help (parses double-hash annotations)
+	@awk 'BEGIN {FS = ":.*?## "} \
+	      /^[a-zA-Z_-]+:.*?## / {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}' \
+	     $(MAKEFILE_LIST) | sort

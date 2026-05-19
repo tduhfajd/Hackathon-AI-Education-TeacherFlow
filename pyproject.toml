@@ -19,3 +19,13 @@ dev = [
 
 [tool.setuptools.packages.find]
 include = ["apps*"]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+  "fast: subset of tests that must finish in <5 seconds total (pre-commit gate)",
+  "smoke: hits a running stack via HTTP; opt-in via `pytest -m smoke`",
+  "goldset: methodology gate — pass-rate ≥80% on goldset + reject-rate ≥80% on antipatterns",
+]
