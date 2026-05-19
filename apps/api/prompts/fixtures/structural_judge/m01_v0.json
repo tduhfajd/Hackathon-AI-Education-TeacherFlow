@@ -1,0 +1,16 @@
+{
+  "pass": true,
+  "missing_invariants": [],
+  "extras": [],
+  "score": 10,
+  "reasoning": "Все 5 инвариантов сохранены: формат 'найти a/b от c' (2/5 от 80), правильная дробь, целое число в условии, результат целый (32), диапазон 0-100, два арифметических действия (умножение и деление). Изменены только конкретные числа.",
+  "_meta": {
+    "fixture_id": "m01",
+    "variant_idx": 0,
+    "variant_text": "Найдите 2/5 от числа 80.",
+    "variant_answer": "32",
+    "reference_text": "Найдите 3/4 от числа 60.",
+    "reference_answer": "45",
+    "note": "Perfect structural match — all invariants preserved, only numbers changed within allowed ranges."
+  }
+}

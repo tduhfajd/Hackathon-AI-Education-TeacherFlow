@@ -97,6 +97,7 @@ def test_generate_rejects_n_variants_out_of_range() -> None:
         bloom_level="apply",
         lexical_complexity="A2",
         answer_form="число",
+        invariants=["задача на дроби"],
         numeric_range_class="int_0_100",
         solution_uniqueness="unique",
     )
@@ -120,6 +121,7 @@ def test_generate_fake_backend_loads_fixture() -> None:
         bloom_level="apply",
         lexical_complexity="A2",
         answer_form="число",
+        invariants=["задача на дроби", "формат: a/b от c"],
         numeric_range_class="int_0_100",
         solution_uniqueness="unique",
     )
@@ -153,6 +155,7 @@ def test_generate_recorded_backend_replays_cassette() -> None:
             bloom_level="apply",
             lexical_complexity="A2",
             answer_form="число",
+            invariants=["задача на дроби", "формат: a/b от c"],
             numeric_range_class="int_0_100",
             solution_uniqueness="unique",
         )

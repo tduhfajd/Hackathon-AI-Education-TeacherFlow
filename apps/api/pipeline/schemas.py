@@ -48,6 +48,17 @@ class AnalyzerOutput(BaseModel):
     bloom_level: Literal["remember", "understand", "apply", "analyze", "evaluate", "create"]
     lexical_complexity: Literal["A1", "A2", "B1", "B2", "C1"]
     answer_form: Literal["число", "выражение", "список", "текст", "выбор"]
+    invariants: list[str] = Field(
+        ...,
+        min_length=1,
+        max_length=10,
+        description=(
+            "Plain-language invariants that must hold in every generated variant. "
+            "StructuralJudge checks these against each variant text. Example for "
+            "'Найдите 3/4 от числа 60': ['задача на нахождение дроби от числа', "
+            "'формат: найти X/Y от Z', 'единственный численный ответ']."
+        ),
+    )
 
     # Math-specific — required if subject == 'math', null otherwise.
     numeric_range_class: (
@@ -129,5 +140,45 @@ class GeneratorOutput(BaseModel):
         if set(idxs) != expected:
             raise ValueError(
                 f"variant idx values must be 0..{len(self.variants)-1}; got {sorted(idxs)}"
+            )
+        return self
+
+
+class StructuralJudgeOutput(BaseModel):
+    """StructuralJudge verdict on whether a variant preserves task invariants.
+
+    The judge takes the analyzer's invariants[] and the variant's text, and
+    decides whether each invariant still holds. Plan §4.1: structural pass
+    is one of three votes feeding the majority rule (with DifficultyJudge
+    and SemanticJudge).
+    """
+
+    pass_: bool = Field(..., alias="pass", description="True if all invariants hold.")
+    missing_invariants: list[str] = Field(
+        default_factory=list,
+        max_length=10,
+        description="Invariants from the reference that are not preserved.",
+    )
+    extras: list[str] = Field(
+        default_factory=list,
+        max_length=10,
+        description="Structural additions in the variant not present in the reference.",
+    )
+    score: int = Field(..., ge=0, le=10, description="0=fail, 10=perfect structural match.")
+    reasoning: str = Field(..., min_length=1, max_length=500)
+
+    model_config = {"populate_by_name": True}
+
+    @model_validator(mode="after")
+    def _check_pass_consistency(self) -> "StructuralJudgeOutput":
+        # If pass=True, missing_invariants must be empty — otherwise the
+        # judge contradicts itself. Score should also be ≥7 on a pass.
+        if self.pass_ and self.missing_invariants:
+            raise ValueError(
+                "pass=true but missing_invariants is non-empty — contradiction"
+            )
+        if not self.pass_ and not self.missing_invariants:
+            raise ValueError(
+                "pass=false but missing_invariants is empty — must list what failed"
             )
         return self

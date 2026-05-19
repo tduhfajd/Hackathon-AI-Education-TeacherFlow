@@ -7,6 +7,8 @@ extensions).
 The live closerouter call is NOT run in CI — that's what the cassette
 is for. The cassette was recorded once via a manual closerouter run and
 checked in. CI replays it with LLM_BACKEND=recorded.
+
+Day 3 PR #13 added invariants[] to AnalyzerOutput for StructuralJudge.
 """
 
 from __future__ import annotations
@@ -31,6 +33,7 @@ def test_analyzer_output_math_requires_numeric_fields() -> None:
             bloom_level="apply",
             lexical_complexity="A2",
             answer_form="число",
+            invariants=["задача математическая"],
             # Missing: numeric_range_class, solution_uniqueness
         )
 
@@ -46,9 +49,10 @@ def test_analyzer_output_math_rejects_english_fields() -> None:
             bloom_level="apply",
             lexical_complexity="A2",
             answer_form="число",
+            invariants=["задача математическая"],
             numeric_range_class="int_0_100",
             solution_uniqueness="unique",
-            cefr_level="A2",  # Invalid for math
+            cefr_level="A2",
             grammar_targets=None,
         )
 
@@ -64,6 +68,7 @@ def test_analyzer_output_english_requires_cefr_and_grammar() -> None:
             bloom_level="apply",
             lexical_complexity="A2",
             answer_form="текст",
+            invariants=["задача на перевод"],
             # Missing: cefr_level, grammar_targets
         )
 
@@ -79,9 +84,10 @@ def test_analyzer_output_english_rejects_math_fields() -> None:
             bloom_level="apply",
             lexical_complexity="A2",
             answer_form="текст",
+            invariants=["задача на перевод"],
             cefr_level="A2",
             grammar_targets=["Present Simple"],
-            numeric_range_class="int_0_100",  # Invalid for english
+            numeric_range_class="int_0_100",
             solution_uniqueness=None,
         )
 
@@ -97,7 +103,25 @@ def test_analyzer_output_unknown_rejects_all_extensions() -> None:
             bloom_level="apply",
             lexical_complexity="A2",
             answer_form="текст",
-            numeric_range_class="int_0_100",  # Invalid for unknown
+            invariants=["неопределённая задача"],
+            numeric_range_class="int_0_100",
+        )
+
+
+@pytest.mark.fast
+def test_analyzer_output_requires_invariants() -> None:
+    """invariants list must be non-empty — StructuralJudge needs them."""
+    with pytest.raises(ValidationError, match="invariants"):
+        AnalyzerOutput(
+            subject="math",
+            steps=2,
+            operations=["умножение"],
+            bloom_level="apply",
+            lexical_complexity="A2",
+            answer_form="число",
+            invariants=[],
+            numeric_range_class="int_0_100",
+            solution_uniqueness="unique",
         )
 
 
@@ -111,6 +135,7 @@ def test_analyzer_output_valid_math() -> None:
         bloom_level="apply",
         lexical_complexity="A2",
         answer_form="число",
+        invariants=["задача на дроби", "формат: a/b от c"],
         numeric_range_class="int_0_100",
         solution_uniqueness="unique",
         cefr_level=None,
@@ -118,6 +143,7 @@ def test_analyzer_output_valid_math() -> None:
     )
     assert out.subject == "math"
     assert out.steps == 2
+    assert len(out.invariants) == 2
 
 
 @pytest.mark.fast
@@ -130,6 +156,7 @@ def test_analyzer_output_valid_english() -> None:
         bloom_level="apply",
         lexical_complexity="B1",
         answer_form="текст",
+        invariants=["задача на перевод", "одно предложение в Present Simple"],
         cefr_level="B1",
         grammar_targets=["Present Simple", "Past Simple"],
         numeric_range_class=None,
@@ -148,6 +175,7 @@ def test_analyze_fake_backend_loads_fixture() -> None:
     assert out.subject == "math"
     assert out.steps == 2
     assert out.operations == ["умножение", "деление"]
+    assert len(out.invariants) >= 1
 
 
 @pytest.mark.fast
@@ -171,8 +199,7 @@ def test_analyze_recorded_backend_replays_cassette() -> None:
         out = analyze(task_text="ignored by recorded backend", fixture_id="m01")
         assert out.subject == "math"
         assert out.steps == 2
-        # Cassette was recorded from a live closerouter run — may differ
-        # slightly from the fake fixture (that's expected; judges arbitrate).
         assert "умножение" in out.operations or "деление" in out.operations
+        assert len(out.invariants) >= 1
     finally:
         os.environ.pop("LLM_BACKEND", None)
