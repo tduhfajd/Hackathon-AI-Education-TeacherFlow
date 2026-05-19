@@ -40,6 +40,15 @@ class Settings(BaseSettings):
     # --- 2. LLM backend dispatch ----------------------------------------------
     llm_backend: Literal["fake", "recorded", "closerouter", "gigachat"] = "fake"
 
+    # --- 3. Database ----------------------------------------------------------
+    # Async URL: hot path (FastAPI handlers). Sync URL: Alembic + scripts.
+    # Defaults match .env.example so tests can construct Settings without env.
+    database_url: str = "postgresql+asyncpg://teacherflow:teacherflow@localhost:5432/teacherflow"
+    alembic_database_url: str = "postgresql://teacherflow:teacherflow@localhost:5432/teacherflow"
+
+    # --- 4. Redis -------------------------------------------------------------
+    redis_url: str = "redis://localhost:6379/0"
+
     # --- 5. Public URLs / CORS -------------------------------------------------
     public_api_url: str = "http://localhost:8000"
     public_web_url: str = "http://localhost:3000"
