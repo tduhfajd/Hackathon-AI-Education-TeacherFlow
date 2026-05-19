@@ -104,7 +104,6 @@ class CloseRouterClient:
         payload = {
             "model": self.model,
             "messages": messages,
-            "response_format": {"type": "json_object"},
         }
 
         try:
@@ -118,9 +117,7 @@ class CloseRouterClient:
             raise LLMError(f"CloseRouter HTTP error: {exc}") from exc
 
         if resp.status_code >= 400:
-            raise LLMError(
-                f"CloseRouter returned {resp.status_code}: {resp.text[:500]}"
-            )
+            raise LLMError(_format_closerouter_error(resp))
 
         body = resp.json()
         try:
@@ -134,3 +131,19 @@ class CloseRouterClient:
             raise LLMError(
                 f"CloseRouter content is not valid JSON: {content[:500]}"
             ) from exc
+
+
+def _format_closerouter_error(resp: httpx.Response) -> str:
+    """Surface CloseRouter's `error.metadata.request_id` when present.
+
+    Docs say errors return `{error: {code, message, status, metadata.request_id}}`
+    and recommend logging request_id for support requests.
+    """
+    try:
+        err = resp.json().get("error") or {}
+        code = err.get("code", "?")
+        msg = err.get("message", resp.text[:300])
+        rid = (err.get("metadata") or {}).get("request_id", "-")
+        return f"CloseRouter {resp.status_code} {code} (request_id={rid}): {msg}"
+    except (json.JSONDecodeError, AttributeError):
+        return f"CloseRouter returned {resp.status_code}: {resp.text[:500]}"

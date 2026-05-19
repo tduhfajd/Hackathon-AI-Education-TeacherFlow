@@ -133,6 +133,36 @@ def test_closerouter_parses_chat_response(monkeypatch: pytest.MonkeyPatch, tmp_p
     prompt_file.unlink()
 
 
+@pytest.mark.fast
+def test_closerouter_surfaces_error_request_id(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regression guard: 4xx errors must carry CloseRouter's request_id."""
+    monkeypatch.setenv("CLOSEROUTER_API_KEY", "test-key")
+    prompt_file = _create_prompt_file(monkeypatch, "echo2", "x")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            402,
+            json={
+                "error": {
+                    "code": "insufficient_balance",
+                    "message": "Top up your account",
+                    "status": 402,
+                    "metadata": {"request_id": "req-abc-123"},
+                }
+            },
+        )
+
+    from apps.api.llm import closerouter_client as cr_mod
+
+    _patch_httpx_client(monkeypatch, cr_mod, handler)
+
+    client = cr_mod.CloseRouterClient()
+    with pytest.raises(LLMError, match="req-abc-123"):
+        client.call(prompt="echo2", fixture_id="m01", schema=_PermissiveDict)
+
+    prompt_file.unlink()
+
+
 # ---------------------------------------------------------------- gigachat
 
 
