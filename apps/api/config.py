@@ -1,0 +1,60 @@
+"""Application settings — single source of truth for env-driven config.
+
+Reads `.env` from the repo root via `pydantic-settings`. Every other module
+should `from apps.api.config import get_settings` instead of touching
+`os.environ` directly. That keeps the env contract documented in one place
+and lets tests override via dependency overrides instead of monkey-patching.
+
+The fields here mirror `.env.example`. When you add a new env var:
+  1. Add it to `.env.example` with a comment explaining what it does.
+  2. Add a typed field here (with the same default as `.env.example`).
+  3. Reference `get_settings()` from the consumer, not `os.environ[...]`.
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=REPO_ROOT / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    # --- 1. Environment / runtime ---------------------------------------------
+    app_env: Literal["development", "staging", "production"] = "development"
+    api_port: int = 8000
+    web_port: int = 3000
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+
+    # --- 2. LLM backend dispatch ----------------------------------------------
+    llm_backend: Literal["fake", "recorded", "closerouter", "gigachat"] = "fake"
+
+    # --- 5. Public URLs / CORS -------------------------------------------------
+    public_api_url: str = "http://localhost:8000"
+    public_web_url: str = "http://localhost:3000"
+    public_share_url: str = "http://localhost:3000/share"
+    cors_allow_origins: str = Field(
+        default="http://localhost:3000",
+        description="Comma-separated list of origins allowed by CORS middleware.",
+    )
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_allow_origins.split(",") if origin.strip()]
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Cached settings singleton. Tests can clear via `get_settings.cache_clear()`."""
+    return Settings()
