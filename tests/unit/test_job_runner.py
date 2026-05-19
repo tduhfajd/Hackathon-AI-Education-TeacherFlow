@@ -1,0 +1,280 @@
+"""Unit tests for the async job_runner — DB persistence, failure modes.
+
+Day 4 PR #18. We monkeypatch `apps.api.pipeline.job_runner.run_pipeline`
+to isolate this layer from the real pipeline (which itself is covered by
+test_orchestrator.py). Three cases:
+
+  - happy path: success → variants in DB, set 'ok', job 'ok' with elapsed_ms.
+  - LLMError: job 'failed' with error_code='llm_error', set 'failed'.
+  - asyncio.TimeoutError: job 'failed' with error_code='timeout' — driven
+    by monkeypatching WALLCLOCK_SECONDS to a tiny value and making the
+    fake pipeline sleep longer.
+
+aiosqlite + Base.metadata.create_all gives us the full schema cheaply.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from collections.abc import AsyncIterator
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    async_sessionmaker,
+    create_async_engine,
+)
+
+from apps.api.db.models import (
+    Base,
+    GenerationJob,
+    Task,
+    User,
+    Variant,
+    VariantSet,
+)
+from apps.api.llm.base import LLMError
+from apps.api.pipeline import job_runner
+from apps.api.pipeline.orchestrator import PipelineResult
+from apps.api.pipeline.schemas import (
+    AnalyzerOutput,
+    DifficultyJudgeOutput,
+    GeneratorOutput,
+    SemanticJudgeOutput,
+    StructuralJudgeOutput,
+    VotingDecision,
+)
+
+
+# --- fixtures -------------------------------------------------------------
+
+@pytest.fixture
+async def engine() -> AsyncIterator[AsyncEngine]:
+    eng = create_async_engine("sqlite+aiosqlite:///:memory:", future=True)
+    async with eng.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    yield eng
+    await eng.dispose()
+
+
+@pytest.fixture
+async def seeded(engine: AsyncEngine) -> tuple[async_sessionmaker, int, int]:
+    """Seed a user/task/variant_set/job and return (factory, set_id, job_id)."""
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    async with factory() as s:
+        user = User(email="t@example.com", password_hash="x")
+        s.add(user)
+        await s.flush()
+        task = Task(
+            user_id=user.id, title="t", subject="math",
+            source_type="text", original_text="seed",
+        )
+        s.add(task)
+        await s.flush()
+        vs = VariantSet(
+            task_id=task.id, n_variants=3,
+            params_json={}, policy_name="default", policy_version="0.1",
+            prompt_versions_json={}, status="pending",
+        )
+        s.add(vs)
+        await s.flush()
+        job = GenerationJob(variant_set_id=vs.id, status="queued")
+        s.add(job)
+        await s.commit()
+        return factory, vs.id, job.id
+
+
+@pytest.fixture(autouse=True)
+def _override_session_factory(monkeypatch: pytest.MonkeyPatch, engine: AsyncEngine) -> None:
+    """Force job_runner._async_session_factory to use the test engine."""
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    monkeypatch.setattr(
+        job_runner, "_async_session_factory", lambda: factory
+    )
+
+
+# --- helpers --------------------------------------------------------------
+
+def _fake_pipeline_result(n: int) -> PipelineResult:
+    """Build a PipelineResult with N variants all 'keep'."""
+    profile = AnalyzerOutput(
+        subject="math",
+        steps=2,
+        operations=["multiplication", "division"],
+        bloom_level="apply",
+        lexical_complexity="A2",
+        answer_form="число",
+        invariants=["формат: найти a/b от c"],
+        numeric_range_class="int_0_100",
+        solution_uniqueness="unique",
+    )
+    variants = GeneratorOutput(
+        variants=[
+            {"idx": i, "text": f"variant {i}", "answer": str(i * 10 + 1)}
+            for i in range(n)
+        ]
+    )
+    structural = [
+        StructuralJudgeOutput(
+            **{"pass": True}, missing_invariants=[], extras=[],
+            score=10, reasoning="ok",
+        )
+        for _ in range(n)
+    ]
+    difficulty = [
+        DifficultyJudgeOutput(
+            delta_estimate=0, **{"pass": True}, score=10, reasoning="ok",
+        )
+        for _ in range(n)
+    ]
+    semantic = SemanticJudgeOutput(
+        duplicate_pairs=[], answer_collisions=[], trivial_copies=[],
+        **{"pass": True}, score=10, reasoning="ok",
+    )
+    decisions = [
+        VotingDecision(variant_idx=i, decision="keep", pass_count=3, reasons=[])
+        for i in range(n)
+    ]
+    return PipelineResult(
+        profile=profile,
+        variants=variants,
+        decisions=decisions,
+        structural_results=structural,
+        difficulty_results=difficulty,
+        semantic_result=semantic,
+        repair_attempts=0,
+    )
+
+
+# --- tests ----------------------------------------------------------------
+
+@pytest.mark.fast
+async def test_run_job_happy_path_persists_variants(
+    seeded: tuple[async_sessionmaker, int, int],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    factory, vs_id, job_id = seeded
+
+    def fake_pipeline(**kwargs) -> PipelineResult:
+        return _fake_pipeline_result(3)
+
+    monkeypatch.setattr(job_runner, "run_pipeline", fake_pipeline)
+
+    await job_runner.run_job(
+        variant_set_id=vs_id, job_id=job_id,
+        task_text="x", expected_answer="", n_variants=3,
+        fixture_id="m01", request_id="req-1",
+    )
+
+    async with factory() as s:
+        job = await s.get(GenerationJob, job_id)
+        assert job.status == "ok"
+        assert job.started_at is not None
+        assert job.finished_at is not None
+
+        vs = await s.get(VariantSet, vs_id)
+        assert vs.status == "ok"
+        assert vs.analyzed_profile_json is not None
+        assert vs.analyzed_profile_json["bloom_level"] == "apply"
+
+        rows = (await s.execute(
+            select(Variant).where(Variant.variant_set_id == vs_id).order_by(Variant.idx)
+        )).scalars().all()
+        assert len(rows) == 3
+        assert [r.idx for r in rows] == [0, 1, 2]
+        assert rows[0].judge_results_json["decision"] == "keep"
+
+
+@pytest.mark.fast
+async def test_run_job_llm_error_marks_failed(
+    seeded: tuple[async_sessionmaker, int, int],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    factory, vs_id, job_id = seeded
+
+    def fake_pipeline(**kwargs) -> PipelineResult:
+        raise LLMError("gigachat 429")
+
+    monkeypatch.setattr(job_runner, "run_pipeline", fake_pipeline)
+
+    await job_runner.run_job(
+        variant_set_id=vs_id, job_id=job_id,
+        task_text="x", expected_answer="", n_variants=3,
+        fixture_id="m01", request_id="req-2",
+    )
+
+    async with factory() as s:
+        job = await s.get(GenerationJob, job_id)
+        assert job.status == "failed"
+        assert job.error_code == "llm_error"
+        assert "429" in job.error_detail
+
+        vs = await s.get(VariantSet, vs_id)
+        assert vs.status == "failed"
+
+        rows = (await s.execute(
+            select(Variant).where(Variant.variant_set_id == vs_id)
+        )).scalars().all()
+        assert rows == []
+
+
+@pytest.mark.fast
+async def test_run_job_timeout_marks_failed(
+    seeded: tuple[async_sessionmaker, int, int],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    factory, vs_id, job_id = seeded
+
+    # Shrink the budget so the test takes ~50ms, not 60s.
+    monkeypatch.setattr(job_runner, "WALLCLOCK_SECONDS", 0.05)
+
+    def slow_pipeline(**kwargs) -> PipelineResult:
+        time.sleep(0.5)  # blocks the worker thread past the budget
+        return _fake_pipeline_result(3)
+
+    monkeypatch.setattr(job_runner, "run_pipeline", slow_pipeline)
+
+    await job_runner.run_job(
+        variant_set_id=vs_id, job_id=job_id,
+        task_text="x", expected_answer="", n_variants=3,
+        fixture_id="m01", request_id="req-3",
+    )
+
+    async with factory() as s:
+        job = await s.get(GenerationJob, job_id)
+        assert job.status == "failed"
+        assert job.error_code == "timeout"
+
+        vs = await s.get(VariantSet, vs_id)
+        assert vs.status == "failed"
+
+
+@pytest.mark.fast
+async def test_run_job_partial_when_needs_review(
+    seeded: tuple[async_sessionmaker, int, int],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """If orchestrator emits needs_review (repair exhausted), set=partial."""
+    factory, vs_id, job_id = seeded
+    result = _fake_pipeline_result(3)
+    # Flip one to needs_review to exercise the 'partial' branch.
+    result.decisions[1] = VotingDecision(
+        variant_idx=1, decision="needs_review", pass_count=1,
+        reasons=["structural: missing invariant"],
+    )
+
+    monkeypatch.setattr(job_runner, "run_pipeline", lambda **_: result)
+
+    await job_runner.run_job(
+        variant_set_id=vs_id, job_id=job_id,
+        task_text="x", expected_answer="", n_variants=3,
+        fixture_id="m01",
+    )
+
+    async with factory() as s:
+        vs = await s.get(VariantSet, vs_id)
+        assert vs.status == "partial"
+        job = await s.get(GenerationJob, job_id)
+        assert job.status == "ok"  # job ran fine — only set quality differs
