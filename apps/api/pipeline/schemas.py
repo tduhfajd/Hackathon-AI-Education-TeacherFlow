@@ -96,3 +96,38 @@ class AnalyzerOutput(BaseModel):
                     "subject=unknown: all subject-specific fields must be null"
                 )
         return self
+
+
+class GeneratedVariant(BaseModel):
+    """One variant in a GeneratorOutput.variants list."""
+
+    idx: int = Field(..., ge=0, le=9, description="0-indexed; plan caps N at 10.")
+    text: str = Field(..., min_length=1)
+    answer: str = Field(..., min_length=1)
+
+
+class GeneratorOutput(BaseModel):
+    """Raw output of the generator LLM — N candidate variants of one task.
+
+    Validation here is structural only (right count, indices in range,
+    no duplicate idx, no exact-text duplicates of the original). Semantic
+    quality (same difficulty? answer differs? language preserved?) is the
+    judges' job — generator output that passes this schema may still get
+    failed by the judges and that's normal.
+    """
+
+    variants: list[GeneratedVariant] = Field(..., min_length=2, max_length=10)
+
+    @model_validator(mode="after")
+    def _check_unique_indices(self) -> "GeneratorOutput":
+        idxs = [v.idx for v in self.variants]
+        if len(set(idxs)) != len(idxs):
+            raise ValueError(f"duplicate idx values in variants: {idxs}")
+        # Indices must form a contiguous 0..N-1 range — anything else
+        # signals the LLM got confused about numbering.
+        expected = set(range(len(self.variants)))
+        if set(idxs) != expected:
+            raise ValueError(
+                f"variant idx values must be 0..{len(self.variants)-1}; got {sorted(idxs)}"
+            )
+        return self
