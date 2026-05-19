@@ -218,3 +218,92 @@ class DifficultyJudgeOutput(BaseModel):
                 f"{'<=' if expected_pass else '>'} 1)"
             )
         return self
+
+
+class AnswerCollision(BaseModel):
+    """One answer-collision report from SemanticJudge: variants that share an answer."""
+
+    ids: list[int] = Field(..., min_length=2, max_length=10)
+    answer: str = Field(..., min_length=1)
+
+
+class SemanticJudgeOutput(BaseModel):
+    """SemanticJudge verdict — uniqueness across all N variants.
+
+    Plan §4.3. Unlike Structural and Difficulty (per-variant), Semantic looks
+    at the whole set: are any two variants paraphrases? do any share an
+    answer? are there trivial number-substitutions? The judge runs once per
+    GeneratorOutput, not per variant.
+    """
+
+    duplicate_pairs: list[list[int]] = Field(
+        default_factory=list,
+        max_length=45,  # C(10,2) = 45 max pairs at N=10
+        description="Pairs [i, j] (i<j) where formulations match >70%.",
+    )
+    answer_collisions: list[AnswerCollision] = Field(
+        default_factory=list,
+        max_length=10,
+        description="Groups of variants sharing the same answer.",
+    )
+    trivial_copies: list[list[int]] = Field(
+        default_factory=list,
+        max_length=45,
+        description="Pairs [i, j] differing only by single-token substitution.",
+    )
+    pass_: bool = Field(..., alias="pass", description="True iff all three lists are empty.")
+    score: int = Field(..., ge=0, le=10)
+    reasoning: str = Field(..., min_length=1, max_length=500)
+
+    model_config = {"populate_by_name": True}
+
+    @model_validator(mode="after")
+    def _check_pass_consistency(self) -> "SemanticJudgeOutput":
+        any_problems = bool(
+            self.duplicate_pairs or self.answer_collisions or self.trivial_copies
+        )
+        if self.pass_ and any_problems:
+            raise ValueError(
+                "pass=true but duplicate_pairs/answer_collisions/trivial_copies non-empty"
+            )
+        if not self.pass_ and not any_problems:
+            raise ValueError(
+                "pass=false but no problems listed — must report at least one"
+            )
+        # Validate pair shape: each [i, j] must have exactly 2 distinct ints with i<j.
+        for label, pairs in (
+            ("duplicate_pairs", self.duplicate_pairs),
+            ("trivial_copies", self.trivial_copies),
+        ):
+            for pair in pairs:
+                if len(pair) != 2 or pair[0] >= pair[1]:
+                    raise ValueError(
+                        f"{label}: each pair must be [i, j] with i<j; got {pair}"
+                    )
+        return self
+
+
+VOTING_DECISIONS = ("keep", "warn", "repair", "needs_review")
+
+
+class VotingDecision(BaseModel):
+    """Per-variant verdict combining 3 judge outputs + profile distance.
+
+    Plan §4.4 voting rules:
+      - All 3 judges pass + profile pass            → keep
+      - 2/3 judges pass + profile pass/warn          → warn
+      - ≤1 judge pass (or profile fail on bloom/answer_form) → repair
+      - After max_retries on repair                  → needs_review
+
+    `decision` and `reasons` are computed in pipeline/voting.py from the
+    raw judge outputs; this model is the typed result, not a request shape.
+    """
+
+    variant_idx: int = Field(..., ge=0, le=9)
+    decision: Literal["keep", "warn", "repair", "needs_review"]
+    pass_count: int = Field(..., ge=0, le=3, description="How many of the 3 judges passed.")
+    reasons: list[str] = Field(
+        default_factory=list,
+        max_length=10,
+        description="Human-readable reasons (joined judge reasonings) for UI display.",
+    )

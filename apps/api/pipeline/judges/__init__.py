@@ -11,6 +11,7 @@ Judges:
 """
 
 from apps.api.pipeline.judges.difficulty import difficulty_judge
+from apps.api.pipeline.judges.semantic import semantic_judge
 from apps.api.pipeline.judges.structural import structural_judge
 
-__all__ = ["difficulty_judge", "structural_judge"]
+__all__ = ["difficulty_judge", "semantic_judge", "structural_judge"]
