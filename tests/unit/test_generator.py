@@ -14,7 +14,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from apps.api.pipeline.generator import generate
+from apps.api.pipeline.generator import generate, generate_single
 from apps.api.pipeline.schemas import AnalyzerOutput, GeneratedVariant, GeneratorOutput
 
 
@@ -172,3 +172,57 @@ def test_generate_recorded_backend_replays_cassette() -> None:
         assert out.variants[0].answer == "32"
     finally:
         os.environ.pop("LLM_BACKEND", None)
+
+
+# --- generate_single (Day 6) ------------------------------------------------
+
+@pytest.mark.fast
+def test_generate_single_fake_backend() -> None:
+    """generate_single extracts one variant from existing multi-variant fixture."""
+    profile = AnalyzerOutput(
+        subject="math",
+        steps=2,
+        operations=["умножение", "деление"],
+        bloom_level="apply",
+        lexical_complexity="A2",
+        answer_form="число",
+        invariants=["задача на дроби", "формат: a/b от c"],
+        numeric_range_class="int_0_100",
+        solution_uniqueness="unique",
+    )
+    v = generate_single(
+        task_text="Найдите 3/4 от числа 60.",
+        expected_answer="45",
+        profile=profile,
+        variant_idx=1,
+        fixture_id="m01",
+    )
+    assert isinstance(v, GeneratedVariant)
+    assert v.idx == 1
+    assert v.text
+    assert v.answer
+
+
+@pytest.mark.fast
+def test_generate_single_preserves_target_idx() -> None:
+    """The returned variant's idx matches the requested target_idx."""
+    profile = AnalyzerOutput(
+        subject="math",
+        steps=2,
+        operations=["умножение"],
+        bloom_level="apply",
+        lexical_complexity="A2",
+        answer_form="число",
+        invariants=["задача на дроби"],
+        numeric_range_class="int_0_100",
+        solution_uniqueness="unique",
+    )
+    for target in (0, 1, 2):
+        v = generate_single(
+            task_text="x",
+            expected_answer="1",
+            profile=profile,
+            variant_idx=target,
+            fixture_id="m01",
+        )
+        assert v.idx == target

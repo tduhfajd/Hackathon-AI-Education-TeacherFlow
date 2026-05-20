@@ -1,8 +1,8 @@
-"""Parser: txt/pdf/docx bytes → normalized text + ParsedDoc metadata.
+"""Parser: txt/pdf/docx/image bytes → normalized text + ParsedDoc metadata.
 
-Day 2 scope (plan §1.4). Images / OCR is Day 7 work and intentionally not
-handled here — reject `image/*` with an explicit error so the route layer
-can return a clean 415.
+Day 2 scope (plan §1.4) + Day 7 OCR extension. Images are processed via
+Tesseract (pytesseract) with rus+eng language pack for Cyrillic math
+worksheets and English exercises.
 
 Normalization rules:
   - decode as utf-8 with errors='replace' for txt (best-effort; tolerates
@@ -32,6 +32,8 @@ SUPPORTED_MIME_TYPES: dict[str, str] = {
     "text/plain": "text",
     "application/pdf": "pdf",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+    "image/jpeg": "img",
+    "image/png": "img",
 }
 
 
@@ -39,7 +41,6 @@ class UnsupportedMimeTypeError(ValueError):
     """Raised for mime types outside SUPPORTED_MIME_TYPES.
 
     The route layer catches this and returns 415 Unsupported Media Type.
-    Image types (image/*) hit this path on Day 2 — OCR comes on Day 7.
     """
 
 
@@ -59,7 +60,7 @@ class ParsedDoc(BaseModel):
     """
 
     text: str = Field(..., description="Normalized text, ready for analyzer.")
-    source_type: str = Field(..., description="One of: text, pdf, docx.")
+    source_type: str = Field(..., description="One of: text, pdf, docx, img.")
     char_count: int = Field(..., ge=0)
     page_count: int | None = Field(
         None, description="Page count for PDFs; None for txt/docx (no inherent paging)."
@@ -123,10 +124,30 @@ def _parse_docx(data: bytes) -> tuple[str, int | None]:
     return text, None
 
 
+def _parse_image(data: bytes) -> tuple[str, int | None]:
+    import pytesseract
+    from PIL import Image
+
+    try:
+        img = Image.open(io.BytesIO(data))
+    except Exception as exc:
+        raise ParserError(f"corrupt image: {exc}") from exc
+
+    # rus+eng covers Cyrillic math worksheets and English exercises.
+    try:
+        text = pytesseract.image_to_string(img, lang="rus+eng")
+    except pytesseract.TesseractError as exc:
+        raise ParserError(f"OCR failed: {exc}") from exc
+
+    return text, None
+
+
 _DISPATCH = {
     "text/plain": _parse_txt,
     "application/pdf": _parse_pdf,
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document": _parse_docx,
+    "image/jpeg": _parse_image,
+    "image/png": _parse_image,
 }
 
 

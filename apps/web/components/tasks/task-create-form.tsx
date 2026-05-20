@@ -19,11 +19,18 @@ interface Props {
   onCreated: () => void;
 }
 
+type InputMode = "text" | "file";
+
+const ACCEPTED_FILE_TYPES =
+  ".txt,.pdf,.docx,.doc,.png,.jpg,.jpeg,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/png,image/jpeg";
+
 export function TaskCreateForm({ onCancel, onCreated }: Props) {
   const router = useRouter();
   const [title, setTitle] = React.useState("");
   const [subject, setSubject] = React.useState<Subject>("math");
   const [originalText, setOriginalText] = React.useState("");
+  const [inputMode, setInputMode] = React.useState<InputMode>("text");
+  const [file, setFile] = React.useState<File | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -32,16 +39,25 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
     setError(null);
     setSubmitting(true);
     try {
-      const created = await tasks.create({
-        title: title.trim(),
-        subject,
-        original_text: originalText.trim(),
-      });
+      let created;
+      if (inputMode === "file" && file) {
+        created = await tasks.upload(file, title.trim(), subject);
+      } else {
+        created = await tasks.create({
+          title: title.trim(),
+          subject,
+          original_text: originalText.trim(),
+        });
+      }
       onCreated();
       router.push(`/tasks/${created.id}`);
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.status === 422) {
+        if (err.status === 415) {
+          setError("Неподдерживаемый формат файла. Используйте TXT, PDF, DOCX, PNG или JPG.");
+        } else if (err.status === 413) {
+          setError("Файл слишком большой. Максимум 10 МБ.");
+        } else if (err.status === 422) {
           setError("Проверьте поля: название и текст не должны быть пустыми.");
         } else {
           setError(err.message);
@@ -52,6 +68,10 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
       setSubmitting(false);
     }
   };
+
+  const isValid =
+    title.trim().length > 0 &&
+    (inputMode === "text" ? originalText.trim().length > 0 : file !== null);
 
   return (
     <form
@@ -85,17 +105,58 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="original_text">Эталонное задание</Label>
-        <Textarea
-          id="original_text"
-          required
-          rows={6}
-          placeholder="Вставьте текст задания, которое нужно размножить в N вариантов."
-          value={originalText}
-          onChange={(e) => setOriginalText(e.target.value)}
-          disabled={submitting}
-        />
+        <Label>Способ ввода</Label>
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            variant={inputMode === "text" ? "default" : "outline"}
+            size="sm"
+            onClick={() => setInputMode("text")}
+            disabled={submitting}
+          >
+            Текст
+          </Button>
+          <Button
+            type="button"
+            variant={inputMode === "file" ? "default" : "outline"}
+            size="sm"
+            onClick={() => setInputMode("file")}
+            disabled={submitting}
+          >
+            Файл / Фото
+          </Button>
+        </div>
       </div>
+
+      {inputMode === "text" ? (
+        <div className="space-y-2">
+          <Label htmlFor="original_text">Эталонное задание</Label>
+          <Textarea
+            id="original_text"
+            required
+            rows={6}
+            placeholder="Вставьте текст задания, которое нужно размножить в N вариантов."
+            value={originalText}
+            onChange={(e) => setOriginalText(e.target.value)}
+            disabled={submitting}
+          />
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <Label htmlFor="file_upload">Файл задания</Label>
+          <Input
+            id="file_upload"
+            type="file"
+            accept={ACCEPTED_FILE_TYPES}
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            disabled={submitting}
+          />
+          <p className="text-xs text-muted-foreground">
+            TXT, PDF, DOCX, PNG или JPG. Макс. 10 МБ. Изображения
+            обрабатываются через OCR (Tesseract).
+          </p>
+        </div>
+      )}
 
       {error && (
         <p
@@ -115,7 +176,7 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
         >
           Отмена
         </Button>
-        <Button type="submit" disabled={submitting}>
+        <Button type="submit" disabled={submitting || !isValid}>
           {submitting ? "Создаём…" : "Создать"}
         </Button>
       </div>

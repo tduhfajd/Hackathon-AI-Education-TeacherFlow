@@ -28,7 +28,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from apps.api.pipeline.analyzer import analyze
-from apps.api.pipeline.generator import generate
+from apps.api.pipeline.generator import generate, generate_single
 from apps.api.pipeline.judges import (
     difficulty_judge,
     semantic_judge,
@@ -37,6 +37,7 @@ from apps.api.pipeline.judges import (
 from apps.api.pipeline.schemas import (
     AnalyzerOutput,
     DifficultyJudgeOutput,
+    GeneratedVariant,
     GeneratorOutput,
     SemanticJudgeOutput,
     StructuralJudgeOutput,
@@ -195,3 +196,88 @@ def _judge_all(
         request_id=request_id,
     )
     return structural_results, difficulty_results, semantic_result
+
+
+@dataclass
+class SingleRegenerateResult:
+    """Output of run_single_regenerate: one new variant + its verdicts."""
+
+    variant: GeneratedVariant
+    structural: StructuralJudgeOutput
+    difficulty: DifficultyJudgeOutput
+    semantic: SemanticJudgeOutput
+    decision: VotingDecision
+
+
+def run_single_regenerate(
+    *,
+    task_text: str,
+    expected_answer: str,
+    profile: AnalyzerOutput,
+    all_variants: GeneratorOutput,
+    target_idx: int,
+    fixture_id: str,
+    request_id: str | None = None,
+) -> SingleRegenerateResult:
+    """Regenerate one variant and re-run judges on it.
+
+    `all_variants` is the full current set (needed for the semantic judge
+    which checks answer collisions across variants). The variant at
+    `target_idx` is replaced with the newly generated one before the
+    semantic judge runs.
+    """
+    new_variant = generate_single(
+        task_text=task_text,
+        expected_answer=expected_answer,
+        profile=profile,
+        variant_idx=target_idx,
+        fixture_id=fixture_id,
+        request_id=request_id,
+    )
+
+    struct = structural_judge(
+        analyzer_output=profile,
+        variant_text=new_variant.text,
+        fixture_id=fixture_id,
+        variant_idx=target_idx,
+        request_id=request_id,
+    )
+
+    diff = difficulty_judge(
+        reference_text=task_text,
+        variant_text=new_variant.text,
+        reference_profile=profile,
+        fixture_id=fixture_id,
+        variant_idx=target_idx,
+        request_id=request_id,
+    )
+
+    # Rebuild the full set with the regenerated variant for the semantic judge.
+    updated_variants = [
+        new_variant if v.idx == target_idx else v
+        for v in all_variants.variants
+    ]
+    synthetic_set = GeneratorOutput(variants=updated_variants)
+
+    sem = semantic_judge(
+        reference_text=task_text,
+        variants=synthetic_set,
+        fixture_id=fixture_id,
+        request_id=request_id,
+    )
+
+    decision = vote_on_variant(
+        variant_idx=target_idx,
+        structural=struct,
+        difficulty=diff,
+        semantic=sem,
+        is_repair_attempt=False,
+    )
+
+    return SingleRegenerateResult(
+        variant=new_variant,
+        structural=struct,
+        difficulty=diff,
+        semantic=sem,
+        decision=decision,
+    )

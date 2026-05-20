@@ -13,6 +13,7 @@ import { useGenerationFlow } from "@/components/variants/use-generation-flow";
 import {
   ApiError,
   tasks as tasksApi,
+  variantSets as variantSetsApi,
   type Task,
 } from "@/lib/api-client";
 
@@ -119,7 +120,8 @@ function ReferenceCard({ task }: { task: Task }) {
 
 function GenerationSection({ task }: { task: Task }) {
   const [nVariants, setNVariants] = React.useState(3);
-  const { state, start } = useGenerationFlow();
+  const { state, start, regenerate, regeneratingIdx, regenError } =
+    useGenerationFlow();
 
   const fixture = FIXTURE_BY_SUBJECT[task.subject] ?? "m01";
 
@@ -170,7 +172,19 @@ function GenerationSection({ task }: { task: Task }) {
       </header>
 
       <GenerationStatus state={state} />
-      <GenerationResult state={state} />
+      {regenError && (
+        <p
+          role="alert"
+          className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        >
+          {regenError}
+        </p>
+      )}
+      <GenerationResult
+        state={state}
+        onRegenerate={regenerate}
+        regeneratingIdx={regeneratingIdx}
+      />
     </section>
   );
 }
@@ -217,8 +231,12 @@ function GenerationStatus({
 
 function GenerationResult({
   state,
+  onRegenerate,
+  regeneratingIdx,
 }: {
   state: ReturnType<typeof useGenerationFlow>["state"];
+  onRegenerate: ReturnType<typeof useGenerationFlow>["regenerate"];
+  regeneratingIdx: number | null;
 }) {
   if (state.kind !== "ready") return null;
   const { variantSet } = state;
@@ -231,11 +249,38 @@ function GenerationResult({
     );
   }
 
+  const handleExportPdf = async () => {
+    const url = variantSetsApi.exportPdf(variantSet.id);
+    const token = window.localStorage.getItem("tf_access_token");
+    const res = await fetch(url, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) return;
+    const blob = await res.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `variants_${variantSet.id}.pdf`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      {variantSet.variants.map((v) => (
-        <VariantCard key={v.idx} variant={v} />
-      ))}
+    <div className="space-y-4">
+      <div className="flex justify-end">
+        <Button variant="outline" size="sm" onClick={handleExportPdf}>
+          Скачать PDF
+        </Button>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        {variantSet.variants.map((v) => (
+          <VariantCard
+            key={v.idx}
+            variant={v}
+            onRegenerate={(idx) => onRegenerate(variantSet.id, idx)}
+            isRegenerating={regeneratingIdx === v.idx}
+          />
+        ))}
+      </div>
     </div>
   );
 }

@@ -135,6 +135,34 @@ export const tasks = {
   list: () => apiGet<Task[]>("/tasks"),
   get: (id: number) => apiGet<Task>(`/tasks/${id}`),
   create: (body: CreateTaskRequest) => apiPost<Task>("/tasks", body),
+  upload: async (file: File, title: string, subject: Subject): Promise<Task> => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("title", title);
+    form.append("subject", subject);
+    const token = getToken();
+    const res = await fetch(`${BASE}/tasks/upload`, {
+      method: "POST",
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: form,
+    });
+    if (!res.ok) {
+      let parsed: unknown;
+      try {
+        parsed = await res.json();
+      } catch {
+        parsed = await res.text();
+      }
+      const detail =
+        typeof parsed === "object" && parsed !== null && "detail" in parsed
+          ? String((parsed as { detail: unknown }).detail)
+          : `HTTP ${res.status}`;
+      throw new ApiError(res.status, parsed, detail);
+    }
+    return res.json() as Promise<Task>;
+  },
 };
 
 // --- Variant sets + generation jobs ---------------------------------------
@@ -239,10 +267,23 @@ export interface GenerationJob {
   llm_wallclock_ms: number;
 }
 
+export interface RegenerateResponse {
+  job_id: number;
+  variant_set_id: number;
+  variant_idx: number;
+  status: "queued";
+}
+
 export const variantSets = {
   create: (body: CreateVariantSetRequest) =>
     apiPost<CreateVariantSetResponse>("/variant_sets", body),
   get: (id: number) => apiGet<VariantSet>(`/variant_sets/${id}`),
+  regenerate: (variantSetId: number, variantIdx: number) =>
+    apiPost<RegenerateResponse>(
+      `/variant_sets/${variantSetId}/variants/${variantIdx}/regenerate`
+    ),
+  exportPdf: (variantSetId: number): string =>
+    `${BASE}/exports/${variantSetId}/pdf`,
 };
 
 export const generationJobs = {

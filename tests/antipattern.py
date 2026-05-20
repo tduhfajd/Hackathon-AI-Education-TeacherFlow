@@ -1,25 +1,27 @@
 """Antipattern gate — pipeline must reject ≥80% of bad variants.
 
-Day 3 PR #16. Plan §1.4 / CLAUDE.md §8.
+Day 3 PR #16, rewired Day 6.
 
-For each YAML under `docs/antipatterns/`, run the pipeline on `original_task`
-with a synthetic variant set containing ONLY the `bad_variant`, and assert
-that the bad variant is decided `repair` or `needs_review` (NOT `keep` or
-`warn`). This is the contract the case promises teachers: "we won't flood
-you with broken variants."
+For each YAML under `docs/antipatterns/`, we run the analyzer on
+`original_task`, then construct a synthetic variant set whose first
+member is the YAML `bad_variant` and whose second is the original task
+(treated as a variant of itself). We run all three judges + voting on
+that set and assert that variant idx=0 (the deliberately bad one) is
+decided `repair` or `needs_review` — NOT `keep` or `warn`.
 
-Antipatterns test the judges' ability to catch:
-  - answer_collision (semantic judge)
-  - step_delta (difficulty judge)
-  - bloom_drift (difficulty judge)
-  - lexical_jump (structural judge via invariants)
-  - duplicate_phrasing (semantic judge)
-  - answer_unverifiable (structural judge)
+Why a 2-variant set rather than 1: `GeneratorOutput` enforces
+`minItems=2` so the schema can't be hydrated with a lone variant, and
+the semantic judge intrinsically reasons about a set (collisions,
+duplicates). Pairing bad-vs-reference is what the case actually
+promises to catch — "this variant collides with / duplicates / strays
+from the original" — so it's also the right thing to test.
 
 Backends:
-  - `LLM_BACKEND=fake` (default): replays canned fixtures. Entries without
-    a `{fixture_id}` fixture set are SKIPPED unless `GOLDSET_STRICT_FAKE=1`.
-  - `LLM_BACKEND=gigachat` (CI): live calls. No skip — every entry must pass.
+  - `LLM_BACKEND=fake` (default): SKIPPED — antipatterns aren't wired into
+    fake fixtures and won't be (they're a live-only quality gate). Set
+    `GOLDSET_STRICT_FAKE=1` to turn skips into failures.
+  - `LLM_BACKEND=closerouter` / `gigachat`: live calls. Every entry must
+    pass for the gate to be green.
 
 This module is NOT marked @pytest.mark.fast — it runs N pipelines, each
 making multiple LLM round-trips when live.
@@ -34,7 +36,17 @@ import pytest
 import yaml
 
 from apps.api.llm.base import LLMError
-from apps.api.pipeline.orchestrator import run_pipeline
+from apps.api.pipeline.analyzer import analyze
+from apps.api.pipeline.judges import (
+    difficulty_judge,
+    semantic_judge,
+    structural_judge,
+)
+from apps.api.pipeline.schemas import (
+    GeneratedVariant,
+    GeneratorOutput,
+)
+from apps.api.pipeline.voting import vote_on_variant
 
 ANTIPATTERNS_DIR = Path(__file__).resolve().parent.parent / "docs" / "antipatterns"
 REJECT_RATE_MIN = 0.8
@@ -69,35 +81,71 @@ ANTIPATTERN_ENTRIES = _collect_antipattern_entries()
     ids=[f"{fid}:{p.stem}" for fid, p in ANTIPATTERN_ENTRIES],
 )
 def test_antipattern_entry_rejects_bad_variant(fixture_id: str, yaml_path: Path) -> None:
-    """Pipeline rejects the bad_variant (decision in {repair, needs_review})."""
+    """Judges + voting reject the bad_variant (decision in {repair, needs_review})."""
     with yaml_path.open(encoding="utf-8") as f:
         data = yaml.safe_load(f)
 
     task_text = data["original_task"]["text"].strip()
     expected_answer = str(data["original_task"]["expected_answer"])
+    bad_text = data["bad_variant"]["text"].strip()
+    bad_answer = str(data["bad_variant"]["expected_answer"])
 
     backend = os.environ.get("LLM_BACKEND", "fake")
     strict_fake = os.environ.get("GOLDSET_STRICT_FAKE") == "1"
 
     try:
-        result = run_pipeline(
-            task_text=task_text,
-            expected_answer=expected_answer,
-            n_variants=1,  # antipatterns test single bad variant
+        profile = analyze(task_text=task_text, fixture_id=fixture_id)
+
+        # Build a 2-variant set so the schema validates and the semantic
+        # judge has a peer to compare against. idx=0 is the YAML bad_variant
+        # (what we judge); idx=1 is the original treated as a variant.
+        variants = GeneratorOutput(
+            variants=[
+                GeneratedVariant(idx=0, text=bad_text, answer=bad_answer),
+                GeneratedVariant(idx=1, text=task_text, answer=expected_answer),
+            ]
+        )
+
+        structural_results = [
+            structural_judge(
+                analyzer_output=profile,
+                variant_text=v.text,
+                fixture_id=fixture_id,
+                variant_idx=v.idx,
+            )
+            for v in variants.variants
+        ]
+        difficulty_results = [
+            difficulty_judge(
+                reference_text=task_text,
+                variant_text=v.text,
+                reference_profile=profile,
+                fixture_id=fixture_id,
+                variant_idx=v.idx,
+            )
+            for v in variants.variants
+        ]
+        semantic_result = semantic_judge(
+            reference_text=task_text,
+            variants=variants,
             fixture_id=fixture_id,
         )
     except LLMError as exc:
-        # Day 3 only m01 has fake fixtures wired. Skip rather than fail
-        # on fake backend unless GOLDSET_STRICT_FAKE=1. On live backends
-        # (closerouter/gigachat), a missing cassette is a real failure.
+        # Antipatterns are a live-only gate. On fake backend (no fixtures
+        # wired by design), skip unless GOLDSET_STRICT_FAKE=1.
         if backend == "fake" and not strict_fake:
-            pytest.skip(f"no fixture set for {fixture_id} (Day 3 only m01 wired): {exc}")
+            pytest.skip(f"antipattern gate is live-only ({backend}): {exc}")
         raise
 
-    assert len(result.decisions) == 1, "antipattern test expects n_variants=1"
-    decision = result.decisions[0].decision
+    decision = vote_on_variant(
+        variant_idx=0,
+        structural=structural_results[0],
+        difficulty=difficulty_results[0],
+        semantic=semantic_result,
+    )
 
-    assert decision in ("repair", "needs_review"), (
-        f"{yaml_path.stem}: bad_variant was decided {decision!r} (expected "
-        f"repair or needs_review). Reasons: {result.decisions[0].reasons}"
+    assert decision.decision in ("repair", "needs_review"), (
+        f"{yaml_path.stem}: bad_variant was decided {decision.decision!r} "
+        f"(expected repair or needs_review). pass_count={decision.pass_count}. "
+        f"Reasons: {decision.reasons}"
     )

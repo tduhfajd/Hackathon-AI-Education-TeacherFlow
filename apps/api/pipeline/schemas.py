@@ -144,6 +144,12 @@ class GeneratorOutput(BaseModel):
         return self
 
 
+class SingleGeneratorOutput(BaseModel):
+    """Generator output for regenerate-single: exactly one variant."""
+
+    variants: list[GeneratedVariant] = Field(..., min_length=1, max_length=1)
+
+
 class StructuralJudgeOutput(BaseModel):
     """StructuralJudge verdict on whether a variant preserves task invariants.
 

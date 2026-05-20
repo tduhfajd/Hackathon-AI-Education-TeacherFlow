@@ -24,7 +24,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from apps.api.config import get_settings
 from apps.api.middleware import RequestIDMiddleware
-from apps.api.routes import auth, health, jobs, tasks, variants
+from apps.api.routes import auth, exports, health, jobs, tasks, variants
 
 logger = logging.getLogger(__name__)
 
@@ -76,6 +76,7 @@ def create_app() -> FastAPI:
     app.include_router(tasks.router)
     app.include_router(variants.router)
     app.include_router(jobs.router)
+    app.include_router(exports.router)
 
     return app
 

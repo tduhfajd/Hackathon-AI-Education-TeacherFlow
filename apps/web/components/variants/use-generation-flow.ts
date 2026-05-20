@@ -28,6 +28,11 @@ const TERMINAL_JOB_STATUSES = new Set(["ok", "failed"]);
 
 export function useGenerationFlow() {
   const [state, setState] = React.useState<FlowState>({ kind: "idle" });
+  const [regeneratingIdx, setRegeneratingIdx] = React.useState<number | null>(
+    null
+  );
+  const [regenJobId, setRegenJobId] = React.useState<number | null>(null);
+  const [regenError, setRegenError] = React.useState<string | null>(null);
 
   const start = React.useCallback(async (body: CreateVariantSetRequest) => {
     setState({ kind: "starting" });
@@ -54,6 +59,7 @@ export function useGenerationFlow() {
     }
   }, []);
 
+  // Poll for full generation.
   React.useEffect(() => {
     if (state.kind !== "polling") return;
     const { jobId, variantSetId } = state;
@@ -91,7 +97,6 @@ export function useGenerationFlow() {
       }
     };
 
-    // Kick off immediately so user sees status without 2s gap.
     void tick();
     const interval = setInterval(() => void tick(), POLL_INTERVAL_MS);
     return () => {
@@ -101,5 +106,74 @@ export function useGenerationFlow() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.kind === "polling" ? state.jobId : -1]);
 
-  return { state, start };
+  // Regenerate a single variant.
+  const regenerate = React.useCallback(
+    async (variantSetId: number, variantIdx: number) => {
+      setRegeneratingIdx(variantIdx);
+      setRegenError(null);
+      try {
+        const res = await variantSets.regenerate(variantSetId, variantIdx);
+        setRegenJobId(res.job_id);
+      } catch (err) {
+        const msg =
+          err instanceof ApiError
+            ? err.message
+            : "Не удалось запустить перегенерацию.";
+        setRegenError(msg);
+        setRegeneratingIdx(null);
+      }
+    },
+    []
+  );
+
+  // Poll for regenerate-single job.
+  React.useEffect(() => {
+    if (regenJobId === null) return;
+    if (state.kind !== "ready") return;
+    const { variantSet } = state;
+
+    let cancelled = false;
+    const tick = async () => {
+      try {
+        const job = await generationJobs.get(regenJobId);
+        if (cancelled) return;
+
+        if (job.status === "ok") {
+          const vs = await variantSets.get(variantSet.id);
+          if (!cancelled) {
+            setState({ kind: "ready", variantSet: vs });
+            setRegeneratingIdx(null);
+            setRegenJobId(null);
+          }
+          return;
+        }
+        if (job.status === "failed") {
+          const reason = job.error_detail || job.error_code || "unknown";
+          setRegenError(`Перегенерация не удалась: ${reason}`);
+          setRegeneratingIdx(null);
+          setRegenJobId(null);
+          return;
+        }
+      } catch (err) {
+        if (cancelled) return;
+        const msg =
+          err instanceof ApiError
+            ? err.message
+            : "Не удалось получить статус перегенерации.";
+        setRegenError(msg);
+        setRegeneratingIdx(null);
+        setRegenJobId(null);
+      }
+    };
+
+    void tick();
+    const interval = setInterval(() => void tick(), POLL_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [regenJobId]);
+
+  return { state, start, regenerate, regeneratingIdx, regenError };
 }

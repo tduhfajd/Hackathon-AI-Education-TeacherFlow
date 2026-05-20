@@ -23,7 +23,12 @@ from pathlib import Path
 from apps.api.llm.base import LLMError
 from apps.api.llm.closerouter_client import CloseRouterClient
 from apps.api.llm.recorded_client import RecordedLLMClient
-from apps.api.pipeline.schemas import AnalyzerOutput, GeneratorOutput
+from apps.api.pipeline.schemas import (
+    AnalyzerOutput,
+    GeneratedVariant,
+    GeneratorOutput,
+    SingleGeneratorOutput,
+)
 
 PROMPT_NAME = "generator"
 FIXTURES_DIR = Path(__file__).resolve().parent.parent / "prompts" / "fixtures" / PROMPT_NAME
@@ -101,3 +106,62 @@ def _load_fixture(cassette_key: str) -> GeneratorOutput:
     raw = json.loads(path.read_text(encoding="utf-8"))
     raw.pop("_meta", None)
     return GeneratorOutput.model_validate(raw)
+
+
+def generate_single(
+    *,
+    task_text: str,
+    expected_answer: str,
+    profile: AnalyzerOutput,
+    variant_idx: int,
+    fixture_id: str,
+    request_id: str | None = None,
+) -> GeneratedVariant:
+    """Generate exactly one replacement variant at `variant_idx`.
+
+    Used by regenerate-single (Day 6). Calls the same LLM prompt with
+    n_variants=1, parses as SingleGeneratorOutput, and returns the single
+    GeneratedVariant with its idx overwritten to `variant_idx`.
+    """
+    backend = os.environ.get("LLM_BACKEND", "fake")
+
+    if backend == "fake":
+        # Extract one variant from an existing multi-variant fixture.
+        multi = _load_fixture(f"{fixture_id}_n3")
+        src = multi.variants[variant_idx % len(multi.variants)]
+        return GeneratedVariant(idx=variant_idx, text=src.text, answer=src.answer)
+
+    if backend == "recorded":
+        client = RecordedLLMClient()
+        out = client.call(
+            prompt=PROMPT_NAME,
+            fixture_id=f"{fixture_id}_n1_v{variant_idx}",
+            schema=SingleGeneratorOutput,
+            request_id=request_id,
+        )
+        v = out.variants[0]
+        return GeneratedVariant(idx=variant_idx, text=v.text, answer=v.answer)
+
+    if backend == "closerouter":
+        client = CloseRouterClient()
+        out = client.call(
+            prompt=PROMPT_NAME,
+            fixture_id=f"{fixture_id}_n1_v{variant_idx}",
+            schema=SingleGeneratorOutput,
+            request_id=request_id,
+            variables={
+                "task_text": task_text,
+                "expected_answer": expected_answer,
+                "profile_json": profile.model_dump_json(indent=2),
+                "n_variants": "1",
+            },
+        )
+        v = out.variants[0]
+        return GeneratedVariant(idx=variant_idx, text=v.text, answer=v.answer)
+
+    if backend == "gigachat":
+        raise NotImplementedError(
+            "gigachat backend for generator is Day 3+ work — use closerouter for dev iteration."
+        )
+
+    raise LLMError(f"unknown LLM_BACKEND: {backend!r}")

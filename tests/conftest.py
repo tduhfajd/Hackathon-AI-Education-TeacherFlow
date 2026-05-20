@@ -30,9 +30,17 @@ def _default_llm_backend(monkeypatch: pytest.MonkeyPatch) -> None:
     otherwise turn `pytest -m fast` into a network-dependent run and break
     the <5s budget. Tests that need a live backend override via
     `monkeypatch.setenv` inside the test.
+
+    Opt-in escape for goldset/antipattern runs: set `TF_ALLOW_LIVE_LLM=1`
+    alongside `LLM_BACKEND=closerouter|gigachat` to bypass the pin. This is
+    explicit acknowledgement that the run will spend money.
     """
-    if os.environ.get("LLM_BACKEND") not in {"fake", "recorded"}:
-        monkeypatch.setenv("LLM_BACKEND", "fake")
+    backend = os.environ.get("LLM_BACKEND")
+    if backend in {"fake", "recorded"}:
+        return
+    if backend in {"closerouter", "gigachat"} and os.environ.get("TF_ALLOW_LIVE_LLM") == "1":
+        return
+    monkeypatch.setenv("LLM_BACKEND", "fake")
 
 
 @pytest.fixture
