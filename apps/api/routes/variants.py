@@ -26,6 +26,7 @@ from sqlalchemy.orm import selectinload
 from apps.api.auth.dependencies import get_current_user
 from apps.api.db.models import GenerationJob, User, Variant, VariantSet
 from apps.api.db.session import get_session
+from apps.api.ratelimit import enforce_generate_limit
 from apps.api.pipeline.idempotency import compute_idempotency_key
 from apps.api.pipeline.job_runner import spawn_job, spawn_regenerate_job
 from apps.api.routes.tasks import load_owned_task
@@ -183,6 +184,8 @@ async def create_variant_set(
             idempotent_replay=True,
         )
 
+    enforce_generate_limit(user.id)
+
     job = GenerationJob(variant_set_id=vs.id, status="queued")
     session.add(job)
     await session.commit()
@@ -298,7 +301,8 @@ async def regenerate_variant(
             detail="variant is locked by user — cannot regenerate",
         )
 
-    # Create the job and spawn.
+    enforce_generate_limit(user.id)
+
     job = GenerationJob(variant_set_id=vs.id, status="queued", step="regenerate")
     session.add(job)
     await session.commit()

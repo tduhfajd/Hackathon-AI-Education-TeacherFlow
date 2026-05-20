@@ -50,3 +50,8 @@ def render_variant_set_pdf(payload: dict) -> bytes:
     template = _env.get_template("variant_set.html")
     html = template.render(**payload)
     return HTML(string=html).write_pdf()
+
+
+from apps.api.exports.docx import render_variant_set_docx  # noqa: E402
+
+__all__ = ["render_variant_set_pdf", "render_variant_set_docx"]

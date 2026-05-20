@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 
 import { LogoutButton, useAuthGuard } from "@/components/auth/use-auth-guard";
 import { TaskCreateForm } from "@/components/tasks/task-create-form";
@@ -29,7 +30,14 @@ export default function DashboardPage() {
             {state.user.email}
           </p>
         </div>
-        <LogoutButton />
+        <div className="flex items-center gap-2">
+          <Link href="/library">
+            <Button variant="ghost" size="sm">
+              Библиотека
+            </Button>
+          </Link>
+          <LogoutButton />
+        </div>
       </header>
 
       <DashboardBody />
