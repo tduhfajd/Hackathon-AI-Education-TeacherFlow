@@ -38,9 +38,11 @@ from apps.api.db.models import (
 from apps.api.llm.base import LLMError
 from apps.api.pipeline import job_runner
 from apps.api.pipeline.orchestrator import PipelineResult
+from apps.api.pipeline.orchestrator import SingleRegenerateResult
 from apps.api.pipeline.schemas import (
     AnalyzerOutput,
     DifficultyJudgeOutput,
+    GeneratedVariant,
     GeneratorOutput,
     SemanticJudgeOutput,
     StructuralJudgeOutput,
@@ -278,3 +280,141 @@ async def test_run_job_partial_when_needs_review(
         assert vs.status == "partial"
         job = await s.get(GenerationJob, job_id)
         assert job.status == "ok"  # job ran fine — only set quality differs
+
+
+# --- run_regenerate_job (Day 6) ---------------------------------------------
+
+@pytest.fixture
+async def seeded_with_variants(engine: AsyncEngine) -> tuple[async_sessionmaker, int, int, int, int]:
+    """Seed user/task/variant_set + 3 variants + fresh job; return (factory, set_id, job_id, variant0_id, task_id)."""
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    profile = AnalyzerOutput(
+        subject="math",
+        steps=2,
+        operations=["multiplication", "division"],
+        bloom_level="apply",
+        lexical_complexity="A2",
+        answer_form="число",
+        invariants=["формат: найти a/b от c"],
+        numeric_range_class="int_0_100",
+        solution_uniqueness="unique",
+    )
+    async with factory() as s:
+        user = User(email="t@example.com", password_hash="x")
+        s.add(user)
+        await s.flush()
+        task = Task(
+            user_id=user.id, title="t", subject="math",
+            source_type="text", original_text="Найдите 3/4 от числа 60.",
+        )
+        s.add(task)
+        await s.flush()
+        vs = VariantSet(
+            task_id=task.id, n_variants=3,
+            params_json={"fixture_id": "m01", "expected_answer": "45"},
+            policy_name="default", policy_version="0.1",
+            prompt_versions_json={}, status="ok",
+            analyzed_profile_json=profile.model_dump(),
+        )
+        s.add(vs)
+        await s.flush()
+        variant_ids = []
+        for i in range(3):
+            v = Variant(
+                variant_set_id=vs.id, idx=i,
+                content=f"variant {i}", answer=str(i * 10 + 1),
+                judge_results_json={"decision": "keep", "pass_count": 3, "reasons": []},
+            )
+            s.add(v)
+            await s.flush()
+            variant_ids.append(v.id)
+        job = GenerationJob(variant_set_id=vs.id, status="queued", step="regenerate")
+        s.add(job)
+        await s.commit()
+        return factory, vs.id, job.id, variant_ids[0], task.id
+
+
+@pytest.mark.fast
+async def test_run_regenerate_job_updates_variant(
+    seeded_with_variants: tuple[async_sessionmaker, int, int, int, int],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Regenerate-single updates the existing Variant row and marks job ok."""
+    factory, vs_id, job_id, v0_id, _task_id = seeded_with_variants
+
+    regen_result = SingleRegenerateResult(
+        variant=GeneratedVariant(idx=0, text="regenerated text", answer="99"),
+        structural=StructuralJudgeOutput(
+            **{"pass": True}, missing_invariants=[], extras=[],
+            score=10, reasoning="ok",
+        ),
+        difficulty=DifficultyJudgeOutput(
+            delta_estimate=0, **{"pass": True}, score=10, reasoning="ok",
+        ),
+        semantic=SemanticJudgeOutput(
+            duplicate_pairs=[], answer_collisions=[], trivial_copies=[],
+            **{"pass": True}, score=10, reasoning="ok",
+        ),
+        decision=VotingDecision(variant_idx=0, decision="keep", pass_count=3, reasons=[]),
+    )
+
+    monkeypatch.setattr(
+        job_runner, "run_single_regenerate", lambda **_: regen_result
+    )
+
+    await job_runner.run_regenerate_job(
+        variant_set_id=vs_id, job_id=job_id,
+        variant_id=v0_id, target_idx=0,
+        task_text="x", expected_answer="45",
+        fixture_id="m01", request_id="regen-1",
+    )
+
+    async with factory() as s:
+        job = await s.get(GenerationJob, job_id)
+        assert job.status == "ok"
+        assert job.finished_at is not None
+
+        v = await s.get(Variant, v0_id)
+        assert v.content == "regenerated text"
+        assert v.answer == "99"
+        assert v.judge_results_json["decision"] == "keep"
+
+        # Other variants unchanged.
+        rows = (await s.execute(
+            select(Variant).where(Variant.variant_set_id == vs_id).order_by(Variant.idx)
+        )).scalars().all()
+        assert len(rows) == 3
+        assert rows[1].content == "variant 1"
+        assert rows[2].content == "variant 2"
+
+
+@pytest.mark.fast
+async def test_run_regenerate_job_failure_does_not_change_set_status(
+    seeded_with_variants: tuple[async_sessionmaker, int, int, int, int],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """If regenerate fails, only the job is marked failed — the variant set stays ok."""
+    factory, vs_id, job_id, v0_id, _task_id = seeded_with_variants
+
+    def fail_regen(**_):
+        raise LLMError("closerouter 500")
+
+    monkeypatch.setattr(job_runner, "run_single_regenerate", fail_regen)
+
+    await job_runner.run_regenerate_job(
+        variant_set_id=vs_id, job_id=job_id,
+        variant_id=v0_id, target_idx=0,
+        task_text="x", expected_answer="45",
+        fixture_id="m01",
+    )
+
+    async with factory() as s:
+        job = await s.get(GenerationJob, job_id)
+        assert job.status == "failed"
+        assert job.error_code == "llm_error"
+
+        vs = await s.get(VariantSet, vs_id)
+        assert vs.status == "ok"  # set untouched
+
+        v = await s.get(Variant, v0_id)
+        assert v.content == "variant 0"  # variant untouched

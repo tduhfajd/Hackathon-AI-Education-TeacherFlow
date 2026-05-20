@@ -11,8 +11,14 @@ from __future__ import annotations
 import pytest
 
 from apps.api.pipeline import orchestrator
-from apps.api.pipeline.orchestrator import MAX_REPAIR_RETRIES, run_pipeline
-from apps.api.pipeline.schemas import DifficultyJudgeOutput, StructuralJudgeOutput
+from apps.api.pipeline.orchestrator import MAX_REPAIR_RETRIES, run_pipeline, run_single_regenerate
+from apps.api.pipeline.schemas import (
+    AnalyzerOutput,
+    DifficultyJudgeOutput,
+    GeneratedVariant,
+    GeneratorOutput,
+    StructuralJudgeOutput,
+)
 
 
 @pytest.mark.fast
@@ -119,3 +125,48 @@ def test_repair_loop_exits_early_on_full_pass(monkeypatch: pytest.MonkeyPatch) -
     )
     assert result.repair_attempts == 0
     assert all(d.decision == "keep" for d in result.decisions)
+
+
+# --- run_single_regenerate (Day 6) ------------------------------------------
+
+@pytest.mark.fast
+def test_run_single_regenerate_happy_path(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regenerate one variant — returns a SingleRegenerateResult with correct idx."""
+    monkeypatch.setenv("LLM_BACKEND", "fake")
+
+    profile = AnalyzerOutput(
+        subject="math",
+        steps=2,
+        operations=["умножение", "деление"],
+        bloom_level="apply",
+        lexical_complexity="A2",
+        answer_form="число",
+        invariants=["задача на дроби", "формат: a/b от c"],
+        numeric_range_class="int_0_100",
+        solution_uniqueness="unique",
+    )
+    all_variants = GeneratorOutput(
+        variants=[
+            GeneratedVariant(idx=0, text="Найдите 2/5 от числа 80.", answer="32"),
+            GeneratedVariant(idx=1, text="Найдите 3/8 от числа 56.", answer="21"),
+            GeneratedVariant(idx=2, text="Найдите 5/6 от числа 42.", answer="35"),
+        ]
+    )
+
+    result = run_single_regenerate(
+        task_text="Найдите 3/4 от числа 60.",
+        expected_answer="45",
+        profile=profile,
+        all_variants=all_variants,
+        target_idx=1,
+        fixture_id="m01",
+    )
+
+    assert result.variant.idx == 1
+    assert result.variant.text
+    assert result.variant.answer
+    assert result.decision.variant_idx == 1
+    assert result.decision.decision in ("keep", "warn", "repair", "needs_review")
+    assert result.structural is not None
+    assert result.difficulty is not None
+    assert result.semantic is not None

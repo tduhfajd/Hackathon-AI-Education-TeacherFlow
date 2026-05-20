@@ -27,7 +27,7 @@ from apps.api.auth.dependencies import get_current_user
 from apps.api.db.models import GenerationJob, User, Variant, VariantSet
 from apps.api.db.session import get_session
 from apps.api.pipeline.idempotency import compute_idempotency_key
-from apps.api.pipeline.job_runner import spawn_job
+from apps.api.pipeline.job_runner import spawn_job, spawn_regenerate_job
 from apps.api.routes.tasks import load_owned_task
 
 router = APIRouter(prefix="/variant_sets", tags=["variants"])
@@ -82,6 +82,13 @@ class VariantSetResponse(BaseModel):
     profile: dict | None
     variants: list[VariantResponse]
     latest_job: LatestJobResponse | None
+
+
+class RegenerateResponse(BaseModel):
+    job_id: int
+    variant_set_id: int
+    variant_idx: int
+    status: Literal["queued"]
 
 
 # --- Helpers ---------------------------------------------------------------
@@ -231,4 +238,88 @@ async def get_variant_set(
             key=lambda v: v.idx,
         ),
         latest_job=LatestJobResponse.model_validate(latest) if latest else None,
+    )
+
+
+@router.post(
+    "/{variant_set_id}/variants/{variant_idx}/regenerate",
+    response_model=RegenerateResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def regenerate_variant(
+    variant_set_id: int,
+    variant_idx: int,
+    request: Request,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> RegenerateResponse:
+    """Regenerate a single variant in-place (Day 6)."""
+    vs = (await session.execute(
+        select(VariantSet)
+        .where(VariantSet.id == variant_set_id)
+        .options(selectinload(VariantSet.variants))
+    )).scalar_one_or_none()
+    if vs is None:
+        raise HTTPException(status_code=404, detail="variant_set not found")
+
+    # Ownership check.
+    task = await load_owned_task(session, vs.task_id, user.id)
+
+    if vs.status not in ("ok", "partial"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="variant_set is not in a terminal state — cannot regenerate",
+        )
+
+    # No concurrent generation/regeneration on the same set.
+    in_flight = (await session.execute(
+        select(GenerationJob)
+        .where(
+            GenerationJob.variant_set_id == variant_set_id,
+            GenerationJob.status.in_(["queued", "running"]),
+        )
+    )).scalar_one_or_none()
+    if in_flight is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="another generation is in progress for this variant set",
+        )
+
+    # Find the target variant.
+    variant_row = next(
+        (v for v in vs.variants if v.idx == variant_idx), None
+    )
+    if variant_row is None:
+        raise HTTPException(status_code=404, detail="variant not found")
+
+    if variant_row.is_locked_by_user:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="variant is locked by user — cannot regenerate",
+        )
+
+    # Create the job and spawn.
+    job = GenerationJob(variant_set_id=vs.id, status="queued", step="regenerate")
+    session.add(job)
+    await session.commit()
+
+    request_id = getattr(request.state, "request_id", None)
+    params = vs.params_json or {}
+    spawn_regenerate_job(
+        request.app,
+        variant_set_id=vs.id,
+        job_id=job.id,
+        variant_id=variant_row.id,
+        target_idx=variant_idx,
+        task_text=task.original_text,
+        expected_answer=params.get("expected_answer", ""),
+        fixture_id=params.get("fixture_id", "m01"),
+        request_id=request_id,
+    )
+
+    return RegenerateResponse(
+        job_id=job.id,
+        variant_set_id=vs.id,
+        variant_idx=variant_idx,
+        status="queued",
     )

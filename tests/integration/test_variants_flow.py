@@ -220,3 +220,106 @@ async def test_cross_user_404(client: AsyncClient) -> None:
     # User B tries to read A's job → 404.
     r = await client.get(f"/generation_jobs/{job_id}", headers=await _auth(t2))
     assert r.status_code == 404
+
+
+async def test_regenerate_single_variant(client: AsyncClient) -> None:
+    """Regenerate variant idx=0, verify it's updated and others are untouched."""
+    token = await _signup(client, "regen@example.com")
+    headers = await _auth(token)
+
+    # Create task + generate variants.
+    task_r = await client.post(
+        "/tasks",
+        headers=headers,
+        json={
+            "title": "Regen test",
+            "subject": "math",
+            "original_text": "Найдите 3/4 от числа 60.",
+        },
+    )
+    task_id = task_r.json()["id"]
+
+    vs_r = await client.post(
+        "/variant_sets",
+        headers=headers,
+        json={
+            "task_id": task_id,
+            "n_variants": 3,
+            "fixture_id": "m01",
+            "expected_answer": "45",
+        },
+    )
+    assert vs_r.status_code == 202
+    variant_set_id = vs_r.json()["variant_set_id"]
+    job_id = vs_r.json()["job_id"]
+
+    # Wait for generation to complete.
+    for _ in range(50):
+        job_r = await client.get(f"/generation_jobs/{job_id}", headers=headers)
+        if job_r.json()["status"] in ("ok", "failed"):
+            break
+        await asyncio.sleep(0.1)
+    assert job_r.json()["status"] == "ok"
+
+    # Snapshot original variants.
+    vs_data = (await client.get(
+        f"/variant_sets/{variant_set_id}", headers=headers
+    )).json()
+    original_v1_content = vs_data["variants"][1]["content"]
+    original_v2_content = vs_data["variants"][2]["content"]
+
+    # Regenerate variant idx=0.
+    regen_r = await client.post(
+        f"/variant_sets/{variant_set_id}/variants/0/regenerate",
+        headers=headers,
+    )
+    assert regen_r.status_code == 202, regen_r.text
+    regen_job_id = regen_r.json()["job_id"]
+    assert regen_r.json()["variant_idx"] == 0
+
+    # Poll until regenerate job completes.
+    for _ in range(50):
+        rj = await client.get(f"/generation_jobs/{regen_job_id}", headers=headers)
+        if rj.json()["status"] in ("ok", "failed"):
+            break
+        await asyncio.sleep(0.1)
+    assert rj.json()["status"] == "ok"
+
+    # Verify: variant 0 has judge results, variants 1 and 2 are unchanged.
+    vs_after = (await client.get(
+        f"/variant_sets/{variant_set_id}", headers=headers
+    )).json()
+    assert len(vs_after["variants"]) == 3
+    v0 = vs_after["variants"][0]
+    assert v0["judge_results_json"] is not None
+    assert v0["judge_results_json"]["decision"] in ("keep", "warn", "needs_review")
+    assert vs_after["variants"][1]["content"] == original_v1_content
+    assert vs_after["variants"][2]["content"] == original_v2_content
+
+
+async def test_regenerate_during_generation_409(client: AsyncClient) -> None:
+    """Cannot regenerate while a generation is in progress."""
+    token = await _signup(client, "busy@example.com")
+    headers = await _auth(token)
+
+    task_r = await client.post(
+        "/tasks",
+        headers=headers,
+        json={"title": "x", "subject": "math", "original_text": "y"},
+    )
+    task_id = task_r.json()["id"]
+
+    vs_r = await client.post(
+        "/variant_sets",
+        headers=headers,
+        json={"task_id": task_id, "n_variants": 3, "fixture_id": "m01"},
+    )
+    assert vs_r.status_code == 202
+
+    # Try to regenerate immediately — set is still pending/running.
+    variant_set_id = vs_r.json()["variant_set_id"]
+    regen_r = await client.post(
+        f"/variant_sets/{variant_set_id}/variants/0/regenerate",
+        headers=headers,
+    )
+    assert regen_r.status_code == 409

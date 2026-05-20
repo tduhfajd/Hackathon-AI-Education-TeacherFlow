@@ -239,10 +239,21 @@ export interface GenerationJob {
   llm_wallclock_ms: number;
 }
 
+export interface RegenerateResponse {
+  job_id: number;
+  variant_set_id: number;
+  variant_idx: number;
+  status: "queued";
+}
+
 export const variantSets = {
   create: (body: CreateVariantSetRequest) =>
     apiPost<CreateVariantSetResponse>("/variant_sets", body),
   get: (id: number) => apiGet<VariantSet>(`/variant_sets/${id}`),
+  regenerate: (variantSetId: number, variantIdx: number) =>
+    apiPost<RegenerateResponse>(
+      `/variant_sets/${variantSetId}/variants/${variantIdx}/regenerate`
+    ),
 };
 
 export const generationJobs = {

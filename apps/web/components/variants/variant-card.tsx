@@ -8,9 +8,11 @@ import type { VariantPayload } from "@/lib/api-client";
 
 interface Props {
   variant: VariantPayload;
+  onRegenerate?: (idx: number) => void;
+  isRegenerating?: boolean;
 }
 
-export function VariantCard({ variant }: Props) {
+export function VariantCard({ variant, onRegenerate, isRegenerating }: Props) {
   const [expanded, setExpanded] = React.useState(false);
   const judges = variant.judge_results_json;
 
@@ -23,12 +25,22 @@ export function VariantCard({ variant }: Props) {
         <Button
           variant="ghost"
           size="sm"
-          disabled
-          title="Перегенерация одного варианта появится в Day 6"
+          disabled={isRegenerating || variant.is_locked_by_user}
+          onClick={() => onRegenerate?.(variant.idx)}
         >
-          Перегенерировать
+          {isRegenerating ? "Генерация…" : "Перегенерировать"}
         </Button>
       </header>
+
+      {isRegenerating && (
+        <div className="flex items-center gap-2 rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+          <span
+            aria-hidden
+            className="inline-block h-2 w-2 animate-pulse rounded-full bg-primary"
+          />
+          Перегенерация варианта…
+        </div>
+      )}
 
       <p className="whitespace-pre-wrap text-sm leading-relaxed">
         {variant.content}

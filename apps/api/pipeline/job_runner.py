@@ -38,13 +38,23 @@ import time
 from datetime import datetime, timezone
 
 from fastapi import FastAPI
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.db.models import GenerationJob, Variant, VariantSet
 from apps.api.db.session import _async_session_factory
 from apps.api.llm.base import LLMError
-from apps.api.pipeline.orchestrator import PipelineResult, run_pipeline
+from apps.api.pipeline.orchestrator import (
+    PipelineResult,
+    SingleRegenerateResult,
+    run_pipeline,
+    run_single_regenerate,
+)
+from apps.api.pipeline.schemas import (
+    AnalyzerOutput,
+    GeneratedVariant,
+    GeneratorOutput,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -114,6 +124,27 @@ async def _mark_failed(
         update(VariantSet)
         .where(VariantSet.id == variant_set_id)
         .values(status="failed")
+    )
+    await session.commit()
+
+
+async def _mark_job_failed(
+    session: AsyncSession,
+    job_id: int,
+    error_code: str,
+    error_detail: str,
+) -> None:
+    """Mark only the job as failed (used by regenerate-single — the set is still ok)."""
+    detail = error_detail[:2000]
+    await session.execute(
+        update(GenerationJob)
+        .where(GenerationJob.id == job_id)
+        .values(
+            status="failed",
+            error_code=error_code,
+            error_detail=detail,
+            finished_at=_now(),
+        )
     )
     await session.commit()
 
@@ -258,6 +289,142 @@ def spawn_job(app: FastAPI, **kwargs) -> asyncio.Task:
         app.state.background_tasks = {}
     job_id = kwargs["job_id"]
     task = asyncio.create_task(run_job(**kwargs), name=f"job-{job_id}")
+    app.state.background_tasks[job_id] = task
+    task.add_done_callback(
+        lambda _t, _jid=job_id: app.state.background_tasks.pop(_jid, None)
+    )
+    return task
+
+
+# ---------------------------------------------------------------------------
+# Regenerate-single (Day 6)
+# ---------------------------------------------------------------------------
+
+
+async def _persist_regenerate_success(
+    session: AsyncSession,
+    variant_id: int,
+    job_id: int,
+    result: SingleRegenerateResult,
+    elapsed_ms: int,
+) -> None:
+    """UPDATE the existing Variant row + mark job ok."""
+    await session.execute(
+        update(Variant)
+        .where(Variant.id == variant_id)
+        .values(
+            content=result.variant.text,
+            answer=result.variant.answer,
+            judge_results_json={
+                "structural": result.structural.model_dump(by_alias=True),
+                "difficulty": result.difficulty.model_dump(by_alias=True),
+                "semantic": result.semantic.model_dump(by_alias=True),
+                "decision": result.decision.decision,
+                "pass_count": result.decision.pass_count,
+                "reasons": result.decision.reasons,
+            },
+        )
+    )
+    await session.execute(
+        update(GenerationJob)
+        .where(GenerationJob.id == job_id)
+        .values(status="ok", finished_at=_now(), llm_wallclock_ms=elapsed_ms)
+    )
+    await session.commit()
+
+
+async def run_regenerate_job(
+    *,
+    variant_set_id: int,
+    job_id: int,
+    variant_id: int,
+    target_idx: int,
+    task_text: str,
+    expected_answer: str,
+    fixture_id: str,
+    request_id: str | None = None,
+) -> None:
+    """Worker body for regenerate-single — regenerates one variant in-place."""
+    session_factory = _async_session_factory()
+    async with session_factory() as session:
+        await _mark_running(session, job_id)
+
+        # Load the analyzer profile from the variant set.
+        vs_row = (await session.execute(
+            select(VariantSet).where(VariantSet.id == variant_set_id)
+        )).scalar_one()
+        profile = AnalyzerOutput.model_validate(vs_row.analyzed_profile_json)
+
+        # Load all current variants to reconstruct the full set for semantic judge.
+        variant_rows = (await session.execute(
+            select(Variant)
+            .where(Variant.variant_set_id == variant_set_id)
+            .order_by(Variant.idx)
+        )).scalars().all()
+        all_variants = GeneratorOutput(
+            variants=[
+                GeneratedVariant(idx=v.idx, text=v.content, answer=v.answer or "")
+                for v in variant_rows
+            ]
+        )
+
+        started = time.monotonic()
+        try:
+            async with _get_llm_semaphore():
+                result = await asyncio.wait_for(
+                    asyncio.to_thread(
+                        run_single_regenerate,
+                        task_text=task_text,
+                        expected_answer=expected_answer,
+                        profile=profile,
+                        all_variants=all_variants,
+                        target_idx=target_idx,
+                        fixture_id=fixture_id,
+                        request_id=request_id,
+                    ),
+                    timeout=WALLCLOCK_SECONDS,
+                )
+        except asyncio.TimeoutError:
+            logger.warning(
+                "regenerate timeout job=%s set=%s idx=%s request_id=%s",
+                job_id, variant_set_id, target_idx, request_id,
+            )
+            await _mark_job_failed(
+                session, job_id,
+                "timeout", f"regenerate exceeded {WALLCLOCK_SECONDS}s",
+            )
+            return
+        except LLMError as e:
+            logger.warning(
+                "regenerate LLM error job=%s set=%s idx=%s request_id=%s: %s",
+                job_id, variant_set_id, target_idx, request_id, e,
+            )
+            await _mark_job_failed(
+                session, job_id, "llm_error", str(e),
+            )
+            return
+        except Exception as e:  # noqa: BLE001
+            logger.exception(
+                "regenerate internal error job=%s set=%s idx=%s request_id=%s",
+                job_id, variant_set_id, target_idx, request_id,
+            )
+            await _mark_job_failed(
+                session, job_id, "internal", repr(e),
+            )
+            return
+
+        elapsed_ms = int((time.monotonic() - started) * 1000)
+        await _persist_regenerate_success(
+            session, variant_id, job_id, result, elapsed_ms
+        )
+
+
+def spawn_regenerate_job(app: FastAPI, **kwargs) -> asyncio.Task:
+    """Spawn an asyncio.Task for regenerate-single."""
+    if not hasattr(app.state, "background_tasks"):
+        app.state.background_tasks = {}
+    job_id = kwargs["job_id"]
+    task = asyncio.create_task(run_regenerate_job(**kwargs), name=f"regen-{job_id}")
     app.state.background_tasks[job_id] = task
     task.add_done_callback(
         lambda _t, _jid=job_id: app.state.background_tasks.pop(_jid, None)

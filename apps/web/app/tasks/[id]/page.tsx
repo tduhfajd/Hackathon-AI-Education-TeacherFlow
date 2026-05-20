@@ -119,7 +119,8 @@ function ReferenceCard({ task }: { task: Task }) {
 
 function GenerationSection({ task }: { task: Task }) {
   const [nVariants, setNVariants] = React.useState(3);
-  const { state, start } = useGenerationFlow();
+  const { state, start, regenerate, regeneratingIdx, regenError } =
+    useGenerationFlow();
 
   const fixture = FIXTURE_BY_SUBJECT[task.subject] ?? "m01";
 
@@ -170,7 +171,19 @@ function GenerationSection({ task }: { task: Task }) {
       </header>
 
       <GenerationStatus state={state} />
-      <GenerationResult state={state} />
+      {regenError && (
+        <p
+          role="alert"
+          className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        >
+          {regenError}
+        </p>
+      )}
+      <GenerationResult
+        state={state}
+        onRegenerate={regenerate}
+        regeneratingIdx={regeneratingIdx}
+      />
     </section>
   );
 }
@@ -217,8 +230,12 @@ function GenerationStatus({
 
 function GenerationResult({
   state,
+  onRegenerate,
+  regeneratingIdx,
 }: {
   state: ReturnType<typeof useGenerationFlow>["state"];
+  onRegenerate: ReturnType<typeof useGenerationFlow>["regenerate"];
+  regeneratingIdx: number | null;
 }) {
   if (state.kind !== "ready") return null;
   const { variantSet } = state;
@@ -234,7 +251,12 @@ function GenerationResult({
   return (
     <div className="grid gap-4 md:grid-cols-2">
       {variantSet.variants.map((v) => (
-        <VariantCard key={v.idx} variant={v} />
+        <VariantCard
+          key={v.idx}
+          variant={v}
+          onRegenerate={(idx) => onRegenerate(variantSet.id, idx)}
+          isRegenerating={regeneratingIdx === v.idx}
+        />
       ))}
     </div>
   );
