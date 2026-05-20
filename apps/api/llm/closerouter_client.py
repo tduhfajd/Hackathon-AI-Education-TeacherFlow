@@ -48,7 +48,7 @@ class CloseRouterClient:
             "CLOSEROUTER_BASE_URL", "https://api.closerouter.dev/v1"
         )).rstrip("/")
         self.model = model or os.environ.get("CLOSEROUTER_MODEL", "claude-sonnet-4-6")
-        self.timeout_s = timeout_s or float(os.environ.get("CLOSEROUTER_TIMEOUT_S", "30"))
+        self.timeout_s = timeout_s or float(os.environ.get("CLOSEROUTER_TIMEOUT_S", "120"))
 
         if not self.api_key:
             raise LLMError(
@@ -109,11 +109,7 @@ class CloseRouterClient:
 
         try:
             with httpx.Client(timeout=self.timeout_s) as client:
-                resp = client.post(
-                    f"{self.base_url}/chat/completions",
-                    headers=headers,
-                    json=payload,
-                )
+                resp = self._post_with_timeout_retry(client, headers=headers, payload=payload)
         except httpx.HTTPError as exc:
             raise LLMError(f"CloseRouter HTTP error: {exc}") from exc
 
@@ -126,32 +122,122 @@ class CloseRouterClient:
         except (KeyError, IndexError, TypeError) as exc:
             raise LLMError(f"CloseRouter response missing choices[0].message.content: {body}") from exc
 
-        content = _strip_code_fences(content)
+        extracted = _extract_json_object(content)
 
         try:
-            return json.loads(content)
-        except json.JSONDecodeError as exc:
-            raise LLMError(
-                f"CloseRouter content is not valid JSON: {content[:500]}"
-            ) from exc
+            return json.loads(extracted)
+        except json.JSONDecodeError:
+            # Claude occasionally emits JS-style trailing commas (`..., }`).
+            # The state machine has already isolated a balanced object, so
+            # scrubbing `,` before `}` / `]` outside of string literals is
+            # safe and avoids a wasted retry round-trip.
+            scrubbed = _strip_trailing_commas(extracted)
+            try:
+                return json.loads(scrubbed)
+            except json.JSONDecodeError as exc:
+                raise LLMError(
+                    f"CloseRouter content is not valid JSON: {content[:500]}"
+                ) from exc
 
 
-def _strip_code_fences(content: str) -> str:
-    """Strip markdown code fences Claude likes to wrap JSON in.
+    def _post_with_timeout_retry(
+        self,
+        client: httpx.Client,
+        *,
+        headers: dict[str, str],
+        payload: dict[str, Any],
+    ) -> httpx.Response:
+        """POST with one retry on ReadTimeout — and only on ReadTimeout.
 
-    Claude (and other chat models) routinely returns ```json\\n{...}\\n```
-    even with explicit "respond with JSON only" instructions. Stripping
-    fences here is cheaper than a retry round-trip.
+        Antipattern runs do ~80 sequential round-trips against CloseRouter;
+        tail latency from rate-limiting bumps a few of them over the
+        timeout even at 120s. A single retry is the cheapest mitigation
+        (exponential backoff would multiply test wallclock for what is
+        almost always a transient slow response). Other HTTP errors
+        (4xx, connect failures, malformed responses) are not retried —
+        they aren't transient.
+        """
+        url = f"{self.base_url}/chat/completions"
+        try:
+            return client.post(url, headers=headers, json=payload)
+        except httpx.ReadTimeout:
+            return client.post(url, headers=headers, json=payload)
+
+
+def _extract_json_object(content: str) -> str:
+    """Return the first balanced top-level JSON object found in `content`.
+
+    Claude often wraps JSON in ```json fences AND/OR appends commentary
+    after the closing fence ("Пересмотрю: 54÷6=9..."). A regex split on
+    fences is unsafe — JSON string values can contain `{}` (e.g.
+    `"reasoning": "формат {a/b}..."`), so we walk char-by-char tracking
+    string state + escape sequences.
+
+    Falls back to `content.strip()` if no balanced object found; the
+    subsequent `json.loads` then surfaces a clean parse error.
     """
     s = content.strip()
-    if s.startswith("```"):
-        # Drop opening fence + optional language tag, then closing fence.
-        first_newline = s.find("\n")
-        if first_newline != -1:
-            s = s[first_newline + 1 :]
-        if s.endswith("```"):
-            s = s[:-3]
-    return s.strip()
+    start = s.find("{")
+    if start == -1:
+        return s
+
+    depth = 0
+    in_string = False
+    escape = False
+    for i in range(start, len(s)):
+        c = s[i]
+        if escape:
+            escape = False
+            continue
+        if c == "\\" and in_string:
+            escape = True
+            continue
+        if c == '"':
+            in_string = not in_string
+            continue
+        if in_string:
+            continue
+        if c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+            if depth == 0:
+                return s[start : i + 1]
+    return s
+
+
+def _strip_trailing_commas(s: str) -> str:
+    """Remove `,` immediately before `}` or `]`, ignoring string contents.
+
+    JSON forbids trailing commas; Claude sometimes emits JS-style output
+    like `{"a": 1, }`. Walk char-by-char to skip commas inside string
+    literals (e.g. `"foo, bar"` must stay intact).
+    """
+    out: list[str] = []
+    in_string = False
+    escape = False
+    for i, c in enumerate(s):
+        if escape:
+            out.append(c)
+            escape = False
+            continue
+        if c == "\\" and in_string:
+            out.append(c)
+            escape = True
+            continue
+        if c == '"':
+            in_string = not in_string
+            out.append(c)
+            continue
+        if not in_string and c == ",":
+            # Look ahead past whitespace for `}` or `]`.
+            j = i + 1
+            while j < len(s) and s[j] in " \t\n\r":
+                j += 1
+            if j < len(s) and s[j] in "}]":
+                continue  # drop the comma
+        out.append(c)
+    return "".join(out)
 
 
 def _format_closerouter_error(resp: httpx.Response) -> str:

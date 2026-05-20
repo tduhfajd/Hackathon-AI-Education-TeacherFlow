@@ -163,6 +163,52 @@ def test_closerouter_surfaces_error_request_id(monkeypatch: pytest.MonkeyPatch) 
     prompt_file.unlink()
 
 
+@pytest.mark.fast
+@pytest.mark.parametrize(
+    "content",
+    [
+        # 1. Bare JSON, no fences.
+        '{"answer": "ok"}',
+        # 2. Fenced JSON, no postscript (current happy-path).
+        '```json\n{"answer": "ok"}\n```',
+        # 3. Fenced JSON + Claude commentary after closing fence (the regression).
+        '```json\n{"answer": "ok"}\n```\n\nПересмотрю: 54÷6=9 (без остатка ✓).',
+        # 4. Bare JSON + trailing prose with no fences at all.
+        '{"answer": "ok"}\n\nДополнительно: всё корректно.',
+        # 5. JSON whose string values contain literal braces — must not throw off the brace counter.
+        '```json\n{"answer": "ok", "reasoning": "формат {a/b} от c сохранён"}\n```\n\nКомментарий.',
+        # 6. Trailing comma before closing brace (m10-ratio regression).
+        '```json\n{"answer": "ok", "score": 9,}\n```',
+        # 7. Trailing comma inside a nested array.
+        '```json\n{"answer": "ok", "items": [1, 2, 3,]}\n```',
+        # 8. Trailing comma + string value that itself contains ",}" — comma in string must survive.
+        '```json\n{"answer": "ok", "reasoning": "a, b, c",}\n```',
+    ],
+)
+def test_closerouter_extracts_json_with_trailing_postscript(
+    monkeypatch: pytest.MonkeyPatch, content: str
+) -> None:
+    """Regression: Claude appends commentary after the JSON block. Parser must ignore it."""
+    monkeypatch.setenv("CLOSEROUTER_API_KEY", "test-key")
+    prompt_file = _create_prompt_file(monkeypatch, "echo3", "x")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": content}}]},
+        )
+
+    from apps.api.llm import closerouter_client as cr_mod
+
+    _patch_httpx_client(monkeypatch, cr_mod, handler)
+
+    client = cr_mod.CloseRouterClient()
+    result = client.call(prompt="echo3", fixture_id="m01", schema=_PermissiveDict)
+    assert result.model_dump()["answer"] == "ok"
+
+    prompt_file.unlink()
+
+
 # ---------------------------------------------------------------- gigachat
 
 
