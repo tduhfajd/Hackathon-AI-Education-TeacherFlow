@@ -1,4 +1,4 @@
-"""Parser tests — txt/pdf/docx → ParsedDoc.
+"""Parser tests — txt/pdf/docx/image → ParsedDoc.
 
 All fast (no network, no DB). Fixtures generated in-test rather than
 committed as binary blobs:
@@ -8,12 +8,13 @@ committed as binary blobs:
 
 PDFs are generated via pypdf since it's already a dependency (the
 "write" side of the library is rarely used but reliable for tiny synthetic
-docs). DOCX via python-docx.
+docs). DOCX via python-docx. Image OCR via pytesseract (mocked in tests).
 """
 
 from __future__ import annotations
 
 from io import BytesIO
+from unittest.mock import patch
 
 import pytest
 from docx import Document
@@ -83,7 +84,7 @@ _PDF_WITH_TEXT = (
 @pytest.mark.fast
 def test_unsupported_mime_raises() -> None:
     with pytest.raises(UnsupportedMimeTypeError):
-        parse(b"\x89PNG\r\n", "image/png")
+        parse(b"some random bytes", "application/octet-stream")
 
 
 @pytest.mark.fast
@@ -211,3 +212,84 @@ def test_parse_docx_empty_doc_returns_empty_text() -> None:
     data = _make_docx([])
     doc = parse(data, DOCX_MIME)
     assert doc.text == ""
+
+
+# --- image (OCR via pytesseract) ------------------------------------------
+
+def _make_png_bytes() -> bytes:
+    """Create a minimal valid 1x1 white PNG."""
+    from PIL import Image
+
+    img = Image.new("RGB", (10, 10), color="white")
+    buf = BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def _make_jpeg_bytes() -> bytes:
+    from PIL import Image
+
+    img = Image.new("RGB", (10, 10), color="white")
+    buf = BytesIO()
+    img.save(buf, format="JPEG")
+    return buf.getvalue()
+
+
+@pytest.mark.fast
+def test_parse_image_png_calls_tesseract() -> None:
+    """PNG image → parse dispatches to _parse_image and calls pytesseract."""
+    data = _make_png_bytes()
+    with patch("pytesseract.image_to_string", return_value="Решите уравнение: x + 5 = 12") as mock_fn:
+        doc = parse(data, "image/png")
+
+    assert doc.source_type == "img"
+    assert doc.page_count is None
+    assert "Решите уравнение" in doc.text
+    mock_fn.assert_called_once()
+    _, kwargs = mock_fn.call_args
+    assert kwargs["lang"] == "rus+eng"
+
+
+@pytest.mark.fast
+def test_parse_image_jpeg() -> None:
+    data = _make_jpeg_bytes()
+    with patch("pytesseract.image_to_string", return_value="Find 3/4 of 60"):
+        doc = parse(data, "image/jpeg")
+
+    assert doc.source_type == "img"
+    assert "Find 3/4 of 60" in doc.text
+
+
+@pytest.mark.fast
+def test_parse_image_corrupt_raises_parser_error() -> None:
+    with pytest.raises(ParserError, match="corrupt image"):
+        parse(b"not an image at all", "image/jpeg")
+
+
+@pytest.mark.fast
+def test_parse_image_tesseract_error_raises_parser_error() -> None:
+    data = _make_png_bytes()
+    import pytesseract
+    with patch(
+        "pytesseract.image_to_string",
+        side_effect=pytesseract.TesseractError("tesseract", 1),
+    ):
+        with pytest.raises(ParserError, match="OCR failed"):
+            parse(data, "image/png")
+
+
+@pytest.mark.fast
+def test_parse_image_normalizes_text() -> None:
+    """OCR output is normalized the same way as other parsers."""
+    data = _make_png_bytes()
+    with patch("pytesseract.image_to_string", return_value="line one   \n\n\n\n\nline two\t\t"):
+        doc = parse(data, "image/png")
+
+    assert doc.text == "line one\n\nline two"
+
+
+@pytest.mark.fast
+def test_image_mime_types_in_supported() -> None:
+    from apps.api.pipeline.parser import SUPPORTED_MIME_TYPES
+    assert SUPPORTED_MIME_TYPES["image/jpeg"] == "img"
+    assert SUPPORTED_MIME_TYPES["image/png"] == "img"

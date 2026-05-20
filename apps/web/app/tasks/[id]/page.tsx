@@ -13,6 +13,7 @@ import { useGenerationFlow } from "@/components/variants/use-generation-flow";
 import {
   ApiError,
   tasks as tasksApi,
+  variantSets as variantSetsApi,
   type Task,
 } from "@/lib/api-client";
 
@@ -248,16 +249,38 @@ function GenerationResult({
     );
   }
 
+  const handleExportPdf = async () => {
+    const url = variantSetsApi.exportPdf(variantSet.id);
+    const token = window.localStorage.getItem("tf_access_token");
+    const res = await fetch(url, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) return;
+    const blob = await res.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `variants_${variantSet.id}.pdf`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      {variantSet.variants.map((v) => (
-        <VariantCard
-          key={v.idx}
-          variant={v}
-          onRegenerate={(idx) => onRegenerate(variantSet.id, idx)}
-          isRegenerating={regeneratingIdx === v.idx}
-        />
-      ))}
+    <div className="space-y-4">
+      <div className="flex justify-end">
+        <Button variant="outline" size="sm" onClick={handleExportPdf}>
+          Скачать PDF
+        </Button>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        {variantSet.variants.map((v) => (
+          <VariantCard
+            key={v.idx}
+            variant={v}
+            onRegenerate={(idx) => onRegenerate(variantSet.id, idx)}
+            isRegenerating={regeneratingIdx === v.idx}
+          />
+        ))}
+      </div>
     </div>
   );
 }

@@ -19,7 +19,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -118,4 +118,65 @@ async def get_task(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> TaskResponse:
     task = await load_owned_task(session, task_id, user.id)
+    return TaskResponse.model_validate(task)
+
+
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
+
+
+@router.post(
+    "/upload",
+    response_model=TaskResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_task_from_file(
+    file: UploadFile,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    title: Annotated[str, Form(min_length=1, max_length=500)] = "",
+    subject: Annotated[Subject, Form()] = "math",
+) -> TaskResponse:
+    from apps.api.pipeline.parser import (
+        ParserError,
+        UnsupportedMimeTypeError,
+        parse,
+    )
+
+    content_type = file.content_type or "application/octet-stream"
+    data = await file.read()
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="file exceeds 10 MB limit",
+        )
+
+    try:
+        parsed = parse(data, content_type)
+    except UnsupportedMimeTypeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail=str(exc),
+        ) from exc
+    except ParserError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+
+    if not parsed.text.strip():
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="parsed file contains no text",
+        )
+
+    task = Task(
+        user_id=user.id,
+        title=title,
+        subject=subject,
+        source_type=parsed.source_type,
+        original_text=parsed.text,
+    )
+    session.add(task)
+    await session.commit()
+    await session.refresh(task)
     return TaskResponse.model_validate(task)
