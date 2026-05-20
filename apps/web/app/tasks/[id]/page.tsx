@@ -13,6 +13,7 @@ import { useGenerationFlow } from "@/components/variants/use-generation-flow";
 import {
   ApiError,
   tasks as tasksApi,
+  share as shareApi,
   variantSets as variantSetsApi,
   type Task,
 } from "@/lib/api-client";
@@ -249,28 +250,80 @@ function GenerationResult({
     );
   }
 
-  const handleExportPdf = async () => {
-    const url = variantSetsApi.exportPdf(variantSet.id);
+  const [shareUrl, setShareUrl] = React.useState<string | null>(null);
+  const [shareBusy, setShareBusy] = React.useState(false);
+
+  const downloadExport = async (path: string, filename: string) => {
     const token = window.localStorage.getItem("tf_access_token");
-    const res = await fetch(url, {
+    const res = await fetch(path, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     if (!res.ok) return;
     const blob = await res.blob();
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `variants_${variantSet.id}.pdf`;
+    a.download = filename;
     a.click();
     URL.revokeObjectURL(a.href);
   };
 
+  const handleShare = async () => {
+    setShareBusy(true);
+    try {
+      const link = await shareApi.create(variantSet.id);
+      setShareUrl(link.url);
+      await navigator.clipboard.writeText(link.url);
+    } catch {
+      setShareUrl(null);
+    } finally {
+      setShareBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
-        <Button variant="outline" size="sm" onClick={handleExportPdf}>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() =>
+            downloadExport(
+              variantSetsApi.exportPdf(variantSet.id),
+              `variants_${variantSet.id}.pdf`
+            )
+          }
+        >
           Скачать PDF
         </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() =>
+            downloadExport(
+              variantSetsApi.exportDocx(variantSet.id),
+              `variants_${variantSet.id}.docx`
+            )
+          }
+        >
+          Скачать DOCX
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handleShare}
+          disabled={shareBusy}
+        >
+          {shareBusy ? "Создаём ссылку…" : "Поделиться"}
+        </Button>
       </div>
+      {shareUrl ? (
+        <p className="text-right text-xs text-muted-foreground">
+          Ссылка скопирована:{" "}
+          <a href={shareUrl} className="underline" target="_blank" rel="noreferrer">
+            {shareUrl}
+          </a>
+        </p>
+      ) : null}
       <div className="grid gap-4 md:grid-cols-2">
         {variantSet.variants.map((v) => (
           <VariantCard

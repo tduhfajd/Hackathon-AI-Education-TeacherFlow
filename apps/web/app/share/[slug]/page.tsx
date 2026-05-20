@@ -1,0 +1,95 @@
+"use client";
+
+import * as React from "react";
+import { useParams } from "next/navigation";
+
+import { ApiError, share as shareApi, type PublicShare } from "@/lib/api-client";
+
+export default function PublicSharePage() {
+  const params = useParams<{ slug: string }>();
+  const slug = params.slug;
+
+  const [data, setData] = React.useState<PublicShare | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!slug) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const payload = await shareApi.getPublic(slug);
+        if (!cancelled) setData(payload);
+      } catch (err) {
+        if (cancelled) return;
+        const msg =
+          err instanceof ApiError
+            ? err.message
+            : "Ссылка недоступна или устарела.";
+        setError(msg);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [slug]);
+
+  if (error) {
+    return (
+      <main className="container mx-auto max-w-3xl px-6 py-16">
+        <p className="rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          {error}
+        </p>
+      </main>
+    );
+  }
+
+  if (data === null) {
+    return (
+      <main className="flex min-h-screen items-center justify-center text-muted-foreground">
+        Загрузка…
+      </main>
+    );
+  }
+
+  return (
+    <main className="container mx-auto max-w-3xl px-6 py-10">
+      <p className="text-xs uppercase tracking-wide text-muted-foreground">
+        TeacherFlow · только просмотр
+      </p>
+      <h1 className="mt-2 text-2xl font-semibold tracking-tight">{data.title}</h1>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {data.subject} · policy {data.policy_version}
+      </p>
+
+      <section className="mt-8 rounded-lg border bg-card p-6">
+        <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
+          Эталон
+        </h2>
+        <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">
+          {data.original_text}
+        </p>
+      </section>
+
+      <div className="mt-8 space-y-6">
+        {data.variants.map((v) => (
+          <section key={v.idx} className="rounded-lg border bg-card p-6">
+            <h2 className="font-medium">Вариант {v.idx}</h2>
+            <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">
+              {v.content}
+            </p>
+            {v.answer ? (
+              <p className="mt-4 border-t pt-3 text-sm text-muted-foreground">
+                <span className="font-medium text-foreground">Ответ: </span>
+                {v.answer}
+              </p>
+            ) : null}
+          </section>
+        ))}
+      </div>
+
+      <p className="mt-10 text-center text-xs text-muted-foreground">
+        Просмотров: {data.view_count}
+      </p>
+    </main>
+  );
+}

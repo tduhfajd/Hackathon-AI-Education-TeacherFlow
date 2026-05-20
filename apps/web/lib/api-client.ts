@@ -88,6 +88,9 @@ export const apiGet = <T>(path: string, init?: RequestInit) =>
 export const apiPost = <T>(path: string, body?: unknown, init?: RequestInit) =>
   request<T>("POST", path, body, init);
 
+export const apiPatch = <T>(path: string, body?: unknown, init?: RequestInit) =>
+  request<T>("PATCH", path, body, init);
+
 // --- Typed endpoints -------------------------------------------------------
 
 export interface User {
@@ -284,6 +287,44 @@ export const variantSets = {
     ),
   exportPdf: (variantSetId: number): string =>
     `${BASE}/exports/${variantSetId}/pdf`,
+  exportDocx: (variantSetId: number): string =>
+    `${BASE}/exports/${variantSetId}/docx`,
+};
+
+export interface CreateShareLinkResponse {
+  slug: string;
+  url: string;
+  expires_at: string | null;
+}
+
+export interface PublicShareVariant {
+  idx: number;
+  content: string;
+  answer: string | null;
+}
+
+export interface PublicShare {
+  title: string;
+  subject: string;
+  policy_version: string;
+  original_text: string;
+  variants: PublicShareVariant[];
+  view_count: number;
+}
+
+export const share = {
+  create: (variantSetId: number) =>
+    apiPost<CreateShareLinkResponse>("/share_links", { variant_set_id: variantSetId }),
+  getPublic: (slug: string) => apiGet<PublicShare>(`/share/${slug}`),
+};
+
+export const library = {
+  list: (q?: string) => {
+    const qs = q ? `?q=${encodeURIComponent(q)}` : "";
+    return apiGet<Task[]>(`/library${qs}`);
+  },
+  setPinned: (taskId: number, pinned: boolean) =>
+    apiPatch<Task>(`/library/${taskId}/pin`, { pinned }),
 };
 
 export const generationJobs = {

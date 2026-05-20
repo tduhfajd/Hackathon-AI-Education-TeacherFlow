@@ -116,6 +116,22 @@ async def _create_task_and_variants(client: AsyncClient, headers: dict) -> int:
     return variant_set_id
 
 
+async def test_export_docx_happy_path(client: AsyncClient) -> None:
+    """GET /exports/{id}/docx returns a valid DOCX for a completed variant set."""
+    token = await _signup(client, "docx@example.com")
+    headers = await _auth(token)
+
+    vs_id = await _create_task_and_variants(client, headers)
+
+    r = await client.get(f"/exports/{vs_id}/docx", headers=headers)
+    assert r.status_code == 200
+    assert r.headers["content-type"] == (
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    )
+    assert "attachment" in r.headers.get("content-disposition", "")
+    assert r.content[:2] == b"PK"
+
+
 async def test_export_pdf_happy_path(client: AsyncClient) -> None:
     """GET /exports/{id}/pdf returns a valid PDF for a completed variant set."""
     token = await _signup(client, "export@example.com")

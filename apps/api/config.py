@@ -66,6 +66,11 @@ class Settings(BaseSettings):
         description="Comma-separated list of origins allowed by CORS middleware.",
     )
 
+    # --- 7. Rate limits (in-process, plan §4) ---------------------------------
+    rate_limit_enabled: bool = True
+    rate_limit_generate_per_hour: int = 20
+    rate_limit_api_per_minute: int = 100
+
     @property
     def cors_origins_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_allow_origins.split(",") if origin.strip()]
