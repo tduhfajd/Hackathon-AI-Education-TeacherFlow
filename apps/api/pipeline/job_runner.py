@@ -176,7 +176,16 @@ async def _mark_job_failed(
 # leak to the UI. The marker substring is what FakeLLMClient._load_raw and
 # RecordedLLMClient.call emit; we keep matching loose so a future rename
 # of one of them doesn't silently regress the UX of the other.
-_MISSING_CASSETTE_MARKERS = ("Fixture missing for backend=", "Cassette missing for prompt=")
+_MISSING_CASSETTE_MARKERS = (
+    # apps/api/llm/{fake,recorded}_client.py — top-level LLM client.
+    "Fixture missing for backend=",
+    "Cassette missing for prompt=",
+    # apps/api/pipeline/{analyzer,generator,judges/*}.py — per-step JSON fixtures
+    # used by tests and `LLM_BACKEND=fake`. Each raises e.g. "Analyzer fixture
+    # missing: …", "Generator fixture missing: …", "DifficultyJudge fixture
+    # missing: …". Suffix " fixture missing:" is stable across all five.
+    " fixture missing:",
+)
 
 
 def _classify_llm_error(message: str) -> tuple[str, str]:
@@ -190,9 +199,9 @@ def _classify_llm_error(message: str) -> tuple[str, str]:
     if any(marker in message for marker in _MISSING_CASSETTE_MARKERS):
         return (
             "missing_cassette",
-            "Нет кассеты для пользовательского ввода. "
+            "Для пользовательского ввода нет кассеты или JSON-фикстуры. "
             "Переключите LLM_BACKEND=gigachat для живой генерации "
-            "или DEMO_MODE=true для канонической демо-фикстуры.",
+            "или DEMO_MODE=true для канонической демо-фикстуры (m01).",
         )
     return "llm_error", message
 

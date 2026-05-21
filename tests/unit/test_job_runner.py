@@ -223,43 +223,85 @@ async def test_run_job_llm_error_marks_failed(
 
 
 @pytest.mark.fast
+@pytest.mark.parametrize(
+    "raised_message,scenario_id",
+    [
+        # Top-level fake/recorded LLM client (apps/api/llm/fake_client.py:92).
+        pytest.param(
+            "Fixture missing for backend=fake prompt=analyzer "
+            "fixture=user-99999 (looked at /tmp/fake.json)",
+            "fake_client_top_level",
+            id="fake_client_top_level",
+        ),
+        # Per-step Analyzer fixture (apps/api/pipeline/analyzer.py:75).
+        # This is the REAL message a teacher saw on `LLM_BACKEND=fake` +
+        # `fixture_id=user-2` (live S2 smoke 2026-05-21). Without the
+        # " fixture missing:" marker it leaked technical paths to the UI.
+        pytest.param(
+            "Analyzer fixture missing: "
+            "/Users/vadim/teacherflow/apps/api/prompts/fixtures/analyzer/"
+            "user-2.json. Available fixtures: ['m01']",
+            "analyzer_per_step",
+            id="analyzer_per_step",
+        ),
+        # Per-step Generator fixture (apps/api/pipeline/generator.py:98).
+        pytest.param(
+            "Generator fixture missing: /…/generator/user-2.json. "
+            "Available fixtures: ['m01']",
+            "generator_per_step",
+            id="generator_per_step",
+        ),
+        # Per-step DifficultyJudge fixture (apps/api/pipeline/judges/difficulty.py:82).
+        pytest.param(
+            "DifficultyJudge fixture missing: /…/judges/difficulty/user-2.json. "
+            "Available fixtures: ['m01']",
+            "difficulty_judge_per_step",
+            id="difficulty_judge_per_step",
+        ),
+    ],
+)
 async def test_run_job_missing_cassette_surfaces_actionable_error(
     seeded: tuple[async_sessionmaker, int, int],
     monkeypatch: pytest.MonkeyPatch,
+    raised_message: str,
+    scenario_id: str,
 ) -> None:
     """P0-1 (2026-05-21): when LLM_BACKEND=fake|recorded and the user-supplied
-    fixture_id has no cassette, error_code must be 'missing_cassette' and
-    error_detail must mention the actionable hint (gigachat or DEMO_MODE).
+    fixture_id has no cassette/JSON, error_code must be 'missing_cassette'
+    and error_detail must mention the actionable hint (gigachat or DEMO_MODE).
 
-    Repro: simulate FakeLLMClient._load_raw raising LLMError with the
-    well-known marker text. Without the classifier, the raw 'Fixture
-    missing for backend=fake prompt=… (looked at /…)' would leak to the UI.
+    Covers BOTH the top-level fake-client message (one shape) and the
+    per-step analyzer/generator/judge messages (other shape, originally
+    missed by the classifier — caught by live S2 smoke against Postgres).
     """
     factory, vs_id, job_id = seeded
 
     def fake_pipeline(**kwargs) -> PipelineResult:
-        raise LLMError(
-            "Fixture missing for backend=fake prompt=analyzer "
-            "fixture=user-99999 (looked at /tmp/fake.json)"
-        )
+        raise LLMError(raised_message)
 
     monkeypatch.setattr(job_runner, "run_pipeline", fake_pipeline)
 
     await job_runner.run_job(
         variant_set_id=vs_id, job_id=job_id,
         task_text="реши уравнение 2x+5=15", expected_answer="x=5",
-        n_variants=3, fixture_id="user-99999", request_id="req-missing",
+        n_variants=3, fixture_id="user-99999", request_id=f"req-{scenario_id}",
     )
 
     async with factory() as s:
         job = await s.get(GenerationJob, job_id)
         assert job.status == "failed"
-        assert job.error_code == "missing_cassette"
+        assert job.error_code == "missing_cassette", (
+            f"scenario={scenario_id} expected missing_cassette, got "
+            f"{job.error_code} for message {raised_message!r}"
+        )
         # User-friendly message — no raw paths, no backend internals.
         assert "DEMO_MODE" in job.error_detail
         assert "gigachat" in job.error_detail
-        # And the technical leak is gone.
+        # And the technical leak is gone — no absolute paths, no list of
+        # available fixtures, no internal class name.
         assert "/tmp/fake.json" not in job.error_detail
+        assert "Available fixtures" not in job.error_detail
+        assert ".json" not in job.error_detail
 
         vs = await s.get(VariantSet, vs_id)
         assert vs.status == "failed"
