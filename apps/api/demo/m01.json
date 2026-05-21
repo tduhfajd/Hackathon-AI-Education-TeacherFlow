@@ -1,0 +1,101 @@
+{
+  "fixture_id": "m01",
+  "analyzed_json": {
+    "subject": "math",
+    "steps": 2,
+    "operations": ["умножение", "деление", "работа с дробями"],
+    "bloom_level": "apply",
+    "lexical_complexity": "A2",
+    "answer_form": "число",
+    "invariants": [
+      "задача на нахождение дроби от числа",
+      "формат: 'найти a/b от c', где a/b — правильная дробь, c — целое",
+      "результат — целое число",
+      "числа в диапазоне 0-100",
+      "требуется два арифметических действия"
+    ],
+    "numeric_range_class": "int_0_100",
+    "solution_uniqueness": "unique",
+    "cefr_level": null,
+    "grammar_targets": null
+  },
+  "semantic": {
+    "duplicate_pairs": [],
+    "answer_collisions": [],
+    "trivial_copies": [],
+    "pass": true,
+    "score": 10,
+    "reasoning": "Все 3 варианта уникальны: разные дроби и ответы."
+  },
+  "variants": [
+    {
+      "idx": 0,
+      "content": "Найдите 2/5 от числа 80.",
+      "answer": "32",
+      "judge_results_json": {
+        "structural": {
+          "pass": true,
+          "missing_invariants": [],
+          "extras": [],
+          "score": 10,
+          "reasoning": "Формат и инварианты сохранены."
+        },
+        "difficulty": {
+          "delta_estimate": 0,
+          "pass": true,
+          "score": 10,
+          "reasoning": "Сопоставимая сложность с эталоном."
+        },
+        "decision": "keep",
+        "pass_count": 3,
+        "reasons": []
+      }
+    },
+    {
+      "idx": 1,
+      "content": "Найдите 3/8 от числа 56.",
+      "answer": "21",
+      "judge_results_json": {
+        "structural": {
+          "pass": true,
+          "missing_invariants": [],
+          "extras": [],
+          "score": 10,
+          "reasoning": "Формат и инварианты сохранены."
+        },
+        "difficulty": {
+          "delta_estimate": 0,
+          "pass": true,
+          "score": 10,
+          "reasoning": "Сопоставимая сложность с эталоном."
+        },
+        "decision": "keep",
+        "pass_count": 3,
+        "reasons": []
+      }
+    },
+    {
+      "idx": 2,
+      "content": "Найдите 5/6 от числа 42.",
+      "answer": "35",
+      "judge_results_json": {
+        "structural": {
+          "pass": true,
+          "missing_invariants": [],
+          "extras": [],
+          "score": 10,
+          "reasoning": "Формат и инварианты сохранены."
+        },
+        "difficulty": {
+          "delta_estimate": 0,
+          "pass": true,
+          "score": 10,
+          "reasoning": "Сопоставимая сложность с эталоном."
+        },
+        "decision": "keep",
+        "pass_count": 3,
+        "reasons": []
+      }
+    }
+  ]
+}

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { VariantCard } from "@/components/variants/variant-card";
+import { VariantDiffView } from "@/components/variants/variant-diff-view";
 import { useGenerationFlow } from "@/components/variants/use-generation-flow";
 import {
   ApiError,
@@ -121,7 +122,8 @@ function ReferenceCard({ task }: { task: Task }) {
 
 function GenerationSection({ task }: { task: Task }) {
   const [nVariants, setNVariants] = React.useState(3);
-  const { state, start, regenerate, regeneratingIdx, regenError } =
+  const [viewMode, setViewMode] = React.useState<"cards" | "diff">("cards");
+  const { state, start, regenerate, reloadVariantSet, regeneratingIdx, regenError } =
     useGenerationFlow();
 
   const fixture = FIXTURE_BY_SUBJECT[task.subject] ?? "m01";
@@ -183,7 +185,10 @@ function GenerationSection({ task }: { task: Task }) {
       )}
       <GenerationResult
         state={state}
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
         onRegenerate={regenerate}
+        onReload={(id) => void reloadVariantSet(id)}
         regeneratingIdx={regeneratingIdx}
       />
     </section>
@@ -210,33 +215,62 @@ function GenerationStatus({
     const elapsed = state.variantSet.latest_job?.llm_wallclock_ms;
     return (
       <p className="text-xs text-muted-foreground">
-        Готово{elapsed ? ` за ${(elapsed / 1000).toFixed(1)} с` : ""}.
+        Готово{elapsed ? ` за ${(elapsed / 1000).toFixed(1)} с` : ""}.
       </p>
     );
   }
-  // starting | polling
-  const statusLabel =
-    state.kind === "starting"
-      ? "Запускаем генерацию…"
-      : `Генерация: ${state.job?.status ?? "queued"}${state.job?.step ? ` (${state.job.step})` : ""}`;
-  return (
-    <div className="flex items-center gap-3 rounded-md bg-muted/40 px-4 py-3 text-sm">
-      <span
-        aria-hidden
-        className="inline-block h-2 w-2 animate-pulse rounded-full bg-primary"
-      />
-      <span>{statusLabel}</span>
-    </div>
-  );
+  if (state.kind === "starting") {
+    return (
+      <div className="flex items-center gap-3 rounded-md bg-muted/40 px-4 py-3 text-sm">
+        <span
+          aria-hidden
+          className="inline-block h-2 w-2 animate-pulse rounded-full bg-primary"
+        />
+        <span>Запускаем генерацию…</span>
+      </div>
+    );
+  }
+  if (state.kind === "polling") {
+    return (
+      <div className="space-y-2 rounded-md bg-muted/40 px-4 py-3 text-sm">
+        <div className="flex items-center gap-3">
+          <span
+            aria-hidden
+            className="inline-block h-2 w-2 animate-pulse rounded-full bg-primary"
+          />
+          <span className="font-medium">
+            {state.currentStep ?? `Генерация: ${state.job?.status ?? "queued"}`}
+          </span>
+        </div>
+        {state.completedSteps.length > 0 && (
+          <ul className="space-y-1 pl-5 text-xs text-muted-foreground">
+            {state.completedSteps.map((step) => (
+              <li key={step} className="flex items-center gap-2">
+                <span className="text-green-600">✓</span>
+                <span>{step}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  }
+  return null;
 }
 
 function GenerationResult({
   state,
+  viewMode,
+  onViewModeChange,
   onRegenerate,
+  onReload,
   regeneratingIdx,
 }: {
   state: ReturnType<typeof useGenerationFlow>["state"];
+  viewMode: "cards" | "diff";
+  onViewModeChange: (mode: "cards" | "diff") => void;
   onRegenerate: ReturnType<typeof useGenerationFlow>["regenerate"];
+  onReload: (variantSetId: number) => void;
   regeneratingIdx: number | null;
 }) {
   if (state.kind !== "ready") return null;
@@ -324,16 +358,40 @@ function GenerationResult({
           </a>
         </p>
       ) : null}
-      <div className="grid gap-4 md:grid-cols-2">
-        {variantSet.variants.map((v) => (
-          <VariantCard
-            key={v.idx}
-            variant={v}
-            onRegenerate={(idx) => onRegenerate(variantSet.id, idx)}
-            isRegenerating={regeneratingIdx === v.idx}
-          />
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex gap-2">
+          <Button
+            variant={viewMode === "cards" ? "default" : "outline"}
+            size="sm"
+            onClick={() => onViewModeChange("cards")}
+          >
+            Карточки
+          </Button>
+          <Button
+            variant={viewMode === "diff" ? "default" : "outline"}
+            size="sm"
+            onClick={() => onViewModeChange("diff")}
+          >
+            Сравнение diff
+          </Button>
+        </div>
       </div>
+      {viewMode === "diff" ? (
+        <VariantDiffView variantSet={variantSet} />
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          {variantSet.variants.map((v) => (
+            <VariantCard
+              key={v.idx}
+              variant={v}
+              variantSetId={variantSet.id}
+              onRegenerate={(idx) => onRegenerate(variantSet.id, idx)}
+              onUpdated={() => onReload(variantSet.id)}
+              isRegenerating={regeneratingIdx === v.idx}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

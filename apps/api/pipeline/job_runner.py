@@ -41,8 +41,10 @@ from fastapi import FastAPI
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.config import get_settings
 from apps.api.db.models import GenerationJob, Variant, VariantSet
 from apps.api.db.session import _async_session_factory
+from apps.api.demo.fixtures import load_demo_fixture
 from apps.api.llm.base import LLMError
 from apps.api.pipeline.orchestrator import (
     PipelineResult,
@@ -95,6 +97,25 @@ async def _mark_running(session: AsyncSession, job_id: int) -> None:
         .values(status="running", started_at=_now())
     )
     await session.commit()
+
+
+async def _update_step(session: AsyncSession, job_id: int, step: str) -> None:
+    await session.execute(
+        update(GenerationJob)
+        .where(GenerationJob.id == job_id)
+        .values(step=step)
+    )
+    await session.commit()
+
+
+_DEMO_STEPS: list[tuple[str, float]] = [
+    ("analyze", 0.4),
+    ("generate", 0.6),
+    ("judge_structural", 0.4),
+    ("judge_difficulty", 0.4),
+    ("judge_semantic", 0.4),
+    ("save", 0.3),
+]
 
 
 async def _mark_failed(
@@ -208,6 +229,50 @@ async def _persist_success(
     await session.commit()
 
 
+async def _run_demo_job(
+    *,
+    session: AsyncSession,
+    variant_set_id: int,
+    job_id: int,
+    n_variants: int,
+    fixture_id: str,
+) -> None:
+    """Replay canned fixture with simulated pipeline steps for live demo."""
+    settings = get_settings()
+    demo_id = fixture_id if fixture_id in ("m01", "e01") else settings.demo_fixture_id
+    try:
+        payload = load_demo_fixture(demo_id)
+    except FileNotFoundError:
+        await _mark_failed(
+            session, job_id, variant_set_id,
+            "demo_fixture", f"unknown demo fixture: {demo_id}",
+        )
+        return
+
+    started = time.monotonic()
+    for step, delay in _DEMO_STEPS:
+        await _update_step(session, job_id, step)
+        await asyncio.sleep(delay)
+
+    n = min(n_variants, len(payload.variants.variants))
+    trimmed_variants = GeneratorOutput(variants=payload.variants.variants[:n])
+    trimmed_structural = payload.structural_results[:n]
+    trimmed_difficulty = payload.difficulty_results[:n]
+    trimmed_decisions = payload.decisions[:n]
+
+    result = PipelineResult(
+        profile=payload.profile,
+        variants=trimmed_variants,
+        decisions=trimmed_decisions,
+        structural_results=trimmed_structural,
+        difficulty_results=trimmed_difficulty,
+        semantic_result=payload.semantic_result,
+        repair_attempts=0,
+    )
+    elapsed_ms = int((time.monotonic() - started) * 1000)
+    await _persist_success(session, variant_set_id, job_id, result, elapsed_ms)
+
+
 async def run_job(
     *,
     variant_set_id: int,
@@ -227,6 +292,15 @@ async def run_job(
     session_factory = _async_session_factory()
     async with session_factory() as session:
         await _mark_running(session, job_id)
+        if get_settings().demo_mode:
+            await _run_demo_job(
+                session=session,
+                variant_set_id=variant_set_id,
+                job_id=job_id,
+                n_variants=n_variants,
+                fixture_id=fixture_id,
+            )
+            return
         started = time.monotonic()
         try:
             async with _get_llm_semaphore():

@@ -285,6 +285,20 @@ export const variantSets = {
     apiPost<RegenerateResponse>(
       `/variant_sets/${variantSetId}/variants/${variantIdx}/regenerate`
     ),
+  patchContent: (
+    variantSetId: number,
+    variantIdx: number,
+    body: { content: string; answer?: string }
+  ) =>
+    apiPatch<VariantPayload>(
+      `/variant_sets/${variantSetId}/variants/${variantIdx}`,
+      body
+    ),
+  refine: (variantSetId: number, variantIdx: number, instruction: string) =>
+    apiPost<VariantPayload>(
+      `/variant_sets/${variantSetId}/variants/${variantIdx}/refine`,
+      { instruction }
+    ),
   exportPdf: (variantSetId: number): string =>
     `${BASE}/exports/${variantSetId}/pdf`,
   exportDocx: (variantSetId: number): string =>
@@ -330,3 +344,87 @@ export const library = {
 export const generationJobs = {
   get: (id: number) => apiGet<GenerationJob>(`/generation_jobs/${id}`),
 };
+
+/** Subscribe to job progress via SSE (Authorization header supported). */
+export function subscribeJobStream(
+  jobId: number,
+  handlers: {
+    onStep: (label: string) => void;
+    onDone: (payload: {
+      status: string;
+      variant_set_id: number;
+      error_detail?: string | null;
+    }) => void;
+    onError: (message: string) => void;
+  }
+): () => void {
+  const controller = new AbortController();
+
+  void (async () => {
+    try {
+      const res = await fetch(`${BASE}/generation_jobs/${jobId}/stream`, {
+        headers: {
+          Accept: "text/event-stream",
+          ...authHeaders(),
+        },
+        signal: controller.signal,
+      });
+      if (!res.ok || !res.body) {
+        handlers.onError(`HTTP ${res.status}`);
+        return;
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let eventName = "message";
+      let dataLines: string[] = [];
+
+      const flush = () => {
+        const data = dataLines.join("\n");
+        if (eventName === "step") {
+          try {
+            handlers.onStep(JSON.parse(data) as string);
+          } catch {
+            handlers.onStep(data);
+          }
+        } else if (eventName === "done") {
+          handlers.onDone(JSON.parse(data) as {
+            status: string;
+            variant_set_id: number;
+            error_detail?: string | null;
+          });
+        } else if (eventName === "error" || eventName === "timeout") {
+          handlers.onError(data);
+        }
+        eventName = "message";
+        dataLines = [];
+      };
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        for (const line of lines) {
+          if (line.startsWith("event:")) {
+            flush();
+            eventName = line.slice(6).trim();
+          } else if (line.startsWith("data:")) {
+            dataLines.push(line.slice(5).trim());
+          } else if (line === "") {
+            flush();
+          }
+        }
+      }
+      flush();
+    } catch (err) {
+      if ((err as Error).name !== "AbortError") {
+        handlers.onError("Не удалось подключиться к потоку прогресса");
+      }
+    }
+  })();
+
+  return () => controller.abort();
+}

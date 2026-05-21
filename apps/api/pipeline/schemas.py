@@ -150,6 +150,13 @@ class SingleGeneratorOutput(BaseModel):
     variants: list[GeneratedVariant] = Field(..., min_length=1, max_length=1)
 
 
+class VariantRefinementOutput(BaseModel):
+    """LLM output for user-directed variant refinement."""
+
+    content: str = Field(..., min_length=1, max_length=3000)
+    answer: str | None = Field(default=None, max_length=200)
+
+
 class StructuralJudgeOutput(BaseModel):
     """StructuralJudge verdict on whether a variant preserves task invariants.
 
