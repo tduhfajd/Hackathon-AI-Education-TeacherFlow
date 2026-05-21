@@ -1,4 +1,5 @@
 import { AuthForm } from "@/components/auth/auth-form";
+import { SiteLogo } from "@/components/brand/site-logo";
 
 export const metadata = {
   title: "Регистрация — TeacherFlow",
@@ -7,7 +8,10 @@ export const metadata = {
 export default function RegisterPage() {
   return (
     <main className="flex min-h-screen items-center justify-center px-6 py-16">
-      <AuthForm mode="signup" />
+      <div className="flex w-full max-w-md flex-col items-center gap-8">
+        <SiteLogo priority />
+        <AuthForm mode="signup" />
+      </div>
     </main>
   );
 }

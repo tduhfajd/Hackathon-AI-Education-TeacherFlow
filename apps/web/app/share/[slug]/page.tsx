@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useParams } from "next/navigation";
 
+import { SiteLogo } from "@/components/brand/site-logo";
 import { ApiError, share as shareApi, type PublicShare } from "@/lib/api-client";
 
 export default function PublicSharePage() {
@@ -53,8 +54,9 @@ export default function PublicSharePage() {
 
   return (
     <main className="container mx-auto max-w-3xl px-6 py-10">
-      <p className="text-xs uppercase tracking-wide text-muted-foreground">
-        TeacherFlow · только просмотр
+      <SiteLogo />
+      <p className="mt-4 text-xs uppercase tracking-wide text-muted-foreground">
+        Только просмотр
       </p>
       <h1 className="mt-2 text-2xl font-semibold tracking-tight">{data.title}</h1>
       <p className="mt-1 text-sm text-muted-foreground">

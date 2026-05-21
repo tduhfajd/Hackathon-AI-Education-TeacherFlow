@@ -1,9 +1,11 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
-
 import { LogoutButton, useAuthGuard } from "@/components/auth/use-auth-guard";
+import {
+  AppShellHeader,
+  NavLinkButton,
+} from "@/components/layout/app-shell-header";
 import { TaskCreateForm } from "@/components/tasks/task-create-form";
 import { TaskList } from "@/components/tasks/task-list";
 import { Button } from "@/components/ui/button";
@@ -23,22 +25,13 @@ export default function DashboardPage() {
 
   return (
     <main className="container mx-auto max-w-4xl px-6 py-10">
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Рабочий стол</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {state.user.email}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link href="/library">
-            <Button variant="ghost" size="sm">
-              Библиотека
-            </Button>
-          </Link>
-          <LogoutButton />
-        </div>
-      </header>
+      <AppShellHeader
+        title="Рабочий стол"
+        subtitle={state.user.email}
+      >
+        <NavLinkButton href="/library" label="Библиотека" />
+        <LogoutButton />
+      </AppShellHeader>
 
       <DashboardBody />
     </main>
