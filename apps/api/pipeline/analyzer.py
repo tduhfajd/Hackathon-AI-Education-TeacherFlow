@@ -4,14 +4,12 @@ Day 2 deliverable. Wraps the LLM call so callers pass `task_text` directly
 instead of constructing prompts themselves. The schema validation
 (AnalyzerOutput cross-axis rules) catches the common subject-extension
 mistakes the LLM makes — e.g. setting `numeric_range_class` on an english
-task — and on live backends the retry-on-validation loop in
-CloseRouterClient takes one more shot before raising.
+task — and on GigaChat the client retries once on validation failure.
 
 Backend selection:
-  - LLM_BACKEND=closerouter — used for Day 3-7 prompt iteration
-  - LLM_BACKEND=recorded    — used by goldset gate in CI when no key
-  - LLM_BACKEND=fake        — default; reads the canned fixture
-  - LLM_BACKEND=gigachat    — production hot-path (Day 1+ work, plan D10)
+  - LLM_BACKEND=recorded — cassette replay for CI when no live key
+  - LLM_BACKEND=fake     — default; reads the canned fixture
+  - LLM_BACKEND=gigachat — production hot-path + local prompt iteration
 
 The fixture loaded under LLM_BACKEND=fake includes a `_meta` block we
 strip before validation — it carries provenance (source_fixture, task_text,
@@ -25,7 +23,6 @@ import os
 from pathlib import Path
 
 from apps.api.llm.base import LLMError
-from apps.api.llm.closerouter_client import CloseRouterClient
 from apps.api.llm.fake_client import FakeLLMClient
 from apps.api.llm.gigachat_client import GigaChatClient
 from apps.api.llm.recorded_client import RecordedLLMClient
@@ -55,16 +52,6 @@ def analyze(*, task_text: str, fixture_id: str, request_id: str | None = None) -
             fixture_id=fixture_id,
             schema=AnalyzerOutput,
             request_id=request_id,
-        )
-
-    if backend == "closerouter":
-        client = CloseRouterClient()
-        return client.call(
-            prompt=PROMPT_NAME,
-            fixture_id=fixture_id,
-            schema=AnalyzerOutput,
-            request_id=request_id,
-            variables={"task_text": task_text},
         )
 
     if backend == "gigachat":

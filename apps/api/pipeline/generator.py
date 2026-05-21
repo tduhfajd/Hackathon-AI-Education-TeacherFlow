@@ -10,8 +10,7 @@ Schema validation rejects:
   - empty text/answer
 
 Backend selection mirrors analyzer.py: fake (canned fixture for unit
-tests), recorded (cassette replay for CI), closerouter (dev iteration),
-gigachat (production hot-path — Day 3+).
+tests), recorded (cassette replay for CI), gigachat (production + dev with live key).
 """
 
 from __future__ import annotations
@@ -21,7 +20,6 @@ import os
 from pathlib import Path
 
 from apps.api.llm.base import LLMError
-from apps.api.llm.closerouter_client import CloseRouterClient
 from apps.api.llm.gigachat_client import GigaChatClient
 from apps.api.llm.recorded_client import RecordedLLMClient
 from apps.api.pipeline.schemas import (
@@ -72,21 +70,6 @@ def generate(
             fixture_id=cassette_key,
             schema=GeneratorOutput,
             request_id=request_id,
-        )
-
-    if backend == "closerouter":
-        client = CloseRouterClient()
-        return client.call(
-            prompt=PROMPT_NAME,
-            fixture_id=cassette_key,
-            schema=GeneratorOutput,
-            request_id=request_id,
-            variables={
-                "task_text": task_text,
-                "expected_answer": expected_answer,
-                "profile_json": profile.model_dump_json(indent=2),
-                "n_variants": str(n_variants),
-            },
         )
 
     if backend == "gigachat":
@@ -151,23 +134,6 @@ def generate_single(
             fixture_id=f"{fixture_id}_n1_v{variant_idx}",
             schema=SingleGeneratorOutput,
             request_id=request_id,
-        )
-        v = out.variants[0]
-        return GeneratedVariant(idx=variant_idx, text=v.text, answer=v.answer)
-
-    if backend == "closerouter":
-        client = CloseRouterClient()
-        out = client.call(
-            prompt=PROMPT_NAME,
-            fixture_id=f"{fixture_id}_n1_v{variant_idx}",
-            schema=SingleGeneratorOutput,
-            request_id=request_id,
-            variables={
-                "task_text": task_text,
-                "expected_answer": expected_answer,
-                "profile_json": profile.model_dump_json(indent=2),
-                "n_variants": "1",
-            },
         )
         v = out.variants[0]
         return GeneratedVariant(idx=variant_idx, text=v.text, answer=v.answer)

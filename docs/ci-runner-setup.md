@@ -133,7 +133,6 @@ sudo systemctl restart gitlab-runner
 |---|---|---|---|
 | `GIGACHAT_AUTH_KEY` | `Y2xpZW50X2lkOmNsaWVudF9zZWNyZXQ=` (base64 из Sber Studio) | Variable | **Protected** ✅ **Masked** ✅ |
 | `GIGACHAT_SCOPE` | `GIGACHAT_API_B2B` | Variable | Protected |
-| `CLOSEROUTER_API_KEY` | `cr_...` | Variable | Protected, Masked |
 
 Зачем флаги:
 
@@ -201,7 +200,7 @@ day0-smoke:
       else
         echo "Day 1 goldset gate is not wired yet; smoke checks passed."
       fi
-  # GIGACHAT_AUTH_KEY, GIGACHAT_SCOPE, CLOSEROUTER_API_KEY подтягиваются
+  # GIGACHAT_AUTH_KEY, GIGACHAT_SCOPE подтягиваются
   # из Project Variables — protected-ветки/MR их получат автоматически.
 ```
 
@@ -227,7 +226,7 @@ day0-smoke:
 - [ ] Шаг 1: `sudo gitlab-runner list` показывает пустой список
 - [ ] Шаг 2: проект `learning/teacherflow` создан, registration token получен
 - [ ] Шаг 3: `sudo gitlab-runner register` выполнен, `verify` прошёл
-- [ ] Шаг 5: `GIGACHAT_AUTH_KEY` + `GIGACHAT_SCOPE` + `CLOSEROUTER_API_KEY` в Variables, **Protected + Masked**
+- [ ] Шаг 5: `GIGACHAT_AUTH_KEY` + `GIGACHAT_SCOPE` в Variables, **Protected + Masked**
 - [ ] Шаг 5: `main` отмечена как Protected branch: push `No one`, merge `Maintainers`
 - [ ] Шаг 6: первичный `git push -u origin main` прошёл; дальнейшие изменения идут только через MR
 - [ ] Шаг 7: `.gitlab-ci.yml` в корне, `tags` совпадают с зарегистрированными

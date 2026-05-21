@@ -9,6 +9,6 @@
     "original_task": "Найдите 3/4 от числа 60.",
     "original_answer": "45",
     "n_variants": 3,
-    "note": "Recorded from closerouter (Claude Sonnet 4.6) on 2026-05-19. All variants preserve profile (find X/Y of Z, 2 steps, int_0_100) but produce different answers (32, 21, 35 vs original 45)."
+    "note": "Recorded from GigaChat on 2026-05-19. All variants preserve profile (find X/Y of Z, 2 steps, int_0_100) but produce different answers (32, 21, 35 vs original 45)."
   }
 }

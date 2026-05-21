@@ -11,7 +11,7 @@
 голосованием. Detail spec: `instructions-and-cases/plan.md` + `instructions-and-cases/task.md`.
 
 **Demo subjects:** математика 5–9 класс + английский A2–B1.
-**LLM:** GigaChat (production), CloseRouter+Claude (dev-loop). См. `docs/day-0-proof-kit.md`.
+**LLM:** GigaChat Pro + Lite (production, CI, dev-loop). См. `docs/day-0-proof-kit.md`.
 
 ## Where things live
 
@@ -26,7 +26,7 @@
 | Branch & merge policy | `docs/repository-policy.md` |
 | Gold-set fixtures (15 pairs: 10 math + 5 english) | `docs/goldset/` |
 | Antipattern fixtures (7 must-reject) | `docs/antipatterns/` |
-| LLM clients (fake / recorded / closerouter / gigachat dispatcher) | `apps/api/llm/` |
+| LLM clients (fake / recorded / gigachat dispatcher) | `apps/api/llm/` |
 | Prompt templates | `apps/api/prompts/*.md` (Day 1+) |
 | Prompt evaluation fixtures (input/expected pairs) | `apps/api/prompts/fixtures/` |
 | YAML difficulty policies (math, english, _base) | `apps/api/policies/` (Day 1+) |
@@ -42,8 +42,8 @@
 ## Contracts you MUST follow
 
 1. **All LLM calls go through `apps.api.llm.LLMClient.call(schema=PydanticModel, ...)`.**
-   No raw `httpx.post` to GigaChat or CloseRouter outside `apps/api/llm/`. This is
-   what makes the test bench swappable (`LLM_BACKEND=fake|recorded|closerouter|gigachat`)
+   No raw `httpx.post` to GigaChat outside `apps/api/llm/`. This is
+   what makes the test bench swappable (`LLM_BACKEND=fake|recorded|gigachat`)
    and the goldset gate enforceable. See `docs/day-0-proof-kit.md`.
 
 2. **Promt versioning.** Every prompt file under `apps/api/prompts/` has frontmatter:
@@ -111,12 +111,10 @@
 |---|---|---|
 | `fake` | Unit tests, smoke (`pytest -m fast`) | No |
 | `recorded` | Goldset replay in CI when no live key | No |
-| `closerouter` | Inner-loop prompt iteration on Days 3-7 | Yes (Claude Sonnet 4.6) |
-| `gigachat` | Production hot-path + CI cross-check gate | Yes (GigaChat-2 Max/Lite) |
+| `gigachat` | Production hot-path, CI goldset gate, local prompt iteration | Yes (GigaChat-2 Pro/Lite) |
 
 Default for local dev: `fake`. Default in CI: `gigachat` (with `GIGACHAT_ASYNC=1`).
-The gate is: a prompt that passes on `closerouter` MUST also pass on `gigachat` —
-that's the cross-check rule from `docs/day-0-proof-kit.md`.
+Goldset gate on every PR must pass on live GigaChat — see `docs/day-0-proof-kit.md`.
 
 ## When in doubt
 

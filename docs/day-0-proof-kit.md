@@ -92,73 +92,57 @@ pytest tests/goldset.py tests/antipattern.py
 
 - **No Pydantic schemas.** Day 1 work — schemas live under `apps/api/schemas/`. Day 0 uses a permissive fallback so the CLI runs without them.
 - **No real prompts.** Day 1 work — `apps/api/prompts/*.txt` lands with the analyzer + 3 judges + repair templates.
-- **No GigaChat client.** Day 1 work — `apps/api/llm/gigachat.py` with semaphore + budget per E3.
-- **No CloseRouter client.** Day 1 work — `apps/api/llm/closerouter.py` for dev-loop iteration per D11.
+- **No GigaChat client.** Day 1 work — `apps/api/llm/gigachat_client.py` with semaphore + budget per E3.
 - **No test runner.** Day 1 work — `tests/goldset.py` and `tests/antipattern.py` import the YAMLs and assert thresholds.
 - **No DB / Docker / FastAPI.** Day 0 is pure data + CLI. Pipeline starts Day 1.
 
 The Day 0 kit is the **contract** that Days 1-7 will satisfy. Build accordingly.
 
-## Dual-track LLM strategy (D10 + D11)
+## GigaChat LLM strategy (D10 + D11)
 
-The plan locks two complementary backends + sync/async billing split:
+Single live provider — GigaChat Pro + Lite packages — plus offline backends:
 
-| Backend | Model | Mode | Used for | Cost (PAYG) |
-|---|---|---|---|---|
-| `closerouter` | Claude Sonnet 4.5 | — | Inner-loop prompt iteration (Days 3-7) | ~$3/1M |
-| `gigachat` | GigaChat-2 Max | **sync** | Hot path: live teacher request (analyzer + judges + repair) | 650 ₽/M |
-| `gigachat` | GigaChat-2 Max | **async** | CI gold-set, regen_goldset.py, offline experiments | 325 ₽/M |
-| `gigachat` | GigaChat-2 Lite | **async** | Semantic-judge dedup tier in CI/offline | 32.5 ₽/M |
-| `gigachat` | Embeddings | **async** | Cheap dedup before semantic LLM | 7 ₽/M |
-| `fake` | — | — | Unit tests, no network | free |
-| `recorded` | — | — | Replay cassettes (deterministic) | free |
+| `LLM_BACKEND` | Model (typical) | Mode | Used for |
+|---|---|---|---|
+| `gigachat` | GigaChat-2 Pro | **sync** | Hot path: analyzer, generator, repair |
+| `gigachat` | GigaChat-2 (Lite) | **sync/async** | Judges, inner-loop `eval_prompt.py --live` |
+| `gigachat` | Embeddings | **async** | Cheap dedup before semantic judge |
+| `fake` | — | — | Unit tests, no network |
+| `recorded` | — | — | Replay cassettes (deterministic) |
 
-**Billing model:** pay-as-you-go (legal-tariffs) — actual usage with 600 ₽/month minimum. No upfront packages.
+Role → model mapping lives in `.env.example` (`GIGACHAT_MODEL_*`). Billing: pay-as-you-go or prepaid packages per Sber Studio.
 
 ### Why sync in hot path, async in CI
 
-Async halves the price (50%) but routes through GigaChat's async queue — latency goes from ~3-5s/call (sync) to potentially **minutes** under load. Trade-off:
+Async halves the price (50%) but routes through GigaChat's async queue — latency goes from ~3-5s/call (sync) to potentially **minutes** under load.
 
-- **Hot path** (teacher uploads task, sees variants in EvaluationView): sync. Latency budget 60s wall-clock per plan E3. Can't risk async queue stalling.
-- **CI / regen / dev experiments**: async. Nobody's waiting on a stopwatch; pay half.
+- **Hot path** (teacher request): `GIGACHAT_ASYNC=0`, Pro on heavy steps, Lite on judges.
+- **CI / regen**: `GIGACHAT_ASYNC=1` — batch work, half price.
 
-Implementation note for Day 1+: `LLMClient.call(..., async_mode=True)` flag passes through to GigaChat's `/async` endpoint with polling. Default `async_mode=False` for hot path. The `pytest tests/goldset.py` runner sets `async_mode=True` automatically (it's batch work).
-
-### Why two live backends instead of just GigaChat
-
-CloseRouter+Claude gives faster, more reliable JSON during prompt iteration — but **a prompt that works on Claude can break on GigaChat**. Different models, different tokenizers, different sensitivity to instruction format. Fixing this on Day 13 = no demo. Fixing it on Day 2 = ~30 minutes of tweaking.
-
-### The cross-check rule (D11, non-negotiable)
+### Goldset gate (D11, non-negotiable)
 
 ```
 On every PR/commit, CI runs:
     LLM_BACKEND=gigachat GIGACHAT_ASYNC=1 pytest tests/goldset.py tests/antipattern.py
 
-Pass criteria (unchanged from Day 0):
+Pass criteria:
     gold-set pass-rate ≥ 80%
     antipattern reject-rate ≥ 80%
-
-If gate breaks on GigaChat but passes on closerouter:
-    → That's a prompt-portability bug, not a methodology bug
-    → Fix the prompt, not the gate
 ```
-
-Async mode in CI keeps the cross-check cheap (~325 ₽/M instead of 650 ₽/M) — at ~15K tokens × 22 fixtures × ~5 PRs/day = ~1.65M tokens/day = **~540 ₽/day** when you're pushing actively. With the 600 ₽/month minimum, light push days are free; heavy push days bill at actual usage.
 
 ### How to use day-to-day
 
 ```bash
-# Day 3+ inner loop — fast iteration on Claude (fastest, no GigaChat tokens):
-LLM_BACKEND=closerouter python3 scripts/eval_prompt.py --prompt analyzer --fixture m01
+# Inner loop — one prompt × one fixture on live GigaChat (Lite via role env):
+LLM_BACKEND=gigachat python3 scripts/eval_prompt.py --prompt analyzer --fixture m01
 
-# Pre-commit OR before pushing — sanity check on real GigaChat (sync, fast):
+# Pre-commit OR before pushing:
 LLM_BACKEND=gigachat make goldset
 
-# CI does this automatically on every PR (async, half-price):
-# .github/workflows/goldset.yml runs `LLM_BACKEND=gigachat GIGACHAT_ASYNC=1 pytest`.
+# CI (async, half-price): .gitlab-ci.yml sets GIGACHAT_ASYNC=1 on goldset jobs.
 ```
 
-The `LLM_BACKEND` env switches between four backends in `apps/api/llm/fake_client.py` (Day 0 has the dispatcher; Day 1+ implements `closerouter` and `gigachat` actually calling out). The `GIGACHAT_ASYNC` env flag (Day 1+) toggles sync vs async billing tier.
+`apps/api/llm/dispatcher.py` selects the client from `LLM_BACKEND`. `GIGACHAT_ASYNC` toggles sync vs async billing tier on GigaChat calls.
 
 ## File inventory (one-line check)
 

@@ -4,9 +4,8 @@ These cover dispatcher routing, schema validation in each backend, and
 the auth/configuration guards that fire at client construction. Live
 HTTP is mocked via `httpx.MockTransport` so no network is touched.
 
-Real end-to-end tests against CloseRouter / GigaChat live in a separate
-suite gated on env vars (`CLOSEROUTER_API_KEY`, `GIGACHAT_AUTH_KEY`)
-and will land with the pipeline on Day 2+.
+Real end-to-end tests against GigaChat live in a separate suite gated on
+`GIGACHAT_AUTH_KEY` and will land with the pipeline on Day 2+.
 """
 
 from __future__ import annotations
@@ -87,126 +86,6 @@ def test_recorded_client_validates_cassette(tmp_path: Path) -> None:
 def test_render_messages_raises_when_prompt_missing() -> None:
     with pytest.raises(LLMError, match="Prompt template missing"):
         render_messages(prompt="does-not-exist-day-1", fixture_id="m01")
-
-
-# ---------------------------------------------------------------- closerouter
-
-
-@pytest.mark.fast
-def test_closerouter_refuses_construction_without_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("CLOSEROUTER_API_KEY", raising=False)
-    from apps.api.llm.closerouter_client import CloseRouterClient
-
-    with pytest.raises(LLMError, match="CLOSEROUTER_API_KEY"):
-        CloseRouterClient()
-
-
-@pytest.mark.fast
-def test_closerouter_parses_chat_response(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """End-to-end through CloseRouter client with HTTP mocked + prompt file present."""
-    monkeypatch.setenv("CLOSEROUTER_API_KEY", "test-key")
-
-    prompt_file = _create_prompt_file(monkeypatch, "echo", "respond with {fixture_id}")
-    transport_calls: list[httpx.Request] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        transport_calls.append(request)
-        return httpx.Response(
-            200,
-            json={
-                "choices": [
-                    {"message": {"content": json.dumps({"answer": "ok"})}}
-                ]
-            },
-        )
-
-    from apps.api.llm import closerouter_client as cr_mod
-
-    _patch_httpx_client(monkeypatch, cr_mod, handler)
-
-    client = cr_mod.CloseRouterClient()
-    result = client.call(prompt="echo", fixture_id="m01", schema=_PermissiveDict, request_id="req-1")
-    assert result.model_dump()["answer"] == "ok"
-    assert transport_calls[0].headers["Authorization"] == "Bearer test-key"
-    assert transport_calls[0].headers["X-Request-ID"] == "req-1"
-
-    prompt_file.unlink()
-
-
-@pytest.mark.fast
-def test_closerouter_surfaces_error_request_id(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Regression guard: 4xx errors must carry CloseRouter's request_id."""
-    monkeypatch.setenv("CLOSEROUTER_API_KEY", "test-key")
-    prompt_file = _create_prompt_file(monkeypatch, "echo2", "x")
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(
-            402,
-            json={
-                "error": {
-                    "code": "insufficient_balance",
-                    "message": "Top up your account",
-                    "status": 402,
-                    "metadata": {"request_id": "req-abc-123"},
-                }
-            },
-        )
-
-    from apps.api.llm import closerouter_client as cr_mod
-
-    _patch_httpx_client(monkeypatch, cr_mod, handler)
-
-    client = cr_mod.CloseRouterClient()
-    with pytest.raises(LLMError, match="req-abc-123"):
-        client.call(prompt="echo2", fixture_id="m01", schema=_PermissiveDict)
-
-    prompt_file.unlink()
-
-
-@pytest.mark.fast
-@pytest.mark.parametrize(
-    "content",
-    [
-        # 1. Bare JSON, no fences.
-        '{"answer": "ok"}',
-        # 2. Fenced JSON, no postscript (current happy-path).
-        '```json\n{"answer": "ok"}\n```',
-        # 3. Fenced JSON + Claude commentary after closing fence (the regression).
-        '```json\n{"answer": "ok"}\n```\n\nПересмотрю: 54÷6=9 (без остатка ✓).',
-        # 4. Bare JSON + trailing prose with no fences at all.
-        '{"answer": "ok"}\n\nДополнительно: всё корректно.',
-        # 5. JSON whose string values contain literal braces — must not throw off the brace counter.
-        '```json\n{"answer": "ok", "reasoning": "формат {a/b} от c сохранён"}\n```\n\nКомментарий.',
-        # 6. Trailing comma before closing brace (m10-ratio regression).
-        '```json\n{"answer": "ok", "score": 9,}\n```',
-        # 7. Trailing comma inside a nested array.
-        '```json\n{"answer": "ok", "items": [1, 2, 3,]}\n```',
-        # 8. Trailing comma + string value that itself contains ",}" — comma in string must survive.
-        '```json\n{"answer": "ok", "reasoning": "a, b, c",}\n```',
-    ],
-)
-def test_closerouter_extracts_json_with_trailing_postscript(
-    monkeypatch: pytest.MonkeyPatch, content: str
-) -> None:
-    """Regression: Claude appends commentary after the JSON block. Parser must ignore it."""
-    monkeypatch.setenv("CLOSEROUTER_API_KEY", "test-key")
-    prompt_file = _create_prompt_file(monkeypatch, "echo3", "x")
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(
-            200,
-            json={"choices": [{"message": {"content": content}}]},
-        )
-
-    from apps.api.llm import closerouter_client as cr_mod
-
-    _patch_httpx_client(monkeypatch, cr_mod, handler)
-
-    client = cr_mod.CloseRouterClient()
-    result = client.call(prompt="echo3", fixture_id="m01", schema=_PermissiveDict)
-    assert result.model_dump()["answer"] == "ok"
-
-    prompt_file.unlink()
 
 
 # ---------------------------------------------------------------- gigachat

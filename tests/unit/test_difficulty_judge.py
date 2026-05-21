@@ -3,8 +3,8 @@
 Day 3 PR #14. Tests the difficulty_judge module (LLM dispatch) and the
 DifficultyJudgeOutput schema validation (pass/delta_estimate consistency).
 
-The live closerouter call is NOT run in CI — that's what the cassette is
-for. The cassette was recorded once via a manual closerouter run and
+The live GigaChat call is NOT run in CI — that's what the cassette is
+for. The cassette was recorded once via a manual live GigaChat run and
 checked in. CI replays it with LLM_BACKEND=recorded.
 """
 

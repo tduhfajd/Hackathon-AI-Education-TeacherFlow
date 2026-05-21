@@ -32,13 +32,13 @@ def _default_llm_backend(monkeypatch: pytest.MonkeyPatch) -> None:
     `monkeypatch.setenv` inside the test.
 
     Opt-in escape for goldset/antipattern runs: set `TF_ALLOW_LIVE_LLM=1`
-    alongside `LLM_BACKEND=closerouter|gigachat` to bypass the pin. This is
+    alongside `LLM_BACKEND=gigachat` to bypass the pin. This is
     explicit acknowledgement that the run will spend money.
     """
     backend = os.environ.get("LLM_BACKEND")
     if backend in {"fake", "recorded"}:
         return
-    if backend in {"closerouter", "gigachat"} and os.environ.get("TF_ALLOW_LIVE_LLM") == "1":
+    if backend == "gigachat" and os.environ.get("TF_ALLOW_LIVE_LLM") == "1":
         return
     monkeypatch.setenv("LLM_BACKEND", "fake")
 

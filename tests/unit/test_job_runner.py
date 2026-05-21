@@ -397,7 +397,7 @@ async def test_run_regenerate_job_failure_does_not_change_set_status(
     factory, vs_id, job_id, v0_id, _task_id = seeded_with_variants
 
     def fail_regen(**_):
-        raise LLMError("closerouter 500")
+        raise LLMError("gigachat 500")
 
     monkeypatch.setattr(job_runner, "run_single_regenerate", fail_regen)
 

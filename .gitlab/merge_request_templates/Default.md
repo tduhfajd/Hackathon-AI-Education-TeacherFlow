@@ -32,7 +32,7 @@ the orchestrator depends on a truthful tick, not a polished MR.
 ### Methodology & contracts (see `CLAUDE.md`)
 
 - [ ] All new LLM calls go through `apps.api.llm.LLMClient.call(schema=...)` — no raw
-      `httpx` to GigaChat / CloseRouter outside `apps/api/llm/`.
+      `httpx` to GigaChat outside `apps/api/llm/`.
 - [ ] If I changed a prompt: bumped its `version:` frontmatter and recorded the new
       `prompt_versions_json` shape in tests.
 - [ ] If I changed a YAML policy: bumped `policy_version`.

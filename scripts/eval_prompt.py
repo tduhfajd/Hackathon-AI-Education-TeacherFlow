@@ -35,7 +35,8 @@ sys.path.insert(0, str(REPO_ROOT))
 
 # Lazy-import after sys.path patch so the script works whether or not the
 # package is installed.
-from apps.api.llm.fake_client import FakeLLMClient, LLMError  # noqa: E402
+from apps.api.llm.base import LLMError  # noqa: E402
+from apps.api.llm.dispatcher import get_client  # noqa: E402
 
 
 # Map prompt name → Pydantic schema. Each entry here is one of the 5 LLM
@@ -76,20 +77,22 @@ def main() -> int:
         os.environ["LLM_BACKEND"] = "gigachat"
 
     schema = _resolve_schema(args.prompt)
-    client = FakeLLMClient()
+    client = get_client()
 
     t0 = time.perf_counter()
     try:
         result = client.call(prompt=args.prompt, fixture_id=args.fixture, schema=schema)
     except LLMError as exc:
-        print(f"FAIL ({client.backend}): {exc}", file=sys.stderr)
+        backend = os.environ.get("LLM_BACKEND", "fake")
+        print(f"FAIL ({backend}): {exc}", file=sys.stderr)
         return 1
     except NotImplementedError as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1
     elapsed_ms = int((time.perf_counter() - t0) * 1000)
 
-    print(f"OK  prompt={args.prompt}  fixture={args.fixture}  backend={client.backend}  elapsed={elapsed_ms}ms")
+    backend = os.environ.get("LLM_BACKEND", "fake")
+    print(f"OK  prompt={args.prompt}  fixture={args.fixture}  backend={backend}  elapsed={elapsed_ms}ms")
     if args.show_raw:
         print(json.dumps(result.model_dump(), ensure_ascii=False, indent=2))
     return 0
