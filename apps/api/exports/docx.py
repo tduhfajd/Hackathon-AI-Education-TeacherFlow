@@ -25,15 +25,27 @@ def render_variant_set_docx(payload: dict) -> bytes:
     if subject:
         doc.add_paragraph(f"Предмет: {subject}")
 
-    for variant in payload["variants"]:
+    layout = payload.get("layout", "handout")
+    for i, variant in enumerate(payload["variants"]):
+        if layout == "handout" and i > 0:
+            doc.add_page_break()
+        if layout == "handout":
+            doc.add_paragraph(
+                "Фамилия, имя: _________________________   "
+                "Класс: _________   Дата: __________"
+            )
         doc.add_heading(f"Вариант {variant['idx']}", level=1)
-        doc.add_paragraph(variant["content"])
+        for line in variant["content"].splitlines():
+            stripped = line.strip()
+            if stripped:
+                doc.add_paragraph(stripped)
 
-    doc.add_page_break()
-    doc.add_heading("Ответы", level=1)
-    for variant in payload["variants"]:
-        answer = variant.get("answer") or "—"
-        doc.add_paragraph(f"Вариант {variant['idx']}: {answer}")
+    if payload.get("include_answers", True):
+        doc.add_page_break()
+        doc.add_heading("Ответы (для учителя)", level=1)
+        for variant in payload["variants"]:
+            answer = variant.get("answer") or "—"
+            doc.add_paragraph(f"Вариант {variant['idx']}: {answer}")
 
     doc.add_paragraph(
         f"TeacherFlow · policy {payload.get('policy_version', '')}"

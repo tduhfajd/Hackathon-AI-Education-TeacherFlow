@@ -69,7 +69,7 @@ logger = logging.getLogger(__name__)
 # both bad). Keying by `id(loop)` keeps prod (single loop forever) at one
 # shared semaphore while letting each test run get a fresh one.
 _LLM_SEMAPHORES: dict[int, asyncio.Semaphore] = {}
-LLM_CONCURRENCY = 8
+LLM_CONCURRENCY = get_settings().llm_concurrency
 
 
 def _get_llm_semaphore() -> asyncio.Semaphore:
@@ -83,7 +83,7 @@ def _get_llm_semaphore() -> asyncio.Semaphore:
 
 # CLAUDE.md §5 — per-request wall-clock budget. Module-level so tests can
 # monkeypatch it to a small value (e.g. 0.05s) for the timeout-path test.
-WALLCLOCK_SECONDS: float = 60.0
+WALLCLOCK_SECONDS: float = get_settings().pipeline_wallclock_seconds
 
 
 def _now() -> datetime:
@@ -388,6 +388,7 @@ async def _persist_regenerate_success(
         .where(Variant.id == variant_id)
         .values(
             content=result.variant.text,
+            content_html=None,
             answer=result.variant.answer,
             judge_results_json={
                 "structural": result.structural.model_dump(by_alias=True),

@@ -3,14 +3,18 @@
 import * as React from "react";
 
 import { RichTextEditor } from "@/components/editor";
+import { HtmlContentView } from "@/components/tasks/html-content-view";
+import { TaskContentView } from "@/components/tasks/task-content-view";
 import { Button } from "@/components/ui/button";
 import { JudgeBadges } from "@/components/variants/judge-badges";
 import { RefineModal } from "@/components/variants/refine-modal";
+import { downloadExportFile } from "@/lib/export-download";
 import { variantSets, type VariantPayload } from "@/lib/api-client";
 
 interface Props {
   variant: VariantPayload;
   variantSetId: number;
+  taskTitle?: string;
   onRegenerate?: (idx: number) => void;
   onUpdated?: () => void;
   isRegenerating?: boolean;
@@ -19,6 +23,7 @@ interface Props {
 export function VariantCard({
   variant,
   variantSetId,
+  taskTitle = "worksheet",
   onRegenerate,
   onUpdated,
   isRegenerating,
@@ -32,26 +37,35 @@ export function VariantCard({
   >("saved");
   const [showRefine, setShowRefine] = React.useState(false);
   const saveTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastSavedHtml = React.useRef(variant.content_html ?? "");
 
   const judges = variant.judge_results_json;
 
   React.useEffect(() => {
     setEditContent(variant.content);
     setEditAnswer(variant.answer ?? "");
-  }, [variant.content, variant.answer]);
+    lastSavedHtml.current = variant.content_html ?? "";
+  }, [variant.content, variant.answer, variant.content_html]);
 
-  const scheduleSave = React.useCallback(
-    (content: string) => {
-      setEditContent(content);
+  const scheduleSaveHtml = React.useCallback(
+    (html: string) => {
       setSaveStatus("dirty");
       if (saveTimer.current) clearTimeout(saveTimer.current);
       saveTimer.current = setTimeout(async () => {
+        const trimmed = html.trim();
+        if (!trimmed || trimmed === lastSavedHtml.current) {
+          setSaveStatus("saved");
+          return;
+        }
         setSaveStatus("saving");
         try {
-          await variantSets.patchContent(variantSetId, variant.idx, {
-            content,
-            answer: editAnswer || undefined,
-          });
+          const updated = await variantSets.patchContent(
+            variantSetId,
+            variant.idx,
+            { content_html: trimmed, answer: editAnswer || undefined }
+          );
+          lastSavedHtml.current = updated.content_html ?? trimmed;
+          setEditContent(updated.content);
           setSaveStatus("saved");
           onUpdated?.();
         } catch {
@@ -67,7 +81,8 @@ export function VariantCard({
     setSaveStatus("saving");
     try {
       await variantSets.patchContent(variantSetId, variant.idx, {
-        content: editContent,
+        content_html: lastSavedHtml.current || undefined,
+        content: lastSavedHtml.current ? undefined : editContent,
         answer: answer || undefined,
       });
       setSaveStatus("saved");
@@ -83,8 +98,29 @@ export function VariantCard({
         <header className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-muted-foreground">
             Вариант #{variant.idx + 1}
+            {variant.is_locked_by_user ? (
+              <span className="ml-2 font-normal text-xs text-amber-700">
+                (отредактировано)
+              </span>
+            ) : null}
           </h3>
-          <div className="flex gap-1">
+          <div className="flex flex-wrap gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() =>
+                downloadExportFile(
+                  variantSets.exportPdf(variantSetId, {
+                    layout: "handout",
+                    include_answers: false,
+                    variant_idx: variant.idx,
+                  }),
+                  `${taskTitle}_v${variant.idx + 1}.pdf`
+                )
+              }
+            >
+              PDF
+            </Button>
             <Button
               variant="ghost"
               size="sm"
@@ -118,7 +154,8 @@ export function VariantCard({
           <div className="space-y-2">
             <RichTextEditor
               value={editContent}
-              onChangeText={scheduleSave}
+              valueHtml={variant.content_html}
+              onChangeHtml={scheduleSaveHtml}
               minHeight="100px"
               showToolbar
               autoFocus
@@ -148,12 +185,16 @@ export function VariantCard({
           </div>
         ) : (
           <div
-            className="group relative cursor-text whitespace-pre-wrap text-sm leading-relaxed"
+            className="group relative cursor-text rounded-md border border-transparent p-2 -mx-2 hover:border-border"
             onClick={() => setIsEditing(true)}
             title="Нажмите для редактирования"
           >
-            {editContent}
-            <span className="absolute right-0 top-0 hidden text-xs text-muted-foreground group-hover:inline">
+            {variant.content_html ? (
+              <HtmlContentView html={variant.content_html} />
+            ) : (
+              <TaskContentView text={editContent} />
+            )}
+            <span className="absolute right-2 top-2 hidden text-xs text-muted-foreground group-hover:inline">
               ✎
             </span>
           </div>

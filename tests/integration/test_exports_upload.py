@@ -178,6 +178,59 @@ async def test_export_pdf_pending_set_409(client: AsyncClient) -> None:
     assert r.status_code == 409
 
 
+async def test_export_pdf_single_variant(client: AsyncClient) -> None:
+    token = await _signup(client, "single@example.com")
+    headers = await _auth(token)
+    vs_id = await _create_task_and_variants(client, headers)
+
+    r = await client.get(
+        f"/exports/{vs_id}/pdf",
+        headers=headers,
+        params={"variant_idx": 0, "include_answers": "false"},
+    )
+    assert r.status_code == 200, r.text
+    assert r.content[:5] == b"%PDF-"
+
+
+async def test_export_pdf_answers_only(client: AsyncClient) -> None:
+    token = await _signup(client, "ansonly@example.com")
+    headers = await _auth(token)
+    vs_id = await _create_task_and_variants(client, headers)
+
+    r = await client.get(
+        f"/exports/{vs_id}/pdf",
+        headers=headers,
+        params={"answers_only": "true"},
+    )
+    assert r.status_code == 200, r.text
+    assert r.content[:5] == b"%PDF-"
+
+
+async def test_export_zip_happy_path(client: AsyncClient) -> None:
+    token = await _signup(client, "zip@example.com")
+    headers = await _auth(token)
+    vs_id = await _create_task_and_variants(client, headers)
+
+    r = await client.get(f"/exports/{vs_id}/zip", headers=headers)
+    assert r.status_code == 200, r.text
+    assert r.headers["content-type"] == "application/zip"
+    assert r.content[:2] == b"PK"
+
+
+async def test_export_zip_with_answers(client: AsyncClient) -> None:
+    token = await _signup(client, "zipans@example.com")
+    headers = await _auth(token)
+    vs_id = await _create_task_and_variants(client, headers)
+
+    r = await client.get(
+        f"/exports/{vs_id}/zip",
+        headers=headers,
+        params={"include_answers": "true"},
+    )
+    assert r.status_code == 200, r.text
+    assert r.content[:2] == b"PK"
+
+
 async def test_export_cross_user_404(client: AsyncClient) -> None:
     """User B cannot export user A's variant set."""
     t1 = await _signup(client, "expa@example.com")

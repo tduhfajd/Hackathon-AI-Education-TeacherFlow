@@ -25,8 +25,10 @@ absorb LLM nondeterminism, not to "teach" the model.
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
+from apps.api.config import get_settings
 from apps.api.pipeline.analyzer import analyze
 from apps.api.pipeline.generator import generate, generate_single
 from apps.api.pipeline.judges import (
@@ -162,40 +164,61 @@ def _judge_all(
     list[DifficultyJudgeOutput],
     SemanticJudgeOutput,
 ]:
-    """Run all three judges. Structural + difficulty are per-variant;
-    semantic is set-level (one call for the whole GeneratorOutput).
+    """Run all three judges with bounded parallelism.
 
-    Sequential for now — async fan-out lands when the HTTP layer (Day 4+)
-    wires this into the asyncio.Task worker.
+    Structural and difficulty checks are independent per variant. Running
+    them serially makes N=7 perform 15 judge calls one-by-one; bounded fan-out
+    keeps latency tolerable without stampeding GigaChat.
     """
-    structural_results = [
-        structural_judge(
-            analyzer_output=profile,
-            variant_text=v.text,
-            fixture_id=fixture_id,
-            variant_idx=v.idx,
-            request_id=request_id,
-        )
-        for v in variants.variants
-    ]
-    difficulty_results = [
-        difficulty_judge(
+    variant_list = variants.variants
+    max_idx = max((v.idx for v in variant_list), default=-1)
+    structural_results: list[StructuralJudgeOutput | None] = [None] * (max_idx + 1)
+    difficulty_results: list[DifficultyJudgeOutput | None] = [None] * (max_idx + 1)
+    max_workers = max(1, min(get_settings().judge_parallelism, len(variant_list) * 2 + 1))
+
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        structural_futures = {
+            v.idx: executor.submit(
+                structural_judge,
+                analyzer_output=profile,
+                variant_text=v.text,
+                fixture_id=fixture_id,
+                variant_idx=v.idx,
+                request_id=request_id,
+            )
+            for v in variant_list
+        }
+        difficulty_futures = {
+            v.idx: executor.submit(
+                difficulty_judge,
+                reference_text=reference_text,
+                variant_text=v.text,
+                reference_profile=profile,
+                fixture_id=fixture_id,
+                variant_idx=v.idx,
+                request_id=request_id,
+            )
+            for v in variant_list
+        }
+        semantic_future = executor.submit(
+            semantic_judge,
             reference_text=reference_text,
-            variant_text=v.text,
-            reference_profile=profile,
+            variants=variants,
             fixture_id=fixture_id,
-            variant_idx=v.idx,
             request_id=request_id,
         )
-        for v in variants.variants
-    ]
-    semantic_result = semantic_judge(
-        reference_text=reference_text,
-        variants=variants,
-        fixture_id=fixture_id,
-        request_id=request_id,
-    )
-    return structural_results, difficulty_results, semantic_result
+
+        for idx, future in structural_futures.items():
+            structural_results[idx] = future.result()
+        for idx, future in difficulty_futures.items():
+            difficulty_results[idx] = future.result()
+        semantic_result = semantic_future.result()
+
+    structural = [r for r in structural_results if r is not None]
+    difficulty = [r for r in difficulty_results if r is not None]
+    if len(structural) != len(variant_list) or len(difficulty) != len(variant_list):
+        raise RuntimeError("judge result count mismatch")
+    return structural, difficulty, semantic_result
 
 
 @dataclass

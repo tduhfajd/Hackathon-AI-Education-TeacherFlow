@@ -165,3 +165,118 @@ async def test_get_task_missing_returns_404(client: AsyncClient) -> None:
     token = await _signup(client, "x@example.com")
     r = await client.get("/tasks/999999", headers=await _auth(token))
     assert r.status_code == 404
+
+
+# --- patch ----------------------------------------------------------------
+
+async def test_patch_task_title(client: AsyncClient) -> None:
+    token = await _signup(client, "patch@example.com")
+    cr = await client.post(
+        "/tasks",
+        headers=await _auth(token),
+        json={"title": "old", "subject": "math", "original_text": "x"},
+    )
+    task_id = cr.json()["id"]
+
+    r = await client.patch(
+        f"/tasks/{task_id}",
+        headers=await _auth(token),
+        json={"title": "new title"},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["title"] == "new title"
+    assert r.json()["original_text"] == "x"
+
+
+async def test_patch_task_original_text_html(client: AsyncClient) -> None:
+    token = await _signup(client, "html@example.com")
+    cr = await client.post(
+        "/tasks",
+        headers=await _auth(token),
+        json={"title": "t", "subject": "math", "original_text": "plain"},
+    )
+    task_id = cr.json()["id"]
+
+    r = await client.patch(
+        f"/tasks/{task_id}",
+        headers=await _auth(token),
+        json={
+            "original_text_html": "<p><strong>Задача</strong> 1)</p><script>x</script>",
+        },
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["original_text_html"] is not None
+    assert "<script" not in body["original_text_html"]
+    assert "Задача" in body["original_text"]
+    assert "1)" in body["original_text"]
+
+
+async def test_patch_task_empty_body_422(client: AsyncClient) -> None:
+    token = await _signup(client, "patch2@example.com")
+    cr = await client.post(
+        "/tasks",
+        headers=await _auth(token),
+        json={"title": "t", "subject": "math", "original_text": "x"},
+    )
+    task_id = cr.json()["id"]
+
+    r = await client.patch(
+        f"/tasks/{task_id}",
+        headers=await _auth(token),
+        json={},
+    )
+    assert r.status_code == 422
+
+
+async def test_patch_task_cross_user_404(client: AsyncClient) -> None:
+    t1 = await _signup(client, "powner@example.com")
+    t2 = await _signup(client, "pstranger@example.com")
+    cr = await client.post(
+        "/tasks",
+        headers=await _auth(t1),
+        json={"title": "private", "subject": "math", "original_text": "x"},
+    )
+    task_id = cr.json()["id"]
+
+    r = await client.patch(
+        f"/tasks/{task_id}",
+        headers=await _auth(t2),
+        json={"title": "hijack"},
+    )
+    assert r.status_code == 404
+
+
+# --- delete ---------------------------------------------------------------
+
+async def test_delete_task_returns_204(client: AsyncClient) -> None:
+    token = await _signup(client, "del@example.com")
+    cr = await client.post(
+        "/tasks",
+        headers=await _auth(token),
+        json={"title": "gone", "subject": "math", "original_text": "x"},
+    )
+    task_id = cr.json()["id"]
+
+    r = await client.delete(f"/tasks/{task_id}", headers=await _auth(token))
+    assert r.status_code == 204
+
+    r2 = await client.get(f"/tasks/{task_id}", headers=await _auth(token))
+    assert r2.status_code == 404
+
+
+async def test_delete_task_cross_user_404(client: AsyncClient) -> None:
+    t1 = await _signup(client, "downer@example.com")
+    t2 = await _signup(client, "dstranger@example.com")
+    cr = await client.post(
+        "/tasks",
+        headers=await _auth(t1),
+        json={"title": "private", "subject": "math", "original_text": "x"},
+    )
+    task_id = cr.json()["id"]
+
+    r = await client.delete(f"/tasks/{task_id}", headers=await _auth(t2))
+    assert r.status_code == 404
+
+    r2 = await client.get(f"/tasks/{task_id}", headers=await _auth(t1))
+    assert r2.status_code == 200

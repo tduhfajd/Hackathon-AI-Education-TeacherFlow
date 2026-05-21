@@ -39,6 +39,12 @@ class Settings(BaseSettings):
 
     # --- 2. LLM backend dispatch ----------------------------------------------
     llm_backend: Literal["fake", "recorded", "gigachat"] = "fake"
+    llm_concurrency: int = 1
+    pipeline_wallclock_seconds: float = 300.0
+    judge_parallelism: int = 1
+    gigachat_timeout_s: float = 90.0
+    gigachat_max_retries: int = 3
+    gigachat_min_interval_s: float = 1.5
 
     # --- 3. Database ----------------------------------------------------------
     # Async URL: hot path (FastAPI handlers). Sync URL: Alembic + scripts.

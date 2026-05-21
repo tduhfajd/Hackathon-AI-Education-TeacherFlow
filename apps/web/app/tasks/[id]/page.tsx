@@ -1,13 +1,17 @@
 "use client";
 
 import * as React from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 
 import { useAuthGuard } from "@/components/auth/use-auth-guard";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { DeleteTaskButton } from "@/components/tasks/delete-task-button";
+import { EditableReferenceBody } from "@/components/tasks/editable-reference-body";
+import { EditableTaskTitle } from "@/components/tasks/editable-task-title";
+import { ExportDownloadMenu } from "@/components/variants/export-download-menu";
 import { VariantCard } from "@/components/variants/variant-card";
 import { VariantDiffView } from "@/components/variants/variant-diff-view";
 import { useGenerationFlow } from "@/components/variants/use-generation-flow";
@@ -62,6 +66,7 @@ export default function TaskDetailPage() {
 }
 
 function TaskDetailBody({ taskId }: { taskId: number }) {
+  const router = useRouter();
   const [task, setTask] = React.useState<Task | null>(null);
   const [loadError, setLoadError] = React.useState<string | null>(null);
 
@@ -100,22 +105,45 @@ function TaskDetailBody({ taskId }: { taskId: number }) {
 
   return (
     <div className="mt-4 space-y-8">
-      <ReferenceCard task={task} />
+      <ReferenceCard
+        task={task}
+        onTaskUpdated={setTask}
+        onTaskDeleted={() => router.push("/library")}
+      />
       <GenerationSection task={task} />
     </div>
   );
 }
 
-function ReferenceCard({ task }: { task: Task }) {
+function ReferenceCard({
+  task,
+  onTaskUpdated,
+  onTaskDeleted,
+}: {
+  task: Task;
+  onTaskUpdated: (task: Task) => void;
+  onTaskDeleted: () => void;
+}) {
   return (
     <section className="rounded-lg border bg-card p-6">
-      <h1 className="text-2xl font-semibold tracking-tight">{task.title}</h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <EditableTaskTitle
+          task={task}
+          onUpdated={onTaskUpdated}
+          as="h1"
+          className="text-2xl font-semibold tracking-tight"
+        />
+        <DeleteTaskButton
+          taskId={task.id}
+          taskTitle={task.title}
+          onDeleted={onTaskDeleted}
+          variant="outline"
+        />
+      </div>
       <p className="mt-1 text-xs uppercase tracking-wide text-muted-foreground">
         Эталон
       </p>
-      <p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed">
-        {task.original_text}
-      </p>
+      <EditableReferenceBody task={task} onUpdated={onTaskUpdated} />
     </section>
   );
 }
@@ -123,10 +151,22 @@ function ReferenceCard({ task }: { task: Task }) {
 function GenerationSection({ task }: { task: Task }) {
   const [nVariants, setNVariants] = React.useState(3);
   const [viewMode, setViewMode] = React.useState<"cards" | "diff">("cards");
-  const { state, start, regenerate, reloadVariantSet, regeneratingIdx, regenError } =
+  const {
+    state,
+    start,
+    regenerate,
+    reloadVariantSet,
+    loadLatestForTask,
+    regeneratingIdx,
+    regenError,
+  } =
     useGenerationFlow();
 
   const fixture = FIXTURE_BY_SUBJECT[task.subject] ?? "m01";
+
+  React.useEffect(() => {
+    void loadLatestForTask(task.id);
+  }, [loadLatestForTask, task.id]);
 
   const onGenerate = () => {
     void start({
@@ -185,6 +225,8 @@ function GenerationSection({ task }: { task: Task }) {
       )}
       <GenerationResult
         state={state}
+        taskTitle={task.title}
+        referenceText={task.original_text}
         viewMode={viewMode}
         onViewModeChange={setViewMode}
         onRegenerate={regenerate}
@@ -260,6 +302,8 @@ function GenerationStatus({
 
 function GenerationResult({
   state,
+  taskTitle,
+  referenceText,
   viewMode,
   onViewModeChange,
   onRegenerate,
@@ -267,12 +311,17 @@ function GenerationResult({
   regeneratingIdx,
 }: {
   state: ReturnType<typeof useGenerationFlow>["state"];
+  taskTitle: string;
+  referenceText: string;
   viewMode: "cards" | "diff";
   onViewModeChange: (mode: "cards" | "diff") => void;
   onRegenerate: ReturnType<typeof useGenerationFlow>["regenerate"];
   onReload: (variantSetId: number) => void;
   regeneratingIdx: number | null;
 }) {
+  const [shareUrl, setShareUrl] = React.useState<string | null>(null);
+  const [shareBusy, setShareBusy] = React.useState(false);
+
   if (state.kind !== "ready") return null;
   const { variantSet } = state;
 
@@ -283,23 +332,6 @@ function GenerationResult({
       </p>
     );
   }
-
-  const [shareUrl, setShareUrl] = React.useState<string | null>(null);
-  const [shareBusy, setShareBusy] = React.useState(false);
-
-  const downloadExport = async (path: string, filename: string) => {
-    const token = window.localStorage.getItem("tf_access_token");
-    const res = await fetch(path, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-    if (!res.ok) return;
-    const blob = await res.blob();
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
 
   const handleShare = async () => {
     setShareBusy(true);
@@ -317,30 +349,10 @@ function GenerationResult({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() =>
-            downloadExport(
-              variantSetsApi.exportPdf(variantSet.id),
-              `variants_${variantSet.id}.pdf`
-            )
-          }
-        >
-          Скачать PDF
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() =>
-            downloadExport(
-              variantSetsApi.exportDocx(variantSet.id),
-              `variants_${variantSet.id}.docx`
-            )
-          }
-        >
-          Скачать DOCX
-        </Button>
+        <ExportDownloadMenu
+          variantSetId={variantSet.id}
+          title={taskTitle}
+        />
         <Button
           variant="outline"
           size="sm"
@@ -372,12 +384,15 @@ function GenerationResult({
             size="sm"
             onClick={() => onViewModeChange("diff")}
           >
-            Сравнение diff
+            Эталон vs вариант
           </Button>
         </div>
       </div>
       {viewMode === "diff" ? (
-        <VariantDiffView variantSet={variantSet} />
+        <VariantDiffView
+          variantSet={variantSet}
+          referenceText={referenceText}
+        />
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {variantSet.variants.map((v) => (
@@ -385,6 +400,7 @@ function GenerationResult({
               key={v.idx}
               variant={v}
               variantSetId={variantSet.id}
+              taskTitle={taskTitle}
               onRegenerate={(idx) => onRegenerate(variantSet.id, idx)}
               onUpdated={() => onReload(variantSet.id)}
               isRegenerating={regeneratingIdx === v.idx}

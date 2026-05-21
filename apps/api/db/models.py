@@ -108,6 +108,8 @@ class Task(Base):
     source_type: Mapped[str] = mapped_column(String(20), nullable=False)
     source_blob_ref: Mapped[str | None] = mapped_column(String(500), nullable=True)
     original_text: Mapped[str] = mapped_column(Text, nullable=False)
+    # TipTap HTML after teacher edit; NULL until first rich-text save.
+    original_text_html: Mapped[str | None] = mapped_column(Text, nullable=True)
     analyzed_json: Mapped[dict | None] = mapped_column(_JSONB, nullable=True)
     # No server_default — Postgres '{}' literal doesn't parse on SQLite (which
     # stores list as JSON). Python-side default=list keeps both dialects happy.
@@ -215,6 +217,7 @@ class Variant(Base):
     )
     idx: Mapped[int] = mapped_column(Integer, nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
+    content_html: Mapped[str | None] = mapped_column(Text, nullable=True)
     answer: Mapped[str | None] = mapped_column(Text, nullable=True)
     judge_results_json: Mapped[dict | None] = mapped_column(_JSONB, nullable=True)
     judge_raw_responses_json: Mapped[dict | None] = mapped_column(_JSONB, nullable=True)

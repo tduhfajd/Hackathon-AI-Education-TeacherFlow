@@ -2,21 +2,51 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from apps.api.db.models import Task, VariantSet
+from apps.api.exports.html_sanitize import sanitize_html
+from apps.api.exports.text_format import format_plain_text_to_html
+
+ExportLayout = Literal["handout", "compact"]
 
 
-def build_variant_set_export_payload(task: Task, vs: VariantSet) -> dict:
-    sorted_variants = sorted(vs.variants, key=lambda v: v.idx)
+def _variant_export_rows(vs: VariantSet) -> list[dict]:
+    return [
+        {
+            "idx": v.idx + 1,
+            "content": v.content,
+            "content_html": (
+                sanitize_html(v.content_html)
+                if v.content_html
+                else format_plain_text_to_html(v.content)
+            ),
+            "answer": v.answer or "",
+        }
+        for v in sorted(vs.variants, key=lambda row: row.idx)
+    ]
+
+
+def build_variant_set_export_payload(
+    task: Task,
+    vs: VariantSet,
+    *,
+    layout: ExportLayout = "handout",
+    include_answers: bool = True,
+    variant_idx: int | None = None,
+    answers_only: bool = False,
+) -> dict:
+    rows = _variant_export_rows(vs)
+    if variant_idx is not None:
+        rows = [r for r in rows if r["idx"] == variant_idx + 1]
+        if not rows:
+            raise ValueError(f"variant idx {variant_idx} not found")
     return {
         "title": task.title,
         "subject": task.subject,
         "policy_version": vs.policy_version,
-        "variants": [
-            {
-                "idx": v.idx + 1,
-                "content": v.content,
-                "answer": v.answer or "",
-            }
-            for v in sorted_variants
-        ],
+        "layout": layout,
+        "include_answers": include_answers and not answers_only,
+        "answers_only": answers_only,
+        "variants": rows if not answers_only else _variant_export_rows(vs),
     }

@@ -154,6 +154,16 @@ async def test_full_flow_fake_m01(client: AsyncClient) -> None:
         assert v["judge_results_json"] is not None
         assert v["judge_results_json"]["decision"] in ("keep", "warn")
 
+    latest_r = await client.get(
+        f"/variant_sets/by_task/{task_id}/latest",
+        headers=headers,
+    )
+    assert latest_r.status_code == 200
+    latest_data = latest_r.json()
+    assert latest_data["id"] == variant_set_id
+    assert latest_data["status"] == "ok"
+    assert len(latest_data["variants"]) == 3
+
 
 async def test_idempotent_replay(client: AsyncClient) -> None:
     """Second POST with same params returns 200 + same IDs."""
@@ -363,3 +373,96 @@ async def test_regenerate_during_generation_409(client: AsyncClient) -> None:
         headers=headers,
     )
     assert regen_r.status_code == 409
+
+
+async def test_variant_patch_html_sets_lock(client: AsyncClient) -> None:
+    """Teacher rich-text edit persists HTML and blocks regenerate."""
+    token = await _signup(client, "htmlvar@example.com")
+    headers = await _auth(token)
+
+    task_r = await client.post(
+        "/tasks",
+        headers=headers,
+        json={"title": "t", "subject": "math", "original_text": "plain"},
+    )
+    task_id = task_r.json()["id"]
+
+    vs_r = await client.post(
+        "/variant_sets",
+        headers=headers,
+        json={"task_id": task_id, "n_variants": 3, "fixture_id": "m01"},
+    )
+    variant_set_id = vs_r.json()["variant_set_id"]
+    job_id = vs_r.json()["job_id"]
+
+    for _ in range(50):
+        job_r = await client.get(f"/generation_jobs/{job_id}", headers=headers)
+        if job_r.json()["status"] in ("ok", "failed"):
+            break
+        await asyncio.sleep(0.1)
+    assert job_r.json()["status"] == "ok"
+
+    patch_r = await client.patch(
+        f"/variant_sets/{variant_set_id}/variants/0",
+        headers=headers,
+        json={"content_html": "<p><em>Edited</em> variant</p>"},
+    )
+    assert patch_r.status_code == 200, patch_r.text
+    body = patch_r.json()
+    assert body["is_locked_by_user"] is True
+    assert body["content_html"] is not None
+    assert "Edited" in body["content"]
+
+    regen_r = await client.post(
+        f"/variant_sets/{variant_set_id}/variants/0/regenerate",
+        headers=headers,
+    )
+    assert regen_r.status_code == 409
+
+
+async def test_refine_clears_user_lock(client: AsyncClient) -> None:
+    """Refine after manual edit allows regenerate again."""
+    token = await _signup(client, "refine@example.com")
+    headers = await _auth(token)
+
+    task_r = await client.post(
+        "/tasks",
+        headers=headers,
+        json={"title": "t", "subject": "math", "original_text": "plain"},
+    )
+    task_id = task_r.json()["id"]
+
+    vs_r = await client.post(
+        "/variant_sets",
+        headers=headers,
+        json={"task_id": task_id, "n_variants": 3, "fixture_id": "m01"},
+    )
+    variant_set_id = vs_r.json()["variant_set_id"]
+    job_id = vs_r.json()["job_id"]
+
+    for _ in range(50):
+        job_r = await client.get(f"/generation_jobs/{job_id}", headers=headers)
+        if job_r.json()["status"] in ("ok", "failed"):
+            break
+        await asyncio.sleep(0.1)
+    assert job_r.json()["status"] == "ok"
+
+    await client.patch(
+        f"/variant_sets/{variant_set_id}/variants/0",
+        headers=headers,
+        json={"content_html": "<p>Teacher edit</p>"},
+    )
+
+    refine_r = await client.post(
+        f"/variant_sets/{variant_set_id}/variants/0/refine",
+        headers=headers,
+        json={"instruction": "Сделай короче"},
+    )
+    assert refine_r.status_code == 200, refine_r.text
+    assert refine_r.json()["is_locked_by_user"] is False
+
+    regen_r = await client.post(
+        f"/variant_sets/{variant_set_id}/variants/0/regenerate",
+        headers=headers,
+    )
+    assert regen_r.status_code == 202, regen_r.text

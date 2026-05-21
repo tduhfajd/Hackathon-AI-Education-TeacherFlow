@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import time
 import uuid
 from typing import Any, TypeVar
@@ -41,6 +42,7 @@ from typing import Any, TypeVar
 import httpx
 from pydantic import BaseModel, ValidationError
 
+from apps.api.config import get_settings
 from apps.api.llm.base import LLMError, render_messages
 from apps.api.llm.json_utils import extract_json_object, strip_trailing_commas
 
@@ -58,6 +60,41 @@ class _CachedToken:
         return time.time() + skew_s < self.expires_at_s
 
 
+_TOKEN_CACHE: dict[tuple[str, str, str], _CachedToken] = {}
+_TOKEN_CACHE_LOCK = threading.Lock()
+_CHAT_THROTTLE_LOCK = threading.Lock()
+_NEXT_CHAT_REQUEST_AT = 0.0
+
+
+def clear_token_cache() -> None:
+    """Clear the process-wide OAuth cache; useful for tests and 401 recovery."""
+    with _TOKEN_CACHE_LOCK:
+        _TOKEN_CACHE.clear()
+
+
+def _reserve_chat_slot(min_interval_s: float) -> None:
+    """Space chat requests across worker threads to avoid provider 429s."""
+    if min_interval_s <= 0:
+        return
+    global _NEXT_CHAT_REQUEST_AT
+    with _CHAT_THROTTLE_LOCK:
+        now = time.monotonic()
+        wait_s = max(0.0, _NEXT_CHAT_REQUEST_AT - now)
+        _NEXT_CHAT_REQUEST_AT = max(now, _NEXT_CHAT_REQUEST_AT) + min_interval_s
+    if wait_s > 0:
+        time.sleep(wait_s)
+
+
+def _retry_after_seconds(resp: httpx.Response, attempt: int) -> float:
+    raw = resp.headers.get("retry-after")
+    if raw:
+        try:
+            return max(1.0, min(60.0, float(raw)))
+        except ValueError:
+            pass
+    return min(30.0, 4.0 * (attempt + 1))
+
+
 class GigaChatClient:
     def __init__(
         self,
@@ -69,8 +106,9 @@ class GigaChatClient:
         model: str | None = None,
         async_mode: bool | None = None,
         ca_bundle: str | None = None,
-        timeout_s: float = 30.0,
+        timeout_s: float | None = None,
     ) -> None:
+        settings = get_settings()
         self.auth_key = auth_key or os.environ.get("GIGACHAT_AUTH_KEY", "")
         self.scope = scope or os.environ.get("GIGACHAT_SCOPE", "GIGACHAT_API_B2B")
         self.oauth_url = (oauth_url or os.environ.get(
@@ -86,7 +124,9 @@ class GigaChatClient:
             async_mode = os.environ.get("GIGACHAT_ASYNC", "0") == "1"
         self.async_mode = async_mode
         self.ca_bundle = ca_bundle if ca_bundle is not None else os.environ.get("GIGACHAT_CA_BUNDLE", "")
-        self.timeout_s = timeout_s
+        self.timeout_s = timeout_s if timeout_s is not None else settings.gigachat_timeout_s
+        self.max_retries = max(0, settings.gigachat_max_retries)
+        self.min_interval_s = max(0.0, settings.gigachat_min_interval_s)
         self._token: _CachedToken | None = None
 
         if not self.auth_key:
@@ -136,6 +176,13 @@ class GigaChatClient:
         if self._token and self._token.is_fresh():
             return self._token.token
 
+        cache_key = (self.oauth_url, self.scope, self.auth_key)
+        with _TOKEN_CACHE_LOCK:
+            cached = _TOKEN_CACHE.get(cache_key)
+            if cached and cached.is_fresh():
+                self._token = cached
+                return cached.token
+
         headers = {
             "Authorization": f"Basic {self.auth_key}",
             "RqUID": str(uuid.uuid4()),
@@ -162,6 +209,8 @@ class GigaChatClient:
             raise LLMError(f"GigaChat OAuth response missing access_token/expires_at: {body}")
 
         self._token = _CachedToken(token=token, expires_at_s=float(expires_at_ms) / 1000.0)
+        with _TOKEN_CACHE_LOCK:
+            _TOKEN_CACHE[cache_key] = self._token
         return token
 
     def _post_chat(
@@ -205,18 +254,36 @@ class GigaChatClient:
         if self.async_mode:
             payload["x-async"] = True
 
-        try:
-            with self._http_client() as client:
-                resp = client.post(
-                    f"{self.api_url}/chat/completions",
-                    headers=headers,
-                    json=payload,
-                )
-        except httpx.HTTPError as exc:
-            raise LLMError(f"GigaChat chat HTTP error: {exc}") from exc
+        resp: httpx.Response | None = None
+        for attempt in range(self.max_retries + 1):
+            try:
+                _reserve_chat_slot(self.min_interval_s)
+                with self._http_client() as client:
+                    resp = client.post(
+                        f"{self.api_url}/chat/completions",
+                        headers=headers,
+                        json=payload,
+                    )
+            except httpx.TimeoutException as exc:
+                if attempt >= self.max_retries:
+                    raise LLMError(f"GigaChat chat HTTP error: {exc}") from exc
+                time.sleep(min(2.0, 0.5 * (attempt + 1)))
+                continue
+            except httpx.HTTPError as exc:
+                raise LLMError(f"GigaChat chat HTTP error: {exc}") from exc
+
+            if resp is not None and resp.status_code == 429 and attempt < self.max_retries:
+                time.sleep(_retry_after_seconds(resp, attempt))
+                continue
+            break
+
+        if resp is None:
+            raise LLMError("GigaChat chat HTTP error: no response")
 
         if resp.status_code == 401:
             self._token = None
+            with _TOKEN_CACHE_LOCK:
+                _TOKEN_CACHE.pop((self.oauth_url, self.scope, self.auth_key), None)
             raise LLMError("GigaChat returned 401 — token rejected; cache cleared")
         if resp.status_code >= 400:
             raise LLMError(f"GigaChat returned {resp.status_code}: {resp.text[:500]}")

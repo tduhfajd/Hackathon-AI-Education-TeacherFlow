@@ -64,10 +64,13 @@ class FakeLLMClient:
         prompt: str,
         fixture_id: str,
         schema: type[T],
+        request_id: str | None = None,
+        variables: dict[str, str] | None = None,
         retry_on_validation_error: bool = True,
     ) -> T:
         """Resolve a fixture/cassette and validate against the Pydantic schema."""
-        del retry_on_validation_error  # only live GigaChat client retries
+        del retry_on_validation_error, request_id, variables
+        # only live GigaChat client retries; variables unused in fixtures
         raw = self._load_raw(prompt=prompt, fixture_id=fixture_id)
         try:
             return schema.model_validate(raw)

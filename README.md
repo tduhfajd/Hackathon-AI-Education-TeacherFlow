@@ -58,8 +58,8 @@
 6. **UI** — параллельные карточки, diff-сравнение с эталоном, правка в TipTap, перегенерация одного варианта, refine по инструкции.
 7. **Экспорт** PDF и DOCX, **библиотека**, **публичные share-ссылки**.
 
-Методология: [`instructions-and-cases/docs/difficulty-methodology.md`](instructions-and-cases/docs/difficulty-methodology.md).  
-Продуктовое исследование: [`instructions-and-cases/docs/research.md`](instructions-and-cases/docs/research.md).
+Методология: [`docs/difficulty-methodology.md`](docs/difficulty-methodology.md).  
+Продуктовое исследование: [`docs/research.md`](docs/research.md).
 
 ---
 
@@ -150,7 +150,7 @@ flowchart LR
 
 **Голосование по варианту:** 3 судьи → `pass_count` → `ok` / `warn` / `repair` / `needs_review`. Комплект с `pass_rate` ниже порога уходит в repair (до лимита retry).
 
-Подробнее: [`instructions-and-cases/docs/difficulty-methodology.md`](instructions-and-cases/docs/difficulty-methodology.md).
+Подробнее: [`docs/difficulty-methodology.md`](docs/difficulty-methodology.md).
 
 ---
 
@@ -182,7 +182,20 @@ flowchart LR
 | `GIGACHAT_ASYNC=0` | Sync, ~3–5 с/вызов | — |
 | `GIGACHAT_ASYNC=1` | — | Async, ~50% дешевле |
 
-Ограничения: глобальный **semaphore(8)** на GigaChat, **60 с** wall-clock на запрос, **4 retry** на комплект (не на каждый вариант).
+### Тарифный профиль GigaChat
+
+Для тарифа GigaChat с **1 потоком одновременных запросов** production-конфиг работает в последовательном режиме:
+
+| Переменная | Значение | Зачем |
+|------------|----------|-------|
+| `UVICORN_WORKERS` | `1` | один API-процесс, чтобы не было двух независимых лимитеров |
+| `LLM_CONCURRENCY` | `1` | не больше одного фонового LLM-пайплайна одновременно |
+| `JUDGE_PARALLELISM` | `1` | structural / difficulty / semantic проверки идут последовательно |
+| `GIGACHAT_MIN_INTERVAL_S` | `1.5` | небольшой интервал между chat/completions запросами |
+| `GIGACHAT_MAX_RETRIES` | `3` | мягкий retry/backoff при `429 Too Many Requests` и timeout |
+| `PIPELINE_WALLCLOCK_SECONDS` | `300` | запас на 5-10 вариантов в однопоточном режиме |
+
+Это намеренная настройка для стабильности: генерация 7-10 вариантов занимает дольше, зато не превышает лимит тарифа. Если в GigaChat подключён тариф с несколькими потоками, эти значения можно повышать согласованно: сначала `UVICORN_WORKERS`, затем `LLM_CONCURRENCY` и `JUDGE_PARALLELISM`, наблюдая за частотой `429`.
 
 Промпты с версионированием: `apps/api/prompts/*.md` (frontmatter `version`, `last_updated`).
 
@@ -245,7 +258,7 @@ teacherflow/
 │   ├── api/          # FastAPI, pipeline, LLM, prompts, db
 │   └── web/          # Next.js UI
 ├── infra/            # Docker, nginx, entrypoints
-├── docs/             # goldset, antipatterns, deploy, test-artifacts, чеклист
+├── docs/             # methodology, research, goldset, deploy, test-artifacts, чеклист
 ├── instructions-and-cases/  # кейс, план, методология
 ├── scripts/          # eval_prompt, smoke, regen_goldset
 ├── tests/            # unit, goldset, antipattern, cassettes
@@ -287,6 +300,17 @@ LLM_BACKEND=gigachat
 GIGACHAT_AUTH_KEY=<base64 client_id:client_secret>
 GIGACHAT_SCOPE=GIGACHAT_API_B2B
 GIGACHAT_ASYNC=0
+```
+
+Если тариф GigaChat показывает **1 поток одновременных запросов**, оставьте однопоточный профиль:
+
+```env
+UVICORN_WORKERS=1
+LLM_CONCURRENCY=1
+JUDGE_PARALLELISM=1
+GIGACHAT_MIN_INTERVAL_S=1.5
+GIGACHAT_MAX_RETRIES=3
+PIPELINE_WALLCLOCK_SECONDS=300
 ```
 
 > Секреты **никогда** не коммитьте. Файл `.env` уже в `.gitignore`.
@@ -466,7 +490,7 @@ Goldset и antipattern — **блокирующий gate** в CI: pass-rate ≥ 
 
 | Категория | Max | Статус | Реализация в TeacherFlow |
 |-----------|-----|--------|---------------------------|
-| Продуктовое исследование и карточка | 10 | **Частично** | [`research.md`](instructions-and-cases/docs/research.md); PDF карточки — перенос |
+| Продуктовое исследование и карточка | 10 | **Частично** | [`docs/research.md`](docs/research.md); PDF карточки — перенос |
 | Воспроизводимость сценария | 20 | **Готово** | Полный путь: вход → генерация → правка → экспорт → библиотека |
 | Качество генерации / LLM | 20 | **Готово** | GigaChat + 3 судьи + goldset gate; промпты в репо |
 | Гибкость параметров | 10 | **Частично** | N 2–10, правка, история в БД; пресеты типов вариации — **План** |
@@ -510,7 +534,8 @@ Goldset и antipattern — **блокирующий gate** в CI: pass-rate ≥ 
 | Группа | Ключевые переменные |
 |--------|---------------------|
 | Режим | `LLM_BACKEND`, `DEMO_MODE`, `APP_ENV` |
-| GigaChat | `GIGACHAT_AUTH_KEY`, `GIGACHAT_SCOPE`, `GIGACHAT_ASYNC`, `GIGACHAT_MODEL_*` |
+| GigaChat | `GIGACHAT_AUTH_KEY`, `GIGACHAT_SCOPE`, `GIGACHAT_ASYNC`, `GIGACHAT_MODEL_*`, `GIGACHAT_MIN_INTERVAL_S`, `GIGACHAT_MAX_RETRIES` |
+| LLM-лимиты | `UVICORN_WORKERS`, `LLM_CONCURRENCY`, `JUDGE_PARALLELISM`, `PIPELINE_WALLCLOCK_SECONDS` |
 | БД | `DATABASE_URL`, `REDIS_URL` |
 | Auth | `JWT_SECRET`, `JWT_EXPIRES_MINUTES` |
 | URL | `NEXT_PUBLIC_API_URL`, `CORS_ALLOW_ORIGINS` |
@@ -525,6 +550,8 @@ Goldset и antipattern — **блокирующий gate** в CI: pass-rate ≥ 
 |----------|------------|
 | [`instructions-and-cases/task.md`](instructions-and-cases/task.md) | Формулировка кейса 4 |
 | [`instructions-and-cases/plan.md`](instructions-and-cases/plan.md) | Roadmap и архитектурные решения |
+| [`docs/difficulty-methodology.md`](docs/difficulty-methodology.md) | Профиль сложности, судьи, voting |
+| [`docs/research.md`](docs/research.md) | Продуктовое исследование (desk research) |
 | [`docs/HACKATHON-CHECKLIST.md`](docs/HACKATHON-CHECKLIST.md) | Чеклист на 110 баллов |
 | [`docs/deploy.md`](docs/deploy.md) | Деплой на pet-server |
 | [`docs/day-0-proof-kit.md`](docs/day-0-proof-kit.md) | LLM-стратегия, goldset |

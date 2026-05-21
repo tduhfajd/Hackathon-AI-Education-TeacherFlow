@@ -8,7 +8,8 @@ import {
   AppShellHeader,
   NavLinkButton,
 } from "@/components/layout/app-shell-header";
-import { Button } from "@/components/ui/button";
+import { DeleteTaskButton } from "@/components/tasks/delete-task-button";
+import { EditableTaskTitle } from "@/components/tasks/editable-task-title";
 import { Input } from "@/components/ui/input";
 import { ApiError, library as libraryApi, type Task } from "@/lib/api-client";
 
@@ -44,6 +45,13 @@ export default function LibraryPage() {
   );
 }
 
+function sortLibraryItems(items: Task[]): Task[] {
+  return [...items].sort((a, b) => {
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+  });
+}
+
 function LibraryBody() {
   const [query, setQuery] = React.useState("");
   const [items, setItems] = React.useState<Task[] | null>(null);
@@ -53,7 +61,7 @@ function LibraryBody() {
     setError(null);
     try {
       const list = await libraryApi.list(q.trim() || undefined);
-      setItems(list);
+      setItems(sortLibraryItems(list));
     } catch (err) {
       const msg =
         err instanceof ApiError
@@ -75,21 +83,21 @@ function LibraryBody() {
     try {
       const updated = await libraryApi.setPinned(task.id, !task.pinned);
       setItems((prev) =>
-        prev
-          ? prev
-              .map((t) => (t.id === updated.id ? updated : t))
-              .sort((a, b) => {
-                if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-                return (
-                  new Date(b.created_at).getTime() -
-                  new Date(a.created_at).getTime()
-                );
-              })
-          : prev
+        prev ? sortLibraryItems(prev.map((t) => (t.id === updated.id ? updated : t))) : prev
       );
     } catch {
       /* keep UI stable */
     }
+  };
+
+  const handleTaskUpdated = (updated: Task) => {
+    setItems((prev) =>
+      prev ? sortLibraryItems(prev.map((t) => (t.id === updated.id ? updated : t))) : prev
+    );
+  };
+
+  const handleTaskDeleted = (taskId: number) => {
+    setItems((prev) => (prev ? prev.filter((t) => t.id !== taskId) : prev));
   };
 
   return (
@@ -131,20 +139,37 @@ function LibraryBody() {
               >
                 {task.pinned ? "★" : "☆"}
               </button>
-              <Link
-                href={`/tasks/${task.id}`}
-                className="flex min-w-0 flex-1 items-center justify-between gap-4 py-4 pr-5 transition-colors hover:bg-accent/50"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{task.title}</p>
-                  <p className="mt-1 truncate text-xs text-muted-foreground">
+              <div className="flex min-w-0 flex-1 items-center justify-between gap-4 py-4 pr-2">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <EditableTaskTitle
+                    task={task}
+                    onUpdated={handleTaskUpdated}
+                    className="block text-base"
+                  />
+                  <Link
+                    href={`/tasks/${task.id}`}
+                    className="block truncate text-xs text-muted-foreground hover:text-foreground hover:underline"
+                  >
                     {task.original_text}
-                  </p>
+                  </Link>
                 </div>
-                <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-xs text-secondary-foreground">
-                  {SUBJECT_LABEL[task.subject] ?? task.subject}
-                </span>
-              </Link>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="rounded-full bg-secondary px-2 py-0.5 text-xs text-secondary-foreground">
+                    {SUBJECT_LABEL[task.subject] ?? task.subject}
+                  </span>
+                  <Link
+                    href={`/tasks/${task.id}`}
+                    className="inline-flex h-9 items-center rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-accent hover:text-accent-foreground"
+                  >
+                    Открыть
+                  </Link>
+                  <DeleteTaskButton
+                    taskId={task.id}
+                    taskTitle={task.title}
+                    onDeleted={() => handleTaskDeleted(task.id)}
+                  />
+                </div>
+              </div>
             </li>
           ))}
         </ul>

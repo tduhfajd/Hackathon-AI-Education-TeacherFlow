@@ -1,4 +1,4 @@
-"""Tasks routes — POST /tasks, GET /tasks, GET /tasks/{id}.
+"""Tasks routes — POST /tasks, GET /tasks, GET /tasks/{id}, PATCH, DELETE.
 
 Day 4 PR #17. A `Task` is the teacher's reference exercise that subsequent
 variant_sets are generated from. All endpoints are user-scoped: a teacher
@@ -20,13 +20,14 @@ from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.auth.dependencies import get_current_user
 from apps.api.db.models import Task, User
 from apps.api.db.session import get_session
+from apps.api.exports.html_sanitize import html_to_plain_text, sanitize_html
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
@@ -41,8 +42,27 @@ class CreateTaskRequest(BaseModel):
     title: str = Field(min_length=1, max_length=500)
     subject: Subject
     original_text: str = Field(min_length=1)
+    original_text_html: str | None = Field(default=None, min_length=1)
     source_type: SourceType = "text"
     tags: list[str] = Field(default_factory=list)
+
+
+class PatchTaskRequest(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=500)
+    original_text: str | None = Field(default=None, min_length=1)
+    original_text_html: str | None = Field(default=None, min_length=1)
+
+    @model_validator(mode="after")
+    def require_at_least_one_field(self) -> PatchTaskRequest:
+        if (
+            self.title is None
+            and self.original_text is None
+            and self.original_text_html is None
+        ):
+            raise ValueError(
+                "at least one of title, original_text, or original_text_html is required"
+            )
+        return self
 
 
 class TaskResponse(BaseModel):
@@ -51,6 +71,7 @@ class TaskResponse(BaseModel):
     subject: str
     source_type: str
     original_text: str
+    original_text_html: str | None = None
     tags: list[str]
     pinned: bool
     created_at: datetime
@@ -83,12 +104,20 @@ async def create_task(
     user: Annotated[User, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> TaskResponse:
+    original_text = body.original_text
+    original_text_html: str | None = None
+    if body.original_text_html:
+        clean = sanitize_html(body.original_text_html)
+        original_text_html = clean
+        original_text = html_to_plain_text(clean)
+
     task = Task(
         user_id=user.id,
         title=body.title,
         subject=body.subject,
         source_type=body.source_type,
-        original_text=body.original_text,
+        original_text=original_text,
+        original_text_html=original_text_html,
         tags=body.tags,
     )
     session.add(task)
@@ -119,6 +148,39 @@ async def get_task(
 ) -> TaskResponse:
     task = await load_owned_task(session, task_id, user.id)
     return TaskResponse.model_validate(task)
+
+
+@router.patch("/{task_id}", response_model=TaskResponse)
+async def patch_task(
+    task_id: int,
+    body: PatchTaskRequest,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> TaskResponse:
+    task = await load_owned_task(session, task_id, user.id)
+    if body.title is not None:
+        task.title = body.title
+    if body.original_text_html is not None:
+        clean = sanitize_html(body.original_text_html)
+        task.original_text_html = clean
+        task.original_text = html_to_plain_text(clean)
+    elif body.original_text is not None:
+        task.original_text = body.original_text
+        task.original_text_html = None
+    await session.commit()
+    await session.refresh(task)
+    return TaskResponse.model_validate(task)
+
+
+@router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_task(
+    task_id: int,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> None:
+    task = await load_owned_task(session, task_id, user.id)
+    await session.delete(task)
+    await session.commit()
 
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
