@@ -49,7 +49,7 @@ services:
       ALEMBIC_DATABASE_URL: postgresql://${POSTGRES_USER:-teacherflow}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-teacherflow}
       REDIS_URL: redis://redis:6379/0
       API_PORT: "8000"
-      CORS_ORIGINS: ${CORS_ORIGINS:-https://teacherflow.ru,https://www.teacherflow.ru,https://share.teacherflow.ru}
+      CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:-https://teacherflow.ru,https://www.teacherflow.ru,https://share.teacherflow.ru}
       LLM_BACKEND: ${LLM_BACKEND:-gigachat}
       # jwilder/nginx-proxy + acme-companion (adjust network name on your host)
       VIRTUAL_HOST: ${API_VIRTUAL_HOST:-api.teacherflow.ru}

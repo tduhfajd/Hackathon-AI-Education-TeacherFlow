@@ -37,7 +37,7 @@ services:
       ALEMBIC_DATABASE_URL: postgresql://teacherflow:teacherflow_dev_password@postgres:5432/teacherflow
       REDIS_URL: redis://redis:6379/0
       API_PORT: 8000
-      CORS_ORIGINS: http://localhost:3000,http://localhost:8080
+      CORS_ALLOW_ORIGINS: http://localhost:3000,http://localhost:8080
       LLM_BACKEND: fake
     env_file:
       - ../.env
