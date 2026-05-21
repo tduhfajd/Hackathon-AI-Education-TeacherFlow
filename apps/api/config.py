@@ -77,11 +77,6 @@ class Settings(BaseSettings):
     rate_limit_generate_per_hour: int = 20
     rate_limit_api_per_minute: int = 100
 
-    # --- 8. Demo mode (hackathon live demo parachute) -------------------------
-    # When true, generation jobs replay canned fixtures instead of calling GigaChat.
-    demo_mode: bool = False
-    demo_fixture_id: str = "m01"
-
     @property
     def cors_origins_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_allow_origins.split(",") if origin.strip()]

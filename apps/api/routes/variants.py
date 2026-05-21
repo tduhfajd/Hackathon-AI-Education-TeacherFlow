@@ -85,6 +85,10 @@ class VariantSetResponse(BaseModel):
     n_variants: int
     status: str
     created_at: datetime
+    # Surfaced for the trust-strip in the UI (P1-1, REVIEW-2026-05-21 §6.2).
+    # Always populated — see VariantSet model: NOT NULL columns.
+    policy_name: str
+    policy_version: str
     profile: dict | None
     variants: list[VariantResponse]
     latest_job: LatestJobResponse | None
@@ -148,6 +152,8 @@ async def _variant_set_response(
         n_variants=variant_set.n_variants,
         status=variant_set.status,
         created_at=variant_set.created_at,
+        policy_name=variant_set.policy_name,
+        policy_version=variant_set.policy_version,
         profile=variant_set.analyzed_profile_json,
         variants=sorted(
             [VariantResponse.model_validate(v) for v in variant_set.variants],

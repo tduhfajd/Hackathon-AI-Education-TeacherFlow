@@ -14,6 +14,8 @@ import { EditableTaskTitle } from "@/components/tasks/editable-task-title";
 import { ExportDownloadMenu } from "@/components/variants/export-download-menu";
 import { VariantCard } from "@/components/variants/variant-card";
 import { VariantDiffView } from "@/components/variants/variant-diff-view";
+import { TrustStrip } from "@/components/variants/trust-strip";
+import { VerdictHeader } from "@/components/variants/verdict-header";
 import { useGenerationFlow } from "@/components/variants/use-generation-flow";
 import {
   ApiError,
@@ -23,13 +25,12 @@ import {
   type Task,
 } from "@/lib/api-client";
 
-// Day 5: fixture_id is hard-pinned to a goldset entry so the fake backend
-// returns deterministic variants. Day 6+ derives this from task_text or
-// switches to a live LLM backend.
-const FIXTURE_BY_SUBJECT: Record<string, string> = {
-  math: "m01",
-  english: "e01",
-};
+// Day 5 (deprecated): fixture_id was hard-pinned per subject so the fake
+// backend returned deterministic variants. As of P0-1 (2026-05-21) the
+// frontend ALWAYS sends a deterministic per-task id (`user-${task.id}`).
+// On LLM_BACKEND=gigachat this is just a cassette-key for logging.
+// On LLM_BACKEND=fake|recorded a missing cassette now surfaces as a
+// clear error instead of silently replaying m01/e01.
 
 export default function TaskDetailPage() {
   const authState = useAuthGuard();
@@ -162,7 +163,7 @@ function GenerationSection({ task }: { task: Task }) {
   } =
     useGenerationFlow();
 
-  const fixture = FIXTURE_BY_SUBJECT[task.subject] ?? "m01";
+  const fixture = `user-${task.id}`;
 
   React.useEffect(() => {
     void loadLatestForTask(task.id);
@@ -370,6 +371,8 @@ function GenerationResult({
           </a>
         </p>
       ) : null}
+      <VerdictHeader variantSet={variantSet} />
+      <TrustStrip variantSet={variantSet} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex gap-2">
           <Button

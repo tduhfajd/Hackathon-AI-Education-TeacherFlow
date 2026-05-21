@@ -27,7 +27,7 @@
 | **Кейс** | № 4 — «ИИ-генератор вариантов заданий» |
 | **Автор** | **Евграфов Вадим** · ник **macadamm** · Белгородский кампус Школы 21 |
 | **Контакты** | [@vadim_evgrafov](https://t.me/vadim_evgrafov) |
-| **Репозиторий** | `ssh://git@gitlab.vadimevgrafov.ru:2224/learning/teacherflow.git` |
+| **Репозиторий** | https://gitlab.vadimevgrafov.ru/learning/teacherflow |
 
 Демо-предметы: **математика 5–9 класс** и **английский A2–B1**. Архитектура **subject-agnostic** — ядро рассчитано на расширение на другие предметы.
 
@@ -76,6 +76,24 @@
 
 ---
 
+## Для жюри: 60 секунд
+
+Регистрироваться и ничего загружать не нужно — есть готовый аккаунт.
+
+1. Откройте https://teacherflow.ru
+2. Войдите:
+   - **Email:** `judge@teacherflow.ru`
+   - **Пароль:** `judge`
+3. На дашборде нажмите **«Новое задание»** и вставьте свой текст условия
+   (или возьмите [готовые тестовые листы](docs/test-artifacts/README.md) — PDF/DOCX/фото).
+4. Выберите количество вариантов (3–5) и жмите **«Сгенерировать»**.
+   Генерация идёт через GigaChat Pro + Lite в реальном времени (≤60 сек).
+5. Посмотрите варианты с вердиктами 3 LLM-судей (structural / difficulty /
+   semantic) и side-by-side diff с эталоном. Над сеткой — Trust Strip с
+   версией policy и согласием судей.
+
+---
+
 ## Ключевой функционал
 
 ### Для учителя
@@ -101,7 +119,6 @@
 |-------------|----------|
 | **Goldset gate** | 15 эталонов (10 math + 5 english), pass-rate ≥ 80% на GigaChat в CI |
 | **Antipatterns** | 7 заведомо плохих кейсов — reject-rate ≥ 80% |
-| **DEMO_MODE** | Кэшированный EvaluationView при сбоях GigaChat на live-демо |
 | **Идемпотентность** | Повторный запуск генерации с теми же параметрами не плодит дубликаты |
 | **Rate limit** | 20 генераций/час на пользователя, 100 req/min на IP |
 | **Изоляция данных** | Задания и комплекты привязаны к `user_id` |
@@ -276,7 +293,7 @@ teacherflow/
 ### Шаг 1. Клонирование
 
 ```bash
-git clone ssh://git@gitlab.vadimevgrafov.ru:2224/learning/teacherflow.git
+git clone https://gitlab.vadimevgrafov.ru/learning/teacherflow.git
 cd teacherflow
 ```
 
@@ -379,6 +396,7 @@ cp .env.example .env
 
 alembic upgrade head
 python -m apps.api.seed.policies
+python -m apps.api.seed.judge_user  # judge@teacherflow.ru / judge — для жюри
 
 export LLM_BACKEND=fake
 uvicorn apps.api.main:app --reload --port 8000
@@ -458,12 +476,12 @@ journey
 |---------|------------|
 | `make test-fast` | Pre-commit: unit < 5 с |
 | `make test` | Полный pytest |
-| `make goldset-fake` | Методология на кассетах (без сети) |
-| `make goldset` | Live gate на GigaChat (перед PR) |
+| `make goldset-smoke` | Дымовой прогон методологии на кассетах (без сети) — **не gate**, проверяет проводку |
+| `make goldset` | Live gate на GigaChat (перед PR; требует ключ) |
 | `make eval-prompt PROMPT=analyzer FIXTURE=m01` | Один промпт × одна фикстура |
 | `make lint` | Ruff |
 
-Goldset и antipattern — **блокирующий gate** в CI: pass-rate ≥ 80% / reject-rate ≥ 80%.
+Goldset и antipattern — **блокирующий gate** в live CI на GigaChat: pass-rate ≥ 80% / reject-rate ≥ 80%. Локально без ключа `make goldset-smoke` прогоняет только записанные кассеты — это дымовой тест проводки, не gate.
 
 **Тестовые материалы для загрузки в UI** (парсер + OCR): [`docs/test-artifacts/README.md`](docs/test-artifacts/README.md) — математика 5–6 кл. и English A2, реалистичные СР по 10 заданий. Пересборка: `python3 scripts/generate_test_artifacts.py`.
 
@@ -492,7 +510,7 @@ Goldset и antipattern — **блокирующий gate** в CI: pass-rate ≥ 
 |-----------|-----|--------|---------------------------|
 | Продуктовое исследование и карточка | 10 | **Частично** | [`docs/research.md`](docs/research.md); PDF карточки — перенос |
 | Воспроизводимость сценария | 20 | **Готово** | Полный путь: вход → генерация → правка → экспорт → библиотека |
-| Качество генерации / LLM | 20 | **Готово** | GigaChat + 3 судьи + goldset gate; промпты в репо |
+| Качество генерации / LLM | 20 | **Готово (в проде)** | GigaChat + 3 судьи; live goldset gate (≥80% pass / ≥80% reject) подключён, погоняется на полный набор по мере записи кассет; промпты в репо |
 | Гибкость параметров | 10 | **Частично** | N 2–10, правка, история в БД; пресеты типов вариации — **План** |
 | Форматы вывода | 10 | **Готово** | PDF + DOCX + share; PPTX — **План** |
 | Архитектура и код | 10 | **Готово** | Docker, README, структура `apps/`, CI |
@@ -533,7 +551,7 @@ Goldset и antipattern — **блокирующий gate** в CI: pass-rate ≥ 
 
 | Группа | Ключевые переменные |
 |--------|---------------------|
-| Режим | `LLM_BACKEND`, `DEMO_MODE`, `APP_ENV` |
+| Режим | `LLM_BACKEND`, `APP_ENV` |
 | GigaChat | `GIGACHAT_AUTH_KEY`, `GIGACHAT_SCOPE`, `GIGACHAT_ASYNC`, `GIGACHAT_MODEL_*`, `GIGACHAT_MIN_INTERVAL_S`, `GIGACHAT_MAX_RETRIES` |
 | LLM-лимиты | `UVICORN_WORKERS`, `LLM_CONCURRENCY`, `JUDGE_PARALLELISM`, `PIPELINE_WALLCLOCK_SECONDS` |
 | БД | `DATABASE_URL`, `REDIS_URL` |

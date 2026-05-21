@@ -44,7 +44,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.config import get_settings
 from apps.api.db.models import GenerationJob, Variant, VariantSet
 from apps.api.db.session import _async_session_factory
-from apps.api.demo.fixtures import load_demo_fixture
 from apps.api.llm.base import LLMError
 from apps.api.pipeline.orchestrator import (
     PipelineResult,
@@ -99,25 +98,6 @@ async def _mark_running(session: AsyncSession, job_id: int) -> None:
     await session.commit()
 
 
-async def _update_step(session: AsyncSession, job_id: int, step: str) -> None:
-    await session.execute(
-        update(GenerationJob)
-        .where(GenerationJob.id == job_id)
-        .values(step=step)
-    )
-    await session.commit()
-
-
-_DEMO_STEPS: list[tuple[str, float]] = [
-    ("analyze", 0.4),
-    ("generate", 0.6),
-    ("judge_structural", 0.4),
-    ("judge_difficulty", 0.4),
-    ("judge_semantic", 0.4),
-    ("save", 0.3),
-]
-
-
 async def _mark_failed(
     session: AsyncSession,
     job_id: int,
@@ -168,6 +148,41 @@ async def _mark_job_failed(
         )
     )
     await session.commit()
+
+
+# P0-1 (2026-05-21): when LLM_BACKEND=fake|recorded and a cassette for the
+# user-supplied fixture_id is missing, surface a clear, actionable error
+# instead of letting the raw "Fixture missing for backend=fake …" message
+# leak to the UI. The marker substring is what FakeLLMClient._load_raw and
+# RecordedLLMClient.call emit; we keep matching loose so a future rename
+# of one of them doesn't silently regress the UX of the other.
+_MISSING_CASSETTE_MARKERS = (
+    # apps/api/llm/{fake,recorded}_client.py — top-level LLM client.
+    "Fixture missing for backend=",
+    "Cassette missing for prompt=",
+    # apps/api/pipeline/{analyzer,generator,judges/*}.py — per-step JSON fixtures
+    # used by tests and `LLM_BACKEND=fake`. Each raises e.g. "Analyzer fixture
+    # missing: …", "Generator fixture missing: …", "DifficultyJudge fixture
+    # missing: …". Suffix " fixture missing:" is stable across all five.
+    " fixture missing:",
+)
+
+
+def _classify_llm_error(message: str) -> tuple[str, str]:
+    """Return (error_code, friendly_detail) for LLMError text.
+
+    For missing cassettes (fake/recorded backends without a recording for
+    the supplied fixture_id) — surface a stable, actionable hint. For all
+    other LLMError flavours — keep the original message and the legacy
+    'llm_error' code so existing logging/metrics stay stable.
+    """
+    if any(marker in message for marker in _MISSING_CASSETTE_MARKERS):
+        return (
+            "missing_cassette",
+            "Для пользовательского ввода нет кассеты или JSON-фикстуры. "
+            "Переключите LLM_BACKEND=gigachat для живой генерации.",
+        )
+    return "llm_error", message
 
 
 async def _persist_success(
@@ -229,50 +244,6 @@ async def _persist_success(
     await session.commit()
 
 
-async def _run_demo_job(
-    *,
-    session: AsyncSession,
-    variant_set_id: int,
-    job_id: int,
-    n_variants: int,
-    fixture_id: str,
-) -> None:
-    """Replay canned fixture with simulated pipeline steps for live demo."""
-    settings = get_settings()
-    demo_id = fixture_id if fixture_id in ("m01", "e01") else settings.demo_fixture_id
-    try:
-        payload = load_demo_fixture(demo_id)
-    except FileNotFoundError:
-        await _mark_failed(
-            session, job_id, variant_set_id,
-            "demo_fixture", f"unknown demo fixture: {demo_id}",
-        )
-        return
-
-    started = time.monotonic()
-    for step, delay in _DEMO_STEPS:
-        await _update_step(session, job_id, step)
-        await asyncio.sleep(delay)
-
-    n = min(n_variants, len(payload.variants.variants))
-    trimmed_variants = GeneratorOutput(variants=payload.variants.variants[:n])
-    trimmed_structural = payload.structural_results[:n]
-    trimmed_difficulty = payload.difficulty_results[:n]
-    trimmed_decisions = payload.decisions[:n]
-
-    result = PipelineResult(
-        profile=payload.profile,
-        variants=trimmed_variants,
-        decisions=trimmed_decisions,
-        structural_results=trimmed_structural,
-        difficulty_results=trimmed_difficulty,
-        semantic_result=payload.semantic_result,
-        repair_attempts=0,
-    )
-    elapsed_ms = int((time.monotonic() - started) * 1000)
-    await _persist_success(session, variant_set_id, job_id, result, elapsed_ms)
-
-
 async def run_job(
     *,
     variant_set_id: int,
@@ -292,15 +263,6 @@ async def run_job(
     session_factory = _async_session_factory()
     async with session_factory() as session:
         await _mark_running(session, job_id)
-        if get_settings().demo_mode:
-            await _run_demo_job(
-                session=session,
-                variant_set_id=variant_set_id,
-                job_id=job_id,
-                n_variants=n_variants,
-                fixture_id=fixture_id,
-            )
-            return
         started = time.monotonic()
         try:
             async with _get_llm_semaphore():
@@ -326,12 +288,13 @@ async def run_job(
             )
             return
         except LLMError as e:
+            error_code, error_detail = _classify_llm_error(str(e))
             logger.warning(
-                "pipeline LLM error job=%s set=%s request_id=%s: %s",
-                job_id, variant_set_id, request_id, e,
+                "pipeline LLM error job=%s set=%s request_id=%s code=%s: %s",
+                job_id, variant_set_id, request_id, error_code, e,
             )
             await _mark_failed(
-                session, job_id, variant_set_id, "llm_error", str(e),
+                session, job_id, variant_set_id, error_code, error_detail,
             )
             return
         except Exception as e:  # noqa: BLE001 — last-line defense, must persist
@@ -470,12 +433,13 @@ async def run_regenerate_job(
             )
             return
         except LLMError as e:
+            error_code, error_detail = _classify_llm_error(str(e))
             logger.warning(
-                "regenerate LLM error job=%s set=%s idx=%s request_id=%s: %s",
-                job_id, variant_set_id, target_idx, request_id, e,
+                "regenerate LLM error job=%s set=%s idx=%s request_id=%s code=%s: %s",
+                job_id, variant_set_id, target_idx, request_id, error_code, e,
             )
             await _mark_job_failed(
-                session, job_id, "llm_error", str(e),
+                session, job_id, error_code, error_detail,
             )
             return
         except Exception as e:  # noqa: BLE001
