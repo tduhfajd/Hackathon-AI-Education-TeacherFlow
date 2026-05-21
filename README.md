@@ -458,12 +458,12 @@ journey
 |---------|------------|
 | `make test-fast` | Pre-commit: unit < 5 с |
 | `make test` | Полный pytest |
-| `make goldset-fake` | Методология на кассетах (без сети) |
-| `make goldset` | Live gate на GigaChat (перед PR) |
+| `make goldset-smoke` | Дымовой прогон методологии на кассетах (без сети) — **не gate**, проверяет проводку |
+| `make goldset` | Live gate на GigaChat (перед PR; требует ключ) |
 | `make eval-prompt PROMPT=analyzer FIXTURE=m01` | Один промпт × одна фикстура |
 | `make lint` | Ruff |
 
-Goldset и antipattern — **блокирующий gate** в CI: pass-rate ≥ 80% / reject-rate ≥ 80%.
+Goldset и antipattern — **блокирующий gate** в live CI на GigaChat: pass-rate ≥ 80% / reject-rate ≥ 80%. Локально без ключа `make goldset-smoke` прогоняет только записанные кассеты — это дымовой тест проводки, не gate.
 
 **Тестовые материалы для загрузки в UI** (парсер + OCR): [`docs/test-artifacts/README.md`](docs/test-artifacts/README.md) — математика 5–6 кл. и English A2, реалистичные СР по 10 заданий. Пересборка: `python3 scripts/generate_test_artifacts.py`.
 
@@ -492,7 +492,7 @@ Goldset и antipattern — **блокирующий gate** в CI: pass-rate ≥ 
 |-----------|-----|--------|---------------------------|
 | Продуктовое исследование и карточка | 10 | **Частично** | [`docs/research.md`](docs/research.md); PDF карточки — перенос |
 | Воспроизводимость сценария | 20 | **Готово** | Полный путь: вход → генерация → правка → экспорт → библиотека |
-| Качество генерации / LLM | 20 | **Готово** | GigaChat + 3 судьи + goldset gate; промпты в репо |
+| Качество генерации / LLM | 20 | **Готово (в проде)** | GigaChat + 3 судьи; live goldset gate (≥80% pass / ≥80% reject) подключён, погоняется на полный набор по мере записи кассет; промпты в репо |
 | Гибкость параметров | 10 | **Частично** | N 2–10, правка, история в БД; пресеты типов вариации — **План** |
 | Форматы вывода | 10 | **Готово** | PDF + DOCX + share; PPTX — **План** |
 | Архитектура и код | 10 | **Готово** | Docker, README, структура `apps/`, CI |

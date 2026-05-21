@@ -77,14 +77,32 @@ goldset: ## Methodology gate (LIVE): LLM_BACKEND=gigachat GIGACHAT_ASYNC=1, pass
 		exit 1; \
 	fi
 
-.PHONY: goldset-fake
-goldset-fake: ## Methodology gate (FAKE): replays cassettes, skips entries without fixtures
-	@if [ -f tests/goldset.py ] && [ -f tests/antipattern.py ]; then \
-		LLM_BACKEND=fake $(PYTEST) -v tests/goldset.py tests/antipattern.py; \
-	else \
+.PHONY: goldset-smoke
+goldset-smoke: ## Goldset SMOKE on FAKE: replays cassettes only (NOT a quality gate)
+	@if [ ! -f tests/goldset.py ] || [ ! -f tests/antipattern.py ]; then \
 		echo "goldset gate not wired yet — Day 1 PR #5 / Day 3 work."; \
 		exit 1; \
 	fi
+	@LLM_BACKEND=fake $(PYTEST) -v tests/goldset.py tests/antipattern.py | tee /tmp/teacherflow-goldset-smoke.log; rc=$${PIPESTATUS[0]}; \
+		summary=$$(grep -E '^=+ .+ in [0-9.]+s =+$$' /tmp/teacherflow-goldset-smoke.log | tail -n 1); \
+		echo ""; \
+		echo "── Goldset smoke summary (LLM_BACKEND=fake) ─────────────────────"; \
+		echo "  pytest: $$summary"; \
+		echo ""; \
+		echo "  This is a SMOKE test of the methodology wiring on whatever"; \
+		echo "  cassettes are checked in (today: m01). It is NOT the quality"; \
+		echo "  gate. Skipped tests = no cassette, NOT a pass."; \
+		echo ""; \
+		echo "  Authoritative gate (pass-rate ≥80%, reject-rate ≥80%):"; \
+		echo "    make goldset        # requires LLM_BACKEND=gigachat + key"; \
+		echo "─────────────────────────────────────────────────────────────────"; \
+		exit $$rc
+
+.PHONY: goldset-fake
+goldset-fake: ## DEPRECATED — alias of goldset-smoke (kept for muscle memory)
+	@echo "[deprecated] 'make goldset-fake' has been renamed to 'make goldset-smoke'."
+	@echo "[deprecated] The new name makes it clear this is a wiring smoke, not a quality gate."
+	@$(MAKE) -s goldset-smoke
 
 .PHONY: eval-prompt
 eval-prompt: ## Inner-loop: one prompt × one fixture. Vars: PROMPT=analyzer FIXTURE=m01
