@@ -44,7 +44,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.config import get_settings
 from apps.api.db.models import GenerationJob, Variant, VariantSet
 from apps.api.db.session import _async_session_factory
-from apps.api.demo.fixtures import load_demo_fixture
 from apps.api.llm.base import LLMError
 from apps.api.pipeline.orchestrator import (
     PipelineResult,
@@ -97,25 +96,6 @@ async def _mark_running(session: AsyncSession, job_id: int) -> None:
         .values(status="running", started_at=_now())
     )
     await session.commit()
-
-
-async def _update_step(session: AsyncSession, job_id: int, step: str) -> None:
-    await session.execute(
-        update(GenerationJob)
-        .where(GenerationJob.id == job_id)
-        .values(step=step)
-    )
-    await session.commit()
-
-
-_DEMO_STEPS: list[tuple[str, float]] = [
-    ("analyze", 0.4),
-    ("generate", 0.6),
-    ("judge_structural", 0.4),
-    ("judge_difficulty", 0.4),
-    ("judge_semantic", 0.4),
-    ("save", 0.3),
-]
 
 
 async def _mark_failed(
@@ -200,8 +180,7 @@ def _classify_llm_error(message: str) -> tuple[str, str]:
         return (
             "missing_cassette",
             "Для пользовательского ввода нет кассеты или JSON-фикстуры. "
-            "Переключите LLM_BACKEND=gigachat для живой генерации "
-            "или DEMO_MODE=true для канонической демо-фикстуры (m01).",
+            "Переключите LLM_BACKEND=gigachat для живой генерации.",
         )
     return "llm_error", message
 
@@ -265,56 +244,6 @@ async def _persist_success(
     await session.commit()
 
 
-async def _run_demo_job(
-    *,
-    session: AsyncSession,
-    variant_set_id: int,
-    job_id: int,
-    n_variants: int,
-    fixture_id: str,
-) -> None:
-    """Replay canned fixture with simulated pipeline steps for live demo."""
-    settings = get_settings()
-    # P0-2 (2026-05-21): DEMO_MODE is the safety parachute — always replay
-    # the canonical fixture configured by env (DEMO_FIXTURE_ID). The
-    # request-body `fixture_id` is ignored here on purpose: a live demo
-    # must not depend on what the frontend (or a stale browser bundle)
-    # happened to send. `fixture_id` stays in the signature to keep the
-    # worker contract uniform with run_pipeline().
-    demo_id = settings.demo_fixture_id
-    try:
-        payload = load_demo_fixture(demo_id)
-    except FileNotFoundError:
-        await _mark_failed(
-            session, job_id, variant_set_id,
-            "demo_fixture", f"unknown demo fixture: {demo_id}",
-        )
-        return
-
-    started = time.monotonic()
-    for step, delay in _DEMO_STEPS:
-        await _update_step(session, job_id, step)
-        await asyncio.sleep(delay)
-
-    n = min(n_variants, len(payload.variants.variants))
-    trimmed_variants = GeneratorOutput(variants=payload.variants.variants[:n])
-    trimmed_structural = payload.structural_results[:n]
-    trimmed_difficulty = payload.difficulty_results[:n]
-    trimmed_decisions = payload.decisions[:n]
-
-    result = PipelineResult(
-        profile=payload.profile,
-        variants=trimmed_variants,
-        decisions=trimmed_decisions,
-        structural_results=trimmed_structural,
-        difficulty_results=trimmed_difficulty,
-        semantic_result=payload.semantic_result,
-        repair_attempts=0,
-    )
-    elapsed_ms = int((time.monotonic() - started) * 1000)
-    await _persist_success(session, variant_set_id, job_id, result, elapsed_ms)
-
-
 async def run_job(
     *,
     variant_set_id: int,
@@ -334,15 +263,6 @@ async def run_job(
     session_factory = _async_session_factory()
     async with session_factory() as session:
         await _mark_running(session, job_id)
-        if get_settings().demo_mode:
-            await _run_demo_job(
-                session=session,
-                variant_set_id=variant_set_id,
-                job_id=job_id,
-                n_variants=n_variants,
-                fixture_id=fixture_id,
-            )
-            return
         started = time.monotonic()
         try:
             async with _get_llm_semaphore():
