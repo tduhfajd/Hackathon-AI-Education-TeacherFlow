@@ -1,6 +1,6 @@
 ---
-version: "1.1"
-last_updated: "2026-05-20"
+version: "1.3"
+last_updated: "2026-05-21"
 target_subjects: ["math", "english"]
 description: "Generator prompt — produces N variants of a reference task preserving difficulty profile."
 ---
@@ -20,6 +20,15 @@ description: "Generator prompt — produces N variants of a reference task prese
 ```
 
 **Сколько вариантов сгенерировать:** {n_variants}
+
+**Стратегии вариации (выбор учителя):**
+{variation_types}
+
+**Обратная связь от проверки (repair):**
+```
+{repair_notes}
+```
+Если указаны проблемы по конкретным вариантам — исправь их в новом наборе. Не повторяй те же ошибки (совпадающие ответы, сдвиг Блума, нарушенные инварианты).
 
 **Правила:**
 

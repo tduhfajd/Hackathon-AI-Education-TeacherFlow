@@ -22,7 +22,9 @@ import {
   tasks as tasksApi,
   share as shareApi,
   variantSets as variantSetsApi,
+  DEFAULT_VARIATION_TYPES,
   type Task,
+  type VariationType,
 } from "@/lib/api-client";
 
 // Day 5 (deprecated): fixture_id was hard-pinned per subject so the fake
@@ -149,8 +151,17 @@ function ReferenceCard({
   );
 }
 
+const VARIATION_LABELS: Record<VariationType, string> = {
+  numbers: "Числа",
+  context: "Контекст",
+  synonyms: "Синонимы",
+};
+
 function GenerationSection({ task }: { task: Task }) {
   const [nVariants, setNVariants] = React.useState(3);
+  const [variationTypes, setVariationTypes] = React.useState<VariationType[]>(
+    () => [...DEFAULT_VARIATION_TYPES]
+  );
   const [viewMode, setViewMode] = React.useState<"cards" | "diff">("cards");
   const {
     state,
@@ -169,11 +180,22 @@ function GenerationSection({ task }: { task: Task }) {
     void loadLatestForTask(task.id);
   }, [loadLatestForTask, task.id]);
 
+  const toggleVariation = (type: VariationType) => {
+    setVariationTypes((prev) => {
+      if (prev.includes(type)) {
+        const next = prev.filter((t) => t !== type);
+        return next.length > 0 ? next : prev;
+      }
+      return [...prev, type];
+    });
+  };
+
   const onGenerate = () => {
     void start({
       task_id: task.id,
       n_variants: nVariants,
       fixture_id: fixture,
+      variation_types: variationTypes,
     });
   };
 
@@ -187,31 +209,55 @@ function GenerationSection({ task }: { task: Task }) {
             структуре и уникальности.
           </p>
         </div>
-        <div className="flex items-end gap-3">
-          <div className="space-y-1">
-            <Label htmlFor="n_variants" className="text-xs">
-              Количество
-            </Label>
-            <Select
-              id="n_variants"
-              value={String(nVariants)}
-              onChange={(e) => setNVariants(Number(e.target.value))}
-              disabled={state.kind === "starting" || state.kind === "polling"}
-              className="w-24"
-            >
-              {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <Button
-            onClick={onGenerate}
+        <div className="flex flex-col items-stretch gap-3 sm:items-end">
+          <fieldset
+            className="flex flex-wrap gap-4 rounded-md border border-border px-3 py-2"
             disabled={state.kind === "starting" || state.kind === "polling"}
           >
-            {state.kind === "ready" ? "Сгенерировать ещё" : "Сгенерировать"}
-          </Button>
+            <legend className="px-1 text-xs text-muted-foreground">
+              Стратегии вариации
+            </legend>
+            {DEFAULT_VARIATION_TYPES.map((type) => (
+              <label
+                key={type}
+                className="flex cursor-pointer items-center gap-2 text-sm"
+              >
+                <input
+                  type="checkbox"
+                  className="size-4 rounded border-border"
+                  checked={variationTypes.includes(type)}
+                  onChange={() => toggleVariation(type)}
+                />
+                {VARIATION_LABELS[type]}
+              </label>
+            ))}
+          </fieldset>
+          <div className="flex items-end gap-3">
+            <div className="space-y-1">
+              <Label htmlFor="n_variants" className="text-xs">
+                Количество
+              </Label>
+              <Select
+                id="n_variants"
+                value={String(nVariants)}
+                onChange={(e) => setNVariants(Number(e.target.value))}
+                disabled={state.kind === "starting" || state.kind === "polling"}
+                className="w-24"
+              >
+                {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <Button
+              onClick={onGenerate}
+              disabled={state.kind === "starting" || state.kind === "polling"}
+            >
+              {state.kind === "ready" ? "Сгенерировать ещё" : "Сгенерировать"}
+            </Button>
+          </div>
         </div>
       </header>
 

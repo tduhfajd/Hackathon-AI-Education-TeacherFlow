@@ -17,10 +17,8 @@ Pipeline phases:
 Retry budget is per-variant_set (4 total), not per-variant (would explode
 at N=10). See CLAUDE.md §5.
 
-Repair is best-effort: for Day 3 we just re-run the generator with the
-same inputs and re-judge. Day 4+ will inject the judge reasonings into the
-generator prompt so the LLM knows what to fix. For now, retries exist to
-absorb LLM nondeterminism, not to "teach" the model.
+Repair re-runs the generator with ``repair_notes`` from failed judge/profile
+checks. Retries also absorb LLM nondeterminism when feedback alone is not enough.
 """
 
 from __future__ import annotations
@@ -29,8 +27,15 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 from apps.api.config import get_settings
+from apps.api.policies import resolve_policy_for_subject
 from apps.api.pipeline.analyzer import analyze
-from apps.api.pipeline.generator import generate, generate_single
+from apps.api.pipeline.profile_distance import (
+    analyze_variant_profiles,
+    apply_profile_distance_gate,
+    compute_profile_distance,
+    policy_document_for_subject,
+)
+from apps.api.pipeline.generator import format_repair_notes, generate, generate_single
 from apps.api.pipeline.judges import (
     difficulty_judge,
     semantic_judge,
@@ -79,6 +84,7 @@ def run_pipeline(
     n_variants: int,
     fixture_id: str,
     request_id: str | None = None,
+    variation_types: list[str] | None = None,
 ) -> PipelineResult:
     """Run the full analyzer → generator → judges → voting pipeline.
 
@@ -86,9 +92,8 @@ def run_pipeline(
     are replayed when LLM_BACKEND is fake or recorded. For gigachat
     gigachat, fixture_id only affects cassette key naming.
 
-    Repair is currently a coarse re-run: if any variant flagged `repair`,
-    we re-call the generator and re-judge the whole set. Day 4+ will
-    inject judge feedback into the generator prompt for targeted repair.
+    If any variant is flagged `repair`, the orchestrator re-runs the generator
+    with ``repair_notes`` built from judge and profile-distance reasons.
     """
     profile = analyze(
         task_text=task_text, fixture_id=fixture_id, request_id=request_id
@@ -101,6 +106,7 @@ def run_pipeline(
         n_variants=n_variants,
         fixture_id=fixture_id,
         request_id=request_id,
+        variation_types=variation_types,
     )
 
     repair_attempts = 0
@@ -114,24 +120,39 @@ def run_pipeline(
         )
 
         is_repair_attempt = repair_attempts >= MAX_REPAIR_RETRIES
-        decisions = [
-            vote_on_variant(
+        variant_profiles = analyze_variant_profiles(
+            variants=variants,
+            fixture_id=fixture_id,
+            request_id=request_id,
+        )
+        policy_doc = policy_document_for_subject(profile.subject)
+        decisions = []
+        for v in variants.variants:
+            distance = compute_profile_distance(
+                reference=profile,
+                variant=variant_profiles[v.idx],
+                policy=policy_doc,
+            )
+            voted = vote_on_variant(
                 variant_idx=v.idx,
                 structural=structural_results[v.idx],
                 difficulty=difficulty_results[v.idx],
                 semantic=semantic_result,
                 is_repair_attempt=is_repair_attempt,
             )
-            for v in variants.variants
-        ]
+            decisions.append(
+                apply_profile_distance_gate(
+                    voted,
+                    distance,
+                    is_repair_attempt=is_repair_attempt,
+                )
+            )
 
         needs_repair = any(d.decision == "repair" for d in decisions)
         if not needs_repair or is_repair_attempt:
             break
 
         repair_attempts += 1
-        # Coarse repair for Day 3: regenerate the whole set. Targeted
-        # per-variant repair with judge feedback in the prompt is Day 4+.
         variants = generate(
             task_text=task_text,
             expected_answer=expected_answer,
@@ -139,6 +160,8 @@ def run_pipeline(
             n_variants=n_variants,
             fixture_id=fixture_id,
             request_id=request_id,
+            repair_notes=format_repair_notes(decisions, variants),
+            variation_types=variation_types,
         )
 
     return PipelineResult(
@@ -171,6 +194,7 @@ def _judge_all(
     keeps latency tolerable without stampeding GigaChat.
     """
     variant_list = variants.variants
+    policy = resolve_policy_for_subject(profile.subject)
     max_idx = max((v.idx for v in variant_list), default=-1)
     structural_results: list[StructuralJudgeOutput | None] = [None] * (max_idx + 1)
     difficulty_results: list[DifficultyJudgeOutput | None] = [None] * (max_idx + 1)
@@ -197,6 +221,7 @@ def _judge_all(
                 fixture_id=fixture_id,
                 variant_idx=v.idx,
                 request_id=request_id,
+                policy=policy,
             )
             for v in variant_list
         }
@@ -273,6 +298,7 @@ def run_single_regenerate(
         fixture_id=fixture_id,
         variant_idx=target_idx,
         request_id=request_id,
+        policy=resolve_policy_for_subject(profile.subject),
     )
 
     # Rebuild the full set with the regenerated variant for the semantic judge.
@@ -289,11 +315,25 @@ def run_single_regenerate(
         request_id=request_id,
     )
 
-    decision = vote_on_variant(
-        variant_idx=target_idx,
-        structural=struct,
-        difficulty=diff,
-        semantic=sem,
+    variant_profile = analyze(
+        task_text=new_variant.text,
+        fixture_id=fixture_id,
+        request_id=request_id,
+    )
+    distance = compute_profile_distance(
+        reference=profile,
+        variant=variant_profile,
+        policy=policy_document_for_subject(profile.subject),
+    )
+    decision = apply_profile_distance_gate(
+        vote_on_variant(
+            variant_idx=target_idx,
+            structural=struct,
+            difficulty=diff,
+            semantic=sem,
+            is_repair_attempt=False,
+        ),
+        distance,
         is_repair_attempt=False,
     )
 

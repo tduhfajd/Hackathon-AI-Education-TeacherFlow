@@ -1,0 +1,19 @@
+# English A2–B1 — extends base; docs/difficulty-methodology.md §5.1
+policy_name: english
+policy_version: "1.0"
+extends: _base
+description: Английский A2–B1
+thresholds:
+  cefr_level:
+    type: equality
+  grammar_targets:
+    type: subset
+  lexical_complexity:
+    text_length:
+      type: relative
+      max_delta: 0.40
+    avg_sentence:
+      type: relative
+      max_delta: 0.40
+extras:
+  preserve_register: true

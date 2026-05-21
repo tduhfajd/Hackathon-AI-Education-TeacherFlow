@@ -76,7 +76,7 @@ async def seeded(engine: AsyncEngine) -> tuple[async_sessionmaker, int, int]:
         await s.flush()
         vs = VariantSet(
             task_id=task.id, n_variants=3,
-            params_json={}, policy_name="default", policy_version="0.1",
+            params_json={}, policy_name="math", policy_version="1.0",
             prompt_versions_json={}, status="pending",
         )
         s.add(vs)
@@ -395,7 +395,7 @@ async def seeded_with_variants(engine: AsyncEngine) -> tuple[async_sessionmaker,
         vs = VariantSet(
             task_id=task.id, n_variants=3,
             params_json={"fixture_id": "m01", "expected_answer": "45"},
-            policy_name="default", policy_version="0.1",
+            policy_name="math", policy_version="1.0",
             prompt_versions_json={}, status="ok",
             analyzed_profile_json=profile.model_dump(),
         )

@@ -18,7 +18,7 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,7 +28,13 @@ from apps.api.auth.dependencies import get_current_user
 from apps.api.db.models import GenerationJob, User, Variant, VariantSet
 from apps.api.db.session import get_session
 from apps.api.ratelimit import enforce_generate_limit
+from apps.api.policies import resolve_policy_for_subject
 from apps.api.pipeline.idempotency import compute_idempotency_key
+from apps.api.pipeline.variation_types import (
+    DEFAULT_VARIATION_TYPES,
+    VariationType,
+    normalize_variation_types,
+)
 from apps.api.pipeline.job_runner import spawn_job, spawn_regenerate_job
 from apps.api.pipeline.refine import refine_variant_text
 from apps.api.routes.tasks import load_owned_task
@@ -46,6 +52,22 @@ class CreateVariantSetRequest(BaseModel):
     fixture_id: str = Field(min_length=1, max_length=100)
     expected_answer: str = ""
     params: dict[str, Any] = Field(default_factory=dict)
+    variation_types: list[VariationType] | None = None
+
+    @field_validator("variation_types")
+    @classmethod
+    def _validate_variation_types(
+        cls, value: list[VariationType] | None
+    ) -> list[VariationType] | None:
+        if value is None:
+            return None
+        invalid = [t for t in value if t not in DEFAULT_VARIATION_TYPES]
+        if invalid:
+            raise ValueError(
+                f"invalid variation_types: {invalid}; "
+                f"allowed: {sorted(DEFAULT_VARIATION_TYPES)}"
+            )
+        return value
 
 
 class CreateVariantSetResponse(BaseModel):
@@ -123,11 +145,18 @@ def _canonical_params(body: CreateVariantSetRequest) -> dict[str, Any]:
     """Merge n_variants/fixture_id into params so the idempotency key
     distinguishes them — otherwise two requests with different n_variants
     would collapse onto the same key."""
+    raw_types = (
+        body.variation_types
+        if body.variation_types is not None
+        else body.params.get("variation_types")
+    )
+    variation_types = normalize_variation_types(raw_types)
     return {
         **body.params,
         "n_variants": body.n_variants,
         "fixture_id": body.fixture_id,
         "expected_answer": body.expected_answer,
+        "variation_types": variation_types,
     }
 
 
@@ -224,12 +253,14 @@ async def create_variant_set(
             idempotent_replay=True,
         )
 
+    policy = resolve_policy_for_subject(task.subject)
+
     vs = VariantSet(
         task_id=task.id,
         n_variants=body.n_variants,
         params_json=canonical,
-        policy_name="default",
-        policy_version="0.1",
+        policy_name=policy.policy_name,
+        policy_version=policy.policy_version,
         prompt_versions_json={},
         status="pending",
         idempotency_key=key,

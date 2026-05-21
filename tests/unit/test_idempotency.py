@@ -65,6 +65,21 @@ def test_key_differs_by_fixture_id() -> None:
 
 
 @pytest.mark.fast
+def test_key_differs_by_variation_types() -> None:
+    k1 = compute_idempotency_key(
+        task_id=1,
+        params={"variation_types": ["numbers", "context"]},
+        user_id=10,
+    )
+    k2 = compute_idempotency_key(
+        task_id=1,
+        params={"variation_types": ["numbers"]},
+        user_id=10,
+    )
+    assert k1 != k2
+
+
+@pytest.mark.fast
 def test_key_is_hex_sha256() -> None:
     key = compute_idempotency_key(task_id=1, params={}, user_id=10)
     assert len(key) == 64

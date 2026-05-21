@@ -17,6 +17,7 @@ from pathlib import Path
 from apps.api.llm.base import LLMError
 from apps.api.llm.gigachat_client import GigaChatClient
 from apps.api.llm.recorded_client import RecordedLLMClient
+from apps.api.policies import PolicyRef, policy_summary_for_llm
 from apps.api.pipeline.schemas import AnalyzerOutput, DifficultyJudgeOutput
 
 PROMPT_NAME = "difficulty_judge"
@@ -36,6 +37,7 @@ def difficulty_judge(
     fixture_id: str,
     variant_idx: int,
     request_id: str | None = None,
+    policy: PolicyRef | None = None,
 ) -> DifficultyJudgeOutput:
     """Judge whether `variant_text` matches `reference_text` in cognitive load.
 
@@ -61,6 +63,7 @@ def difficulty_judge(
         client = GigaChatClient(
             model=os.environ.get("GIGACHAT_MODEL_JUDGE", os.environ.get("GIGACHAT_MODEL_LITE", "GigaChat-2"))
         )
+        policy_ref = policy or PolicyRef(policy_name="base", policy_version="1.0")
         return client.call(
             prompt=PROMPT_NAME,
             fixture_id=cassette_key,
@@ -70,6 +73,7 @@ def difficulty_judge(
                 "reference_text": reference_text,
                 "variant_text": variant_text,
                 "reference_profile_json": reference_profile.model_dump_json(indent=2),
+                "policy_summary": policy_summary_for_llm(policy_ref),
             },
         )
 
