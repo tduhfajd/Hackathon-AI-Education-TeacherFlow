@@ -13,6 +13,7 @@ IntegrityError → re-select pattern.
 
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
@@ -29,7 +30,9 @@ from apps.api.db.session import get_session
 from apps.api.ratelimit import enforce_generate_limit
 from apps.api.pipeline.idempotency import compute_idempotency_key
 from apps.api.pipeline.job_runner import spawn_job, spawn_regenerate_job
+from apps.api.pipeline.refine import refine_variant_text
 from apps.api.routes.tasks import load_owned_task
+from apps.api.llm.base import LLMError
 
 router = APIRouter(prefix="/variant_sets", tags=["variants"])
 
@@ -90,6 +93,15 @@ class RegenerateResponse(BaseModel):
     variant_set_id: int
     variant_idx: int
     status: Literal["queued"]
+
+
+class PatchVariantContentRequest(BaseModel):
+    content: str = Field(min_length=1, max_length=10_000)
+    answer: str | None = Field(default=None, max_length=500)
+
+
+class RefineVariantRequest(BaseModel):
+    instruction: str = Field(min_length=1, max_length=500)
 
 
 # --- Helpers ---------------------------------------------------------------
@@ -381,3 +393,98 @@ async def regenerate_variant(
         variant_idx=variant_idx,
         status="queued",
     )
+
+
+@router.patch(
+    "/{variant_set_id}/variants/{variant_idx}",
+    response_model=VariantResponse,
+)
+async def patch_variant_content(
+    variant_set_id: int,
+    variant_idx: int,
+    body: PatchVariantContentRequest,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> VariantResponse:
+    """Save teacher edits to variant content and optional answer."""
+    vs = (await session.execute(
+        select(VariantSet)
+        .where(VariantSet.id == variant_set_id)
+        .options(selectinload(VariantSet.variants))
+    )).scalar_one_or_none()
+    if vs is None:
+        raise HTTPException(status_code=404, detail="variant_set not found")
+
+    await load_owned_task(session, vs.task_id, user.id)
+
+    variant_row = next((v for v in vs.variants if v.idx == variant_idx), None)
+    if variant_row is None:
+        raise HTTPException(status_code=404, detail="variant not found")
+
+    variant_row.content = body.content
+    if body.answer is not None:
+        variant_row.answer = body.answer
+    await session.commit()
+    await session.refresh(variant_row)
+    return VariantResponse.model_validate(variant_row)
+
+
+@router.post(
+    "/{variant_set_id}/variants/{variant_idx}/refine",
+    response_model=VariantResponse,
+)
+async def refine_variant(
+    variant_set_id: int,
+    variant_idx: int,
+    body: RefineVariantRequest,
+    request: Request,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> VariantResponse:
+    """Refine one variant with a natural-language teacher instruction."""
+    vs = (await session.execute(
+        select(VariantSet)
+        .where(VariantSet.id == variant_set_id)
+        .options(selectinload(VariantSet.variants))
+    )).scalar_one_or_none()
+    if vs is None:
+        raise HTTPException(status_code=404, detail="variant_set not found")
+
+    task = await load_owned_task(session, vs.task_id, user.id)
+
+    if vs.status not in ("ok", "partial"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="variant_set is not ready for refinement",
+        )
+
+    variant_row = next((v for v in vs.variants if v.idx == variant_idx), None)
+    if variant_row is None:
+        raise HTTPException(status_code=404, detail="variant not found")
+
+    params = vs.params_json or {}
+    fixture_id = str(params.get("fixture_id", "m01"))
+    request_id = getattr(request.state, "request_id", None)
+
+    try:
+        refined = await asyncio.to_thread(
+            refine_variant_text,
+            task_text=task.original_text,
+            variant_content=variant_row.content,
+            variant_answer=variant_row.answer,
+            instruction=body.instruction,
+            fixture_id=fixture_id,
+            request_id=request_id,
+        )
+    except LLMError as e:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(e),
+        ) from e
+
+    variant_row.content = refined.content
+    if refined.answer is not None:
+        variant_row.answer = refined.answer
+    await session.commit()
+    await session.refresh(variant_row)
+    return VariantResponse.model_validate(variant_row)

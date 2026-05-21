@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
+import { RichTextEditor } from "@/components/editor";
 import {
   ApiError,
   tasks,
@@ -130,16 +130,16 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
 
       {inputMode === "text" ? (
         <div className="space-y-2">
-          <Label htmlFor="original_text">Эталонное задание</Label>
-          <Textarea
-            id="original_text"
-            required
-            rows={6}
+          <Label>Эталонное задание</Label>
+          <RichTextEditor
             placeholder="Вставьте текст задания, которое нужно размножить в N вариантов."
-            value={originalText}
-            onChange={(e) => setOriginalText(e.target.value)}
-            disabled={submitting}
+            onChangeText={setOriginalText}
+            minHeight="140px"
+            showToolbar
           />
+          <p className="text-xs text-muted-foreground">
+            Поддерживается форматирование: жирный, списки, цитаты.
+          </p>
         </div>
       ) : (
         <div className="space-y-2">

@@ -9,16 +9,19 @@ Ownership is checked via the parent variant_set → task chain.
 
 from __future__ import annotations
 
+import asyncio
+import json
 from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.auth.dependencies import get_current_user
 from apps.api.db.models import GenerationJob, User, VariantSet
-from apps.api.db.session import get_session
+from apps.api.db.session import _async_session_factory, get_session
 from apps.api.routes.tasks import load_owned_task
 
 router = APIRouter(prefix="/generation_jobs", tags=["jobs"])
@@ -57,3 +60,77 @@ async def get_generation_job(
     # Ownership check — raises 404 if cross-user, same semantics as tasks routes.
     await load_owned_task(session, vs.task_id, user.id)
     return GenerationJobResponse.model_validate(job)
+
+
+_STEP_LABELS: dict[str, str] = {
+    "analyze": "Анализирую задание…",
+    "generate": "Генерирую варианты…",
+    "judge_structural": "Судья 1: структура…",
+    "judge_difficulty": "Судья 2: сложность…",
+    "judge_semantic": "Судья 3: уникальность…",
+    "repair": "Исправляю варианты…",
+    "save": "Сохраняю результат…",
+    "regenerate": "Перегенерация варианта…",
+}
+
+
+@router.get("/{job_id}/stream")
+async def stream_generation_job(
+    job_id: int,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> StreamingResponse:
+    """SSE stream of generation job progress (step labels + terminal status)."""
+    job = await session.get(GenerationJob, job_id)
+    if job is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="generation_job not found",
+        )
+    vs = await session.get(VariantSet, job.variant_set_id)
+    if vs is None:
+        raise HTTPException(status_code=404, detail="variant_set not found")
+    await load_owned_task(session, vs.task_id, user.id)
+
+    async def event_stream():
+        last_step: str | None = None
+        last_status: str | None = None
+        factory = _async_session_factory()
+        for _ in range(90):
+            async with factory() as poll_session:
+                row = await poll_session.get(GenerationJob, job_id)
+                if row is None:
+                    yield "event: error\ndata: not_found\n\n"
+                    return
+
+                if row.step and row.step != last_step:
+                    last_step = row.step
+                    label = _STEP_LABELS.get(row.step, row.step)
+                    yield f"event: step\ndata: {json.dumps(label, ensure_ascii=False)}\n\n"
+
+                if row.status != last_status:
+                    last_status = row.status
+                    if row.status in ("ok", "partial", "failed"):
+                        payload = {
+                            "status": row.status,
+                            "variant_set_id": row.variant_set_id,
+                            "error_detail": row.error_detail,
+                        }
+                        yield (
+                            "event: done\n"
+                            f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+                        )
+                        return
+
+            await asyncio.sleep(1.0)
+
+        yield "event: timeout\ndata: timeout\n\n"
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
