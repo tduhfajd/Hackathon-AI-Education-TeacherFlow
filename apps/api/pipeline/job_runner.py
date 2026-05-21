@@ -170,6 +170,33 @@ async def _mark_job_failed(
     await session.commit()
 
 
+# P0-1 (2026-05-21): when LLM_BACKEND=fake|recorded and a cassette for the
+# user-supplied fixture_id is missing, surface a clear, actionable error
+# instead of letting the raw "Fixture missing for backend=fake …" message
+# leak to the UI. The marker substring is what FakeLLMClient._load_raw and
+# RecordedLLMClient.call emit; we keep matching loose so a future rename
+# of one of them doesn't silently regress the UX of the other.
+_MISSING_CASSETTE_MARKERS = ("Fixture missing for backend=", "Cassette missing for prompt=")
+
+
+def _classify_llm_error(message: str) -> tuple[str, str]:
+    """Return (error_code, friendly_detail) for LLMError text.
+
+    For missing cassettes (fake/recorded backends without a recording for
+    the supplied fixture_id) — surface a stable, actionable hint. For all
+    other LLMError flavours — keep the original message and the legacy
+    'llm_error' code so existing logging/metrics stay stable.
+    """
+    if any(marker in message for marker in _MISSING_CASSETTE_MARKERS):
+        return (
+            "missing_cassette",
+            "Нет кассеты для пользовательского ввода. "
+            "Переключите LLM_BACKEND=gigachat для живой генерации "
+            "или DEMO_MODE=true для канонической демо-фикстуры.",
+        )
+    return "llm_error", message
+
+
 async def _persist_success(
     session: AsyncSession,
     variant_set_id: int,
@@ -326,12 +353,13 @@ async def run_job(
             )
             return
         except LLMError as e:
+            error_code, error_detail = _classify_llm_error(str(e))
             logger.warning(
-                "pipeline LLM error job=%s set=%s request_id=%s: %s",
-                job_id, variant_set_id, request_id, e,
+                "pipeline LLM error job=%s set=%s request_id=%s code=%s: %s",
+                job_id, variant_set_id, request_id, error_code, e,
             )
             await _mark_failed(
-                session, job_id, variant_set_id, "llm_error", str(e),
+                session, job_id, variant_set_id, error_code, error_detail,
             )
             return
         except Exception as e:  # noqa: BLE001 — last-line defense, must persist
@@ -470,12 +498,13 @@ async def run_regenerate_job(
             )
             return
         except LLMError as e:
+            error_code, error_detail = _classify_llm_error(str(e))
             logger.warning(
-                "regenerate LLM error job=%s set=%s idx=%s request_id=%s: %s",
-                job_id, variant_set_id, target_idx, request_id, e,
+                "regenerate LLM error job=%s set=%s idx=%s request_id=%s code=%s: %s",
+                job_id, variant_set_id, target_idx, request_id, error_code, e,
             )
             await _mark_job_failed(
-                session, job_id, "llm_error", str(e),
+                session, job_id, error_code, error_detail,
             )
             return
         except Exception as e:  # noqa: BLE001

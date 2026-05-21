@@ -223,6 +223,49 @@ async def test_run_job_llm_error_marks_failed(
 
 
 @pytest.mark.fast
+async def test_run_job_missing_cassette_surfaces_actionable_error(
+    seeded: tuple[async_sessionmaker, int, int],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """P0-1 (2026-05-21): when LLM_BACKEND=fake|recorded and the user-supplied
+    fixture_id has no cassette, error_code must be 'missing_cassette' and
+    error_detail must mention the actionable hint (gigachat or DEMO_MODE).
+
+    Repro: simulate FakeLLMClient._load_raw raising LLMError with the
+    well-known marker text. Without the classifier, the raw 'Fixture
+    missing for backend=fake prompt=… (looked at /…)' would leak to the UI.
+    """
+    factory, vs_id, job_id = seeded
+
+    def fake_pipeline(**kwargs) -> PipelineResult:
+        raise LLMError(
+            "Fixture missing for backend=fake prompt=analyzer "
+            "fixture=user-99999 (looked at /tmp/fake.json)"
+        )
+
+    monkeypatch.setattr(job_runner, "run_pipeline", fake_pipeline)
+
+    await job_runner.run_job(
+        variant_set_id=vs_id, job_id=job_id,
+        task_text="реши уравнение 2x+5=15", expected_answer="x=5",
+        n_variants=3, fixture_id="user-99999", request_id="req-missing",
+    )
+
+    async with factory() as s:
+        job = await s.get(GenerationJob, job_id)
+        assert job.status == "failed"
+        assert job.error_code == "missing_cassette"
+        # User-friendly message — no raw paths, no backend internals.
+        assert "DEMO_MODE" in job.error_detail
+        assert "gigachat" in job.error_detail
+        # And the technical leak is gone.
+        assert "/tmp/fake.json" not in job.error_detail
+
+        vs = await s.get(VariantSet, vs_id)
+        assert vs.status == "failed"
+
+
+@pytest.mark.fast
 async def test_run_job_timeout_marks_failed(
     seeded: tuple[async_sessionmaker, int, int],
     monkeypatch: pytest.MonkeyPatch,
