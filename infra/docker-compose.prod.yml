@@ -51,6 +51,7 @@ services:
       API_PORT: "8000"
       CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:-https://teacherflow.ru,https://www.teacherflow.ru,https://share.teacherflow.ru}
       LLM_BACKEND: ${LLM_BACKEND:-gigachat}
+      GIGACHAT_CA_BUNDLE: ${GIGACHAT_CA_BUNDLE:-/etc/ssl/certs/ca-certificates.crt}
       # jwilder/nginx-proxy + acme-companion (adjust network name on your host)
       VIRTUAL_HOST: ${API_VIRTUAL_HOST:-api.teacherflow.ru}
       VIRTUAL_PORT: "8000"

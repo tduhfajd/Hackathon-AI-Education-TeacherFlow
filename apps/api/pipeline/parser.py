@@ -136,6 +136,8 @@ def _parse_image(data: bytes) -> tuple[str, int | None]:
     # rus+eng covers Cyrillic math worksheets and English exercises.
     try:
         text = pytesseract.image_to_string(img, lang="rus+eng")
+    except pytesseract.TesseractNotFoundError as exc:
+        raise ParserError("OCR failed: tesseract binary is not installed") from exc
     except pytesseract.TesseractError as exc:
         raise ParserError(f"OCR failed: {exc}") from exc
 
