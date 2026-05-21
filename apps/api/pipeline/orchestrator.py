@@ -81,7 +81,7 @@ def run_pipeline(
     """Run the full analyzer → generator → judges → voting pipeline.
 
     `fixture_id` selects the goldset entry whose fake/recorded cassettes
-    are replayed when LLM_BACKEND is fake or recorded. For closerouter or
+    are replayed when LLM_BACKEND is fake or recorded. For gigachat
     gigachat, fixture_id only affects cassette key naming.
 
     Repair is currently a coarse re-run: if any variant flagged `repair`,

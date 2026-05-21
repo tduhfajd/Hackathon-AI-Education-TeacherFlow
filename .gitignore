@@ -40,3 +40,4 @@ coverage/
 htmlcov/
 .planning
 teacherflow-wiki
+.gstack/

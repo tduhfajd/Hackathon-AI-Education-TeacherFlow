@@ -167,7 +167,7 @@ def test_generate_recorded_backend_replays_cassette() -> None:
             fixture_id="m01",
         )
         assert len(out.variants) == 3
-        # Cassette was recorded from a live closerouter run — should match
+        # Cassette was recorded from a live GigaChat run — should match
         # the fake fixture (they're the same data).
         assert out.variants[0].answer == "32"
     finally:
@@ -178,7 +178,7 @@ def test_generate_recorded_backend_replays_cassette() -> None:
 def test_generate_gigachat_backend_calls_client_with_prompt_variables(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """LLM_BACKEND=gigachat mirrors the live CloseRouter prompt contract."""
+    """LLM_BACKEND=gigachat uses the same prompt contract as recorded cassettes."""
     monkeypatch.setenv("LLM_BACKEND", "gigachat")
     seen: dict[str, object] = {}
 

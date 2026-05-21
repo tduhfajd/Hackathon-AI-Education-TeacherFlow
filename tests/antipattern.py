@@ -20,7 +20,7 @@ Backends:
   - `LLM_BACKEND=fake` (default): SKIPPED — antipatterns aren't wired into
     fake fixtures and won't be (they're a live-only quality gate). Set
     `GOLDSET_STRICT_FAKE=1` to turn skips into failures.
-  - `LLM_BACKEND=closerouter` / `gigachat`: live calls. Every entry must
+  - `LLM_BACKEND=gigachat`: live calls. Every entry must
     pass for the gate to be green.
 
 This module is NOT marked @pytest.mark.fast — it runs N pipelines, each

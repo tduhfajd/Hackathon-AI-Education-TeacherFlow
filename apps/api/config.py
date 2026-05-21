@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
     # --- 2. LLM backend dispatch ----------------------------------------------
-    llm_backend: Literal["fake", "recorded", "closerouter", "gigachat"] = "fake"
+    llm_backend: Literal["fake", "recorded", "gigachat"] = "fake"
 
     # --- 3. Database ----------------------------------------------------------
     # Async URL: hot path (FastAPI handlers). Sync URL: Alembic + scripts.

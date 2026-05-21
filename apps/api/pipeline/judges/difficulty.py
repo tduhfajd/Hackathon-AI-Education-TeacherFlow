@@ -15,7 +15,6 @@ import os
 from pathlib import Path
 
 from apps.api.llm.base import LLMError
-from apps.api.llm.closerouter_client import CloseRouterClient
 from apps.api.llm.gigachat_client import GigaChatClient
 from apps.api.llm.recorded_client import RecordedLLMClient
 from apps.api.pipeline.schemas import AnalyzerOutput, DifficultyJudgeOutput
@@ -56,20 +55,6 @@ def difficulty_judge(
             fixture_id=cassette_key,
             schema=DifficultyJudgeOutput,
             request_id=request_id,
-        )
-
-    if backend == "closerouter":
-        client = CloseRouterClient()
-        return client.call(
-            prompt=PROMPT_NAME,
-            fixture_id=cassette_key,
-            schema=DifficultyJudgeOutput,
-            request_id=request_id,
-            variables={
-                "reference_text": reference_text,
-                "variant_text": variant_text,
-                "reference_profile_json": reference_profile.model_dump_json(indent=2),
-            },
         )
 
     if backend == "gigachat":

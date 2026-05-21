@@ -82,7 +82,7 @@ def test_goldset_entry_meets_pass_rate(fixture_id: str, yaml_path: Path) -> None
     except LLMError as exc:
         # Day 3 only m01 has fake fixtures wired. Skip rather than fail
         # on fake backend unless GOLDSET_STRICT_FAKE=1. On live backends
-        # (closerouter/gigachat), a missing cassette is a real failure.
+        # (gigachat live), a missing cassette is a real failure.
         if backend == "fake" and not strict_fake:
             pytest.skip(f"no fixture set for {fixture_id} (Day 3 only m01 wired): {exc}")
         raise

@@ -9,8 +9,7 @@ OAuth2 flow:
   3. Cache the token until 30s before expiry; refresh on miss.
 
 Chat:
-  POST {GIGACHAT_API_URL}/chat/completions with Bearer token. Same
-  OpenAI-compatible shape as CloseRouter.
+  POST {GIGACHAT_API_URL}/chat/completions with Bearer token (OpenAI-compatible shape).
 
 Concurrency + budget (plan §1.2 / CLAUDE.md contract 5):
   Global `asyncio.Semaphore(8)` belongs in the pipeline layer (which
@@ -28,8 +27,7 @@ Async toggle (`GIGACHAT_ASYNC=1`):
   default is `0` (sync, hot-path); CI sets `1` (async, batch).
 
 Day 1 PR #4 ships OAuth + chat plumbing. Real prompts arrive Day 2;
-until then `call()` raises `LLMError` with a "prompt file missing"
-pointer, just like CloseRouter.
+until then `call()` raises `LLMError` with a "prompt file missing" pointer.
 """
 
 from __future__ import annotations
@@ -44,7 +42,7 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from apps.api.llm.base import LLMError, render_messages
-from apps.api.llm.closerouter_client import _extract_json_object, _strip_trailing_commas
+from apps.api.llm.json_utils import extract_json_object, strip_trailing_commas
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -174,12 +172,12 @@ class GigaChatClient:
     ) -> dict[str, Any]:
         content = self._post_chat_content(messages=messages, request_id=request_id)
 
-        extracted = _extract_json_object(content)
+        extracted = extract_json_object(content)
 
         try:
             return json.loads(extracted)
         except json.JSONDecodeError:
-            scrubbed = _strip_trailing_commas(extracted)
+            scrubbed = strip_trailing_commas(extracted)
             try:
                 return json.loads(scrubbed)
             except json.JSONDecodeError as exc:
