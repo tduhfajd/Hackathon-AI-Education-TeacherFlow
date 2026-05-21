@@ -39,6 +39,7 @@ pypdf = pytest.importorskip("pypdf")
 from io import BytesIO  # noqa: E402
 
 from apps.api.exports import render_variant_set_pdf  # noqa: E402
+from apps.api.exports.text_format import format_plain_text_to_html  # noqa: E402
 
 
 _SVG_DIAGRAM = """
@@ -49,28 +50,34 @@ _SVG_DIAGRAM = """
 </svg>
 """
 
+_V1_CONTENT = (
+    "Часть A.\n"
+    "1) Решите уравнение: x² + 5x − 14 = 0.\n"
+    "2) Постройте параболу на координатной плоскости."
+)
+_V2_CONTENT = (
+    "Часть A.\n"
+    "1) Решите уравнение: x² − 3x − 10 = 0.\n"
+    "2) Найдите сумму корней по теореме Виета."
+)
+
 _PAYLOAD = {
     "title": "Квадратные уравнения — контрольная работа",
     "subject": "math",
     "policy_version": "v1",
+    "layout": "handout",
+    "include_answers": True,
     "variants": [
         {
             "idx": 1,
-            "content": (
-                "Решите уравнение: "
-                "<span class='formula'>x² + 5x − 14 = 0</span>. "
-                "Постройте параболу на координатной плоскости."
-                f"<div class='diagram'>{_SVG_DIAGRAM}</div>"
-            ),
+            "content": _V1_CONTENT,
+            "content_html": format_plain_text_to_html(_V1_CONTENT),
             "answer": "x₁ = 2, x₂ = −7",
         },
         {
             "idx": 2,
-            "content": (
-                "Решите уравнение: "
-                "<span class='formula'>x² − 3x − 10 = 0</span>. "
-                "Найдите сумму корней по теореме Виета."
-            ),
+            "content": _V2_CONTENT,
+            "content_html": format_plain_text_to_html(_V2_CONTENT),
             "answer": "x₁ = 5, x₂ = −2; сумма корней = 3",
         },
     ],
@@ -134,6 +141,21 @@ def test_footer_policy_version_present() -> None:
     text = _extract_text(pdf)
 
     assert "policy v1" in text, "page footer (policy_version) not rendered"
+
+
+def test_handout_layout_student_header_present() -> None:
+    pdf = render_variant_set_pdf(_PAYLOAD)
+    text = _extract_text(pdf)
+    assert "Фамилия, имя" in text
+    assert "Вариант 1" in text
+
+
+def test_handout_without_answers_skips_answer_section() -> None:
+    payload = {**_PAYLOAD, "include_answers": False}
+    pdf = render_variant_set_pdf(payload)
+    text = _extract_text(pdf)
+    assert "Ответы" not in text
+    assert "Вариант 2" in text
 
 
 def test_answers_on_separate_page() -> None:

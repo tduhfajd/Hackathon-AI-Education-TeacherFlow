@@ -28,7 +28,7 @@
       color: #1a1a1a;
     }
 
-    header {
+    header.doc-header {
       border-bottom: 2px solid #1a1a1a;
       padding-bottom: 8mm;
       margin-bottom: 8mm;
@@ -50,16 +50,63 @@
     }
 
     .variant {
-      page-break-inside: avoid;
       margin-bottom: 10mm;
       padding-bottom: 6mm;
+    }
+
+    .variant-handout {
+      page-break-after: always;
+      border-bottom: none;
+      padding-bottom: 0;
+      margin-bottom: 0;
+    }
+
+    .variant-handout:last-of-type {
+      page-break-after: auto;
+    }
+
+    .variant-compact {
+      page-break-inside: avoid;
       border-bottom: 1px dashed #ccc;
+    }
+
+    .student-header {
+      margin-bottom: 8mm;
+      padding: 4mm 5mm;
+      border: 1px solid #bbb;
+      border-radius: 2mm;
+      font-size: 10pt;
+    }
+
+    .student-header .row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 3mm;
+    }
+
+    .student-header .line {
+      border-bottom: 1px solid #333;
+      min-width: 55mm;
+      display: inline-block;
     }
 
     .variant-header {
       font-weight: bold;
-      font-size: 12pt;
+      font-size: 13pt;
+      margin-bottom: 5mm;
+    }
+
+    .content ol.task-items {
+      margin: 0;
+      padding-left: 7mm;
+    }
+
+    .content ol.task-items li {
       margin-bottom: 3mm;
+    }
+
+    .content p.section-heading {
+      margin: 4mm 0 2mm 0;
     }
 
     .formula {
@@ -91,27 +138,64 @@
   </style>
 </head>
 <body>
-  <header>
+  {% if answers_only %}
+  <header class="doc-header">
     <h1>{{ title }}</h1>
     <span class="subject-tag">{{ subject }}</span>
   </header>
-
-  <main>
-    {% for v in variants %}
-    <section class="variant">
-      <div class="variant-header">Вариант {{ v.idx }}</div>
-      <div class="content">{{ v.content | safe }}</div>
-    </section>
-    {% endfor %}
-  </main>
-
   <section class="answer-section">
-    <h2>Ответы</h2>
+    <h2>Ответы (для учителя)</h2>
     {% for v in variants %}
     <div class="answer">
       <strong>Вариант {{ v.idx }}:</strong> {{ v.answer | safe }}
     </div>
     {% endfor %}
   </section>
+  {% elif layout == 'handout' %}
+    {% for v in variants %}
+    <section class="variant variant-handout">
+      <header class="doc-header">
+        <h1>{{ title }}</h1>
+        <span class="subject-tag">{{ subject }}</span>
+      </header>
+      <div class="student-header">
+        <div class="row">
+          <span>Фамилия, имя: <span class="line">&nbsp;</span></span>
+          <span>Класс: <span class="line" style="min-width: 25mm">&nbsp;</span></span>
+        </div>
+        <div class="row">
+          <span>Дата: <span class="line" style="min-width: 30mm">&nbsp;</span></span>
+          <span><strong>Вариант {{ v.idx }}</strong></span>
+        </div>
+      </div>
+      <div class="variant-header">Задания</div>
+      <div class="content">{{ v.content_html | safe }}</div>
+    </section>
+    {% endfor %}
+  {% else %}
+    <header class="doc-header">
+      <h1>{{ title }}</h1>
+      <span class="subject-tag">{{ subject }}</span>
+    </header>
+    <main>
+      {% for v in variants %}
+      <section class="variant variant-compact">
+        <div class="variant-header">Вариант {{ v.idx }}</div>
+        <div class="content">{{ v.content_html | safe }}</div>
+      </section>
+      {% endfor %}
+    </main>
+  {% endif %}
+
+  {% if include_answers %}
+  <section class="answer-section">
+    <h2>Ответы (для учителя)</h2>
+    {% for v in variants %}
+    <div class="answer">
+      <strong>Вариант {{ v.idx }}:</strong> {{ v.answer | safe }}
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
 </body>
 </html>

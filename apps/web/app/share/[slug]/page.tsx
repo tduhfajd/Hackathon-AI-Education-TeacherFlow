@@ -4,6 +4,8 @@ import * as React from "react";
 import { useParams } from "next/navigation";
 
 import { SiteLogo } from "@/components/brand/site-logo";
+import { HtmlContentView } from "@/components/tasks/html-content-view";
+import { TaskContentView } from "@/components/tasks/task-content-view";
 import { ApiError, share as shareApi, type PublicShare } from "@/lib/api-client";
 
 export default function PublicSharePage() {
@@ -67,18 +69,26 @@ export default function PublicSharePage() {
         <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
           Эталон
         </h2>
-        <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">
-          {data.original_text}
-        </p>
+        <div className="mt-3">
+          {data.original_text_html ? (
+            <HtmlContentView html={data.original_text_html} />
+          ) : (
+            <TaskContentView text={data.original_text} />
+          )}
+        </div>
       </section>
 
       <div className="mt-8 space-y-6">
         {data.variants.map((v) => (
           <section key={v.idx} className="rounded-lg border bg-card p-6">
             <h2 className="font-medium">Вариант {v.idx}</h2>
-            <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">
-              {v.content}
-            </p>
+            <div className="mt-3">
+              {v.content_html ? (
+                <HtmlContentView html={v.content_html} />
+              ) : (
+                <TaskContentView text={v.content} />
+              )}
+            </div>
             {v.answer ? (
               <p className="mt-4 border-t pt-3 text-sm text-muted-foreground">
                 <span className="font-medium text-foreground">Ответ: </span>

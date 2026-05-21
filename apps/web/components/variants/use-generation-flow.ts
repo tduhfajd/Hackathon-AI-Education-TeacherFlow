@@ -42,6 +42,24 @@ export function useGenerationFlow() {
     setState({ kind: "ready", variantSet: vs });
   }, []);
 
+  const loadLatestForTask = React.useCallback(async (taskId: number) => {
+    try {
+      const vs = await variantSets.latestForTask(taskId);
+      if (vs === null) return;
+      setState((prev) =>
+        prev.kind === "idle" ? { kind: "ready", variantSet: vs } : prev
+      );
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : "Не удалось загрузить готовые варианты.";
+      setState((prev) =>
+        prev.kind === "idle" ? { kind: "error", message: msg } : prev
+      );
+    }
+  }, []);
+
   const start = React.useCallback(async (body: CreateVariantSetRequest) => {
     setState({ kind: "starting" });
     try {
@@ -238,6 +256,7 @@ export function useGenerationFlow() {
     start,
     regenerate,
     reloadVariantSet,
+    loadLatestForTask,
     regeneratingIdx,
     regenError,
   };

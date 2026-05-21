@@ -3,7 +3,7 @@
 Day 2 lands the AnalyzerOutput. GeneratorOutput, judge schemas, etc.
 follow on Days 3–6.
 
-Source of truth: `instructions-and-cases/docs/difficulty-methodology.md` §2.
+Source of truth: `docs/difficulty-methodology.md` §2.
 The analyzer extracts a difficulty profile of 5 base axes + subject-specific
 extensions (math: numeric_range_class, solution_uniqueness; english: cefr_level,
 grammar_targets).

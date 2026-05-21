@@ -1,0 +1,64 @@
+"""Sanitize rich-text HTML from TipTap and derive plain text for LLM/export fallbacks."""
+
+from __future__ import annotations
+
+import re
+from html import unescape
+
+import bleach
+
+_ALLOWED_TAGS = [
+    "p",
+    "br",
+    "strong",
+    "b",
+    "em",
+    "i",
+    "u",
+    "s",
+    "del",
+    "mark",
+    "ol",
+    "ul",
+    "li",
+    "h1",
+    "h2",
+    "h3",
+    "blockquote",
+    "a",
+]
+_ALLOWED_ATTRS = {"a": ["href", "title", "rel", "target"]}
+
+
+def sanitize_html(html: str) -> str:
+    """Strip scripts/styles and limit tags to school worksheet formatting."""
+    cleaned = bleach.clean(
+        html.strip(),
+        tags=_ALLOWED_TAGS,
+        attributes=_ALLOWED_ATTRS,
+        strip=True,
+    )
+    return cleaned or "<p></p>"
+
+
+_BLOCK_BREAK = re.compile(
+    r"</(?:p|li|h[1-3]|blockquote|div|tr)>\s*",
+    re.IGNORECASE,
+)
+
+
+def html_to_plain_text(html: str) -> str:
+    """Best-effort plain text for LLM prompts and DOCX line export."""
+    if not html.strip():
+        return ""
+    s = re.sub(r"<br\s*/?>", "\n", html, flags=re.IGNORECASE)
+    s = _BLOCK_BREAK.sub("\n", s)
+    s = re.sub(r"<[^>]+>", "", s)
+    s = unescape(s)
+    lines = [ln.strip() for ln in s.splitlines()]
+    collapsed: list[str] = []
+    for ln in lines:
+        if not ln and collapsed and collapsed[-1] == "":
+            continue
+        collapsed.append(ln)
+    return "\n".join(collapsed).strip()

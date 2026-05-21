@@ -19,8 +19,8 @@
 |---|---|
 | Understand the plan / Day-by-day roadmap | `instructions-and-cases/plan.md` |
 | Understand the case / customer requirements | `instructions-and-cases/task.md`, `instructions-and-cases/Требования.md` |
-| Methodology — difficulty profile, judges, voting | `instructions-and-cases/docs/difficulty-methodology.md` |
-| Product research — barriers, variation strategies | `instructions-and-cases/docs/research.md` |
+| Methodology — difficulty profile, judges, voting | `docs/difficulty-methodology.md` |
+| Product research — barriers, variation strategies | `docs/research.md` |
 | Day 0 deliverables / dev-loop overview | `docs/day-0-proof-kit.md` |
 | CI / runner setup | `docs/ci-runner-setup.md` |
 | Branch & merge policy | `docs/repository-policy.md` |
@@ -121,7 +121,7 @@ Goldset gate on every PR must pass on live GigaChat — see `docs/day-0-proof-ki
 - Plan ambiguity → re-read `instructions-and-cases/plan.md` §-by-§; if still unclear,
   ask the orchestrator before guessing.
 - Methodology question (what counts as "fail"? what threshold?) →
-  `instructions-and-cases/docs/difficulty-methodology.md`.
+  `docs/difficulty-methodology.md`.
 - "Where should this code live?" → plan §1.4 has the directory map. Match it.
 - "Should I add this feature?" → plan §9 lists explicit cuts. If your feature is on
   that list, drop it.

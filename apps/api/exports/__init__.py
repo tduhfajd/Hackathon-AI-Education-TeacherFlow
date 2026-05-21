@@ -53,5 +53,6 @@ def render_variant_set_pdf(payload: dict) -> bytes:
 
 
 from apps.api.exports.docx import render_variant_set_docx  # noqa: E402
+from apps.api.exports.zip_export import render_variant_set_zip  # noqa: E402
 
-__all__ = ["render_variant_set_pdf", "render_variant_set_docx"]
+__all__ = ["render_variant_set_pdf", "render_variant_set_docx", "render_variant_set_zip"]

@@ -13,8 +13,12 @@ import { EditorBubbleMenu } from "./EditorBubbleMenu";
 import "./editor.css";
 
 interface Props {
+  /** Plain text fallback when no HTML is stored yet. */
   value?: string;
+  /** Stored TipTap HTML; takes precedence over `value` for initial content. */
+  valueHtml?: string | null;
   onChangeText?: (text: string) => void;
+  onChangeHtml?: (html: string) => void;
   placeholder?: string;
   editable?: boolean;
   minHeight?: string;
@@ -23,9 +27,17 @@ interface Props {
   className?: string;
 }
 
+function initialEditorContent(value?: string, valueHtml?: string | null): string {
+  if (valueHtml?.trim()) return valueHtml;
+  if (!value?.trim()) return "";
+  return `<p>${value.replace(/\n/g, "</p><p>")}</p>`;
+}
+
 export function RichTextEditor({
   value,
+  valueHtml,
   onChangeText,
+  onChangeHtml,
   placeholder = "Начните вводить текст или введите «/» для команд…",
   editable = true,
   minHeight = "120px",
@@ -44,12 +56,13 @@ export function RichTextEditor({
       Link.configure({ openOnClick: false }),
       Typography,
     ],
-    content: value ? `<p>${value.replace(/\n/g, "</p><p>")}</p>` : "",
+    content: initialEditorContent(value, valueHtml),
     editable,
     autofocus: autoFocus,
     immediatelyRender: false,
     onUpdate: ({ editor: ed }) => {
       onChangeText?.(ed.getText());
+      onChangeHtml?.(ed.getHTML());
     },
     editorProps: {
       attributes: {

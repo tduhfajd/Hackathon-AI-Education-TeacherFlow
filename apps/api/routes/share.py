@@ -20,6 +20,8 @@ from apps.api.auth.dependencies import get_current_user
 from apps.api.config import get_settings
 from apps.api.db.models import ShareLink, User, VariantSet
 from apps.api.db.session import get_session
+from apps.api.exports.html_sanitize import sanitize_html
+from apps.api.exports.text_format import format_plain_text_to_html
 from apps.api.routes.tasks import load_owned_task
 
 router = APIRouter(tags=["share"])
@@ -54,6 +56,7 @@ class CreateShareLinkResponse(BaseModel):
 class PublicVariantResponse(BaseModel):
     idx: int
     content: str
+    content_html: str | None = None
     answer: str | None
 
 
@@ -62,6 +65,7 @@ class PublicShareResponse(BaseModel):
     subject: str
     policy_version: str
     original_text: str
+    original_text_html: str | None = None
     variants: list[PublicVariantResponse]
     view_count: int
 
@@ -143,15 +147,26 @@ async def get_public_share(
 
     task = vs.task
     sorted_variants = sorted(vs.variants, key=lambda v: v.idx)
+    ref_html = (
+        sanitize_html(task.original_text_html)
+        if task.original_text_html
+        else format_plain_text_to_html(task.original_text)
+    )
     return PublicShareResponse(
         title=task.title,
         subject=task.subject,
         policy_version=vs.policy_version,
         original_text=task.original_text,
+        original_text_html=ref_html,
         variants=[
             PublicVariantResponse(
                 idx=v.idx + 1,
                 content=v.content,
+                content_html=(
+                    sanitize_html(v.content_html)
+                    if v.content_html
+                    else format_plain_text_to_html(v.content)
+                ),
                 answer=v.answer,
             )
             for v in sorted_variants

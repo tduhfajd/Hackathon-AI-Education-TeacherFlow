@@ -18,7 +18,7 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,6 +33,7 @@ from apps.api.pipeline.job_runner import spawn_job, spawn_regenerate_job
 from apps.api.pipeline.refine import refine_variant_text
 from apps.api.routes.tasks import load_owned_task
 from apps.api.llm.base import LLMError
+from apps.api.exports.html_sanitize import html_to_plain_text, sanitize_html
 
 router = APIRouter(prefix="/variant_sets", tags=["variants"])
 
@@ -57,6 +58,7 @@ class CreateVariantSetResponse(BaseModel):
 class VariantResponse(BaseModel):
     idx: int
     content: str
+    content_html: str | None = None
     answer: str | None
     judge_results_json: dict | None
     is_locked_by_user: bool
@@ -96,8 +98,15 @@ class RegenerateResponse(BaseModel):
 
 
 class PatchVariantContentRequest(BaseModel):
-    content: str = Field(min_length=1, max_length=10_000)
+    content: str | None = Field(default=None, min_length=1, max_length=10_000)
+    content_html: str | None = Field(default=None, min_length=1, max_length=50_000)
     answer: str | None = Field(default=None, max_length=500)
+
+    @model_validator(mode="after")
+    def require_content_field(self) -> PatchVariantContentRequest:
+        if self.content is None and self.content_html is None:
+            raise ValueError("at least one of content or content_html is required")
+        return self
 
 
 class RefineVariantRequest(BaseModel):
@@ -126,6 +135,26 @@ async def _latest_job(session: AsyncSession, variant_set_id: int) -> GenerationJ
         .limit(1)
     )
     return result.scalar_one_or_none()
+
+
+async def _variant_set_response(
+    session: AsyncSession,
+    variant_set: VariantSet,
+) -> VariantSetResponse:
+    latest = await _latest_job(session, variant_set.id)
+    return VariantSetResponse(
+        id=variant_set.id,
+        task_id=variant_set.task_id,
+        n_variants=variant_set.n_variants,
+        status=variant_set.status,
+        created_at=variant_set.created_at,
+        profile=variant_set.analyzed_profile_json,
+        variants=sorted(
+            [VariantResponse.model_validate(v) for v in variant_set.variants],
+            key=lambda v: v.idx,
+        ),
+        latest_job=LatestJobResponse.model_validate(latest) if latest else None,
+    )
 
 
 # --- Routes ----------------------------------------------------------------
@@ -277,6 +306,29 @@ async def create_variant_set(
     )
 
 
+@router.get("/by_task/{task_id}/latest", response_model=VariantSetResponse | None)
+async def get_latest_variant_set_for_task(
+    task_id: int,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> VariantSetResponse | None:
+    """Return the latest ready variant set for a task, if one exists."""
+    task = await load_owned_task(session, task_id, user.id)
+    variant_set = (await session.execute(
+        select(VariantSet)
+        .where(
+            VariantSet.task_id == task.id,
+            VariantSet.status.in_(["ok", "partial"]),
+        )
+        .options(selectinload(VariantSet.variants))
+        .order_by(VariantSet.created_at.desc(), VariantSet.id.desc())
+        .limit(1)
+    )).scalar_one_or_none()
+    if variant_set is None:
+        return None
+    return await _variant_set_response(session, variant_set)
+
+
 @router.get("/{variant_set_id}", response_model=VariantSetResponse)
 async def get_variant_set(
     variant_set_id: int,
@@ -294,20 +346,7 @@ async def get_variant_set(
     # Ownership via the parent task.
     await load_owned_task(session, vs.task_id, user.id)
 
-    latest = await _latest_job(session, vs.id)
-    return VariantSetResponse(
-        id=vs.id,
-        task_id=vs.task_id,
-        n_variants=vs.n_variants,
-        status=vs.status,
-        created_at=vs.created_at,
-        profile=vs.analyzed_profile_json,
-        variants=sorted(
-            [VariantResponse.model_validate(v) for v in vs.variants],
-            key=lambda v: v.idx,
-        ),
-        latest_job=LatestJobResponse.model_validate(latest) if latest else None,
-    )
+    return await _variant_set_response(session, vs)
 
 
 @router.post(
@@ -421,9 +460,16 @@ async def patch_variant_content(
     if variant_row is None:
         raise HTTPException(status_code=404, detail="variant not found")
 
-    variant_row.content = body.content
+    if body.content_html is not None:
+        clean = sanitize_html(body.content_html)
+        variant_row.content_html = clean
+        variant_row.content = html_to_plain_text(clean)
+    elif body.content is not None:
+        variant_row.content = body.content
+        variant_row.content_html = None
     if body.answer is not None:
         variant_row.answer = body.answer
+    variant_row.is_locked_by_user = True
     await session.commit()
     await session.refresh(variant_row)
     return VariantResponse.model_validate(variant_row)
@@ -483,6 +529,8 @@ async def refine_variant(
         ) from e
 
     variant_row.content = refined.content
+    variant_row.content_html = None
+    variant_row.is_locked_by_user = False
     if refined.answer is not None:
         variant_row.answer = refined.answer
     await session.commit()

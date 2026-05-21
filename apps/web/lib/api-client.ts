@@ -91,6 +91,9 @@ export const apiPost = <T>(path: string, body?: unknown, init?: RequestInit) =>
 export const apiPatch = <T>(path: string, body?: unknown, init?: RequestInit) =>
   request<T>("PATCH", path, body, init);
 
+export const apiDelete = <T>(path: string, init?: RequestInit) =>
+  request<T>("DELETE", path, undefined, init);
+
 // --- Typed endpoints -------------------------------------------------------
 
 export interface User {
@@ -121,6 +124,7 @@ export interface Task {
   subject: string;
   source_type: string;
   original_text: string;
+  original_text_html?: string | null;
   tags: string[];
   pinned: boolean;
   created_at: string;
@@ -130,14 +134,24 @@ export interface CreateTaskRequest {
   title: string;
   subject: Subject;
   original_text: string;
+  original_text_html?: string;
   source_type?: SourceType;
   tags?: string[];
+}
+
+export interface PatchTaskRequest {
+  title?: string;
+  original_text?: string;
+  original_text_html?: string;
 }
 
 export const tasks = {
   list: () => apiGet<Task[]>("/tasks"),
   get: (id: number) => apiGet<Task>(`/tasks/${id}`),
   create: (body: CreateTaskRequest) => apiPost<Task>("/tasks", body),
+  update: (id: number, body: PatchTaskRequest) =>
+    apiPatch<Task>(`/tasks/${id}`, body),
+  delete: (id: number) => apiDelete<void>(`/tasks/${id}`),
   upload: async (file: File, title: string, subject: Subject): Promise<Task> => {
     const form = new FormData();
     form.append("file", file);
@@ -216,6 +230,7 @@ export interface VariantJudgeResults {
 export interface VariantPayload {
   idx: number;
   content: string;
+  content_html?: string | null;
   answer: string | null;
   judge_results_json: VariantJudgeResults | null;
   is_locked_by_user: boolean;
@@ -281,6 +296,8 @@ export const variantSets = {
   create: (body: CreateVariantSetRequest) =>
     apiPost<CreateVariantSetResponse>("/variant_sets", body),
   get: (id: number) => apiGet<VariantSet>(`/variant_sets/${id}`),
+  latestForTask: (taskId: number) =>
+    apiGet<VariantSet | null>(`/variant_sets/by_task/${taskId}/latest`),
   regenerate: (variantSetId: number, variantIdx: number) =>
     apiPost<RegenerateResponse>(
       `/variant_sets/${variantSetId}/variants/${variantIdx}/regenerate`
@@ -288,7 +305,7 @@ export const variantSets = {
   patchContent: (
     variantSetId: number,
     variantIdx: number,
-    body: { content: string; answer?: string }
+    body: { content?: string; content_html?: string; answer?: string }
   ) =>
     apiPatch<VariantPayload>(
       `/variant_sets/${variantSetId}/variants/${variantIdx}`,
@@ -299,10 +316,44 @@ export const variantSets = {
       `/variant_sets/${variantSetId}/variants/${variantIdx}/refine`,
       { instruction }
     ),
-  exportPdf: (variantSetId: number): string =>
-    `${BASE}/exports/${variantSetId}/pdf`,
-  exportDocx: (variantSetId: number): string =>
-    `${BASE}/exports/${variantSetId}/docx`,
+  exportPdf: (
+    variantSetId: number,
+    opts?: {
+      layout?: "handout" | "compact";
+      include_answers?: boolean;
+      variant_idx?: number;
+      answers_only?: boolean;
+    }
+  ): string => {
+    const params = new URLSearchParams();
+    if (opts?.layout) params.set("layout", opts.layout);
+    if (opts?.include_answers === false) params.set("include_answers", "false");
+    if (opts?.variant_idx !== undefined) {
+      params.set("variant_idx", String(opts.variant_idx));
+    }
+    if (opts?.answers_only) params.set("answers_only", "true");
+    const qs = params.toString();
+    return `${BASE}/exports/${variantSetId}/pdf${qs ? `?${qs}` : ""}`;
+  },
+  exportDocx: (
+    variantSetId: number,
+    opts?: { layout?: "handout" | "compact"; include_answers?: boolean }
+  ): string => {
+    const params = new URLSearchParams();
+    if (opts?.layout) params.set("layout", opts.layout);
+    if (opts?.include_answers === false) params.set("include_answers", "false");
+    const qs = params.toString();
+    return `${BASE}/exports/${variantSetId}/docx${qs ? `?${qs}` : ""}`;
+  },
+  exportZip: (
+    variantSetId: number,
+    opts?: { include_answers?: boolean }
+  ): string => {
+    const params = new URLSearchParams();
+    if (opts?.include_answers) params.set("include_answers", "true");
+    const qs = params.toString();
+    return `${BASE}/exports/${variantSetId}/zip${qs ? `?${qs}` : ""}`;
+  },
 };
 
 export interface CreateShareLinkResponse {
@@ -314,6 +365,7 @@ export interface CreateShareLinkResponse {
 export interface PublicShareVariant {
   idx: number;
   content: string;
+  content_html?: string | null;
   answer: string | null;
 }
 
@@ -322,6 +374,7 @@ export interface PublicShare {
   subject: string;
   policy_version: string;
   original_text: string;
+  original_text_html?: string | null;
   variants: PublicShareVariant[];
   view_count: number;
 }

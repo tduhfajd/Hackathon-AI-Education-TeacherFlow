@@ -9,21 +9,19 @@ import type { VariantSet } from "@/lib/api-client";
 
 interface Props {
   variantSet: VariantSet;
-  referenceIdx?: number;
+  /** Teacher's reference worksheet — left side of the diff. */
+  referenceText: string;
 }
 
-export function VariantDiffView({ variantSet, referenceIdx = 0 }: Props) {
-  const [compareIdx, setCompareIdx] = React.useState(
-    referenceIdx === 0 ? 1 : 0
-  );
+export function VariantDiffView({ variantSet, referenceText }: Props) {
+  const [compareIdx, setCompareIdx] = React.useState(0);
 
-  const base = variantSet.variants[referenceIdx];
   const compare = variantSet.variants[compareIdx];
 
-  if (!base || !compare) {
+  if (!compare) {
     return (
       <p className="text-sm text-muted-foreground">
-        Нужно минимум два варианта для сравнения.
+        Нет вариантов для сравнения с эталоном.
       </p>
     );
   }
@@ -31,56 +29,55 @@ export function VariantDiffView({ variantSet, referenceIdx = 0 }: Props) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span className="text-muted-foreground">Сравниваем:</span>
-        <span className="font-medium">Вариант #{base.idx + 1}</span>
-        <span className="text-muted-foreground">↔</span>
+        <span className="text-muted-foreground">Эталон ↔</span>
         <select
           className="rounded border bg-background px-2 py-1 text-sm"
           value={compareIdx}
           onChange={(e) => setCompareIdx(Number(e.target.value))}
+          aria-label="Вариант для сравнения"
         >
-          {variantSet.variants.map((v, i) =>
-            i !== referenceIdx ? (
-              <option key={i} value={i}>
-                Вариант #{v.idx + 1}
-              </option>
-            ) : null
-          )}
+          {variantSet.variants.map((v, i) => (
+            <option key={v.idx} value={i}>
+              Вариант #{v.idx + 1}
+              {v.is_locked_by_user ? " (правка учителя)" : ""}
+            </option>
+          ))}
         </select>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        {[base, compare].map((v) => (
-          <div key={v.idx} className="space-y-2 rounded-lg border bg-card p-4">
-            <p className="text-xs font-medium text-muted-foreground">
-              Вариант #{v.idx + 1}
-            </p>
-            {v.judge_results_json && (
-              <div className="flex flex-wrap gap-2">
-                {v.judge_results_json.difficulty.pass && (
-                  <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-800">
-                    ✓ Сложность сохранена
-                  </span>
-                )}
-                {v.judge_results_json.semantic.pass && (
-                  <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs text-blue-800">
-                    ✓ Ответы уникальны
-                  </span>
-                )}
-              </div>
+      <div className="rounded-lg border bg-card p-4 space-y-2">
+        <p className="text-xs font-medium text-muted-foreground">
+          Вариант #{compare.idx + 1}
+          {compare.is_locked_by_user && (
+            <span className="ml-2 text-amber-700">· отредактирован вручную</span>
+          )}
+        </p>
+        {compare.judge_results_json && (
+          <div className="flex flex-wrap gap-2">
+            {compare.judge_results_json.difficulty.pass && (
+              <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-800">
+                ✓ Сложность сохранена
+              </span>
             )}
-            {v.judge_results_json && <JudgeBadges judges={v.judge_results_json} />}
+            {compare.judge_results_json.semantic.pass && (
+              <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs text-blue-800">
+                ✓ Ответы уникальны
+              </span>
+            )}
           </div>
-        ))}
+        )}
+        {compare.judge_results_json && (
+          <JudgeBadges judges={compare.judge_results_json} />
+        )}
       </div>
 
       <div className="overflow-hidden rounded-lg border text-xs">
         <ReactDiffViewer
-          oldValue={base.content}
+          oldValue={referenceText}
           newValue={compare.content}
           splitView
           compareMethod={DiffMethod.WORDS}
-          leftTitle={`Вариант #${base.idx + 1}`}
+          leftTitle="Эталон"
           rightTitle={`Вариант #${compare.idx + 1}`}
           useDarkTheme={false}
           styles={{

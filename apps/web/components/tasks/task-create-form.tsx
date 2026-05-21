@@ -29,6 +29,7 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
   const [title, setTitle] = React.useState("");
   const [subject, setSubject] = React.useState<Subject>("math");
   const [originalText, setOriginalText] = React.useState("");
+  const [originalHtml, setOriginalHtml] = React.useState("");
   const [inputMode, setInputMode] = React.useState<InputMode>("text");
   const [file, setFile] = React.useState<File | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
@@ -47,6 +48,9 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
           title: title.trim(),
           subject,
           original_text: originalText.trim(),
+          ...(originalHtml.trim()
+            ? { original_text_html: originalHtml.trim() }
+            : {}),
         });
       }
       onCreated();
@@ -134,6 +138,7 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
           <RichTextEditor
             placeholder="Вставьте текст задания, которое нужно размножить в N вариантов."
             onChangeText={setOriginalText}
+            onChangeHtml={setOriginalHtml}
             minHeight="140px"
             showToolbar
           />

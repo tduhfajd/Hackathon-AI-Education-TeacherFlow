@@ -27,6 +27,18 @@ class _PermissiveDict(BaseModel):
     model_config = {"extra": "allow"}
 
 
+@pytest.fixture(autouse=True)
+def _reset_gigachat_state():
+    from apps.api.config import get_settings
+    from apps.api.llm import gigachat_client as gc_mod
+
+    get_settings.cache_clear()
+    gc_mod.clear_token_cache()
+    yield
+    get_settings.cache_clear()
+    gc_mod.clear_token_cache()
+
+
 # ---------------------------------------------------------------- dispatcher
 
 
@@ -157,6 +169,119 @@ def test_gigachat_oauth_and_chat(monkeypatch: pytest.MonkeyPatch) -> None:
     client.call(prompt="judge_difficulty", fixture_id="m01", schema=_PermissiveDict)
     assert len(requests_seen) == 3  # only one extra chat call
 
+    # A new client instance should reuse the process-wide OAuth cache too.
+    another_client = gc_mod.GigaChatClient()
+    another_client.call(prompt="judge_difficulty", fixture_id="m01", schema=_PermissiveDict)
+    assert len(requests_seen) == 4  # still no second OAuth round-trip
+
+    prompt_file.unlink()
+
+
+@pytest.mark.fast
+def test_gigachat_retries_chat_read_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GIGACHAT_AUTH_KEY", "Zm9vOmJhcg==")
+    monkeypatch.setenv("GIGACHAT_MAX_RETRIES", "1")
+    monkeypatch.setenv("GIGACHAT_MIN_INTERVAL_S", "0")
+    monkeypatch.delenv("GIGACHAT_CA_BUNDLE", raising=False)
+
+    prompt_file = _create_prompt_file(
+        monkeypatch,
+        "judge_difficulty",
+        "evaluate {fixture_id}: {task_text}",
+    )
+    chat_attempts = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal chat_attempts
+        if "oauth" in str(request.url):
+            return httpx.Response(
+                200,
+                json={
+                    "access_token": "ya29.token",
+                    "expires_at": (1_700_000_000 + 3600) * 1000,
+                },
+            )
+        chat_attempts += 1
+        if chat_attempts == 1:
+            raise httpx.ReadTimeout("slow model response", request=request)
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": "{\"verdict\": \"pass\"}"}}]},
+        )
+
+    from apps.api.config import get_settings
+    from apps.api.llm import gigachat_client as gc_mod
+
+    get_settings.cache_clear()
+    _patch_httpx_client(monkeypatch, gc_mod, handler)
+    monkeypatch.setattr(gc_mod.time, "time", lambda: 1_700_000_000.0)
+    monkeypatch.setattr(gc_mod.time, "sleep", lambda _seconds: None)
+
+    client = gc_mod.GigaChatClient()
+    result = client.call(
+        prompt="judge_difficulty",
+        fixture_id="m01",
+        schema=_PermissiveDict,
+        variables={"task_text": "2+2="},
+    )
+
+    assert result.model_dump()["verdict"] == "pass"
+    assert chat_attempts == 2
+    prompt_file.unlink()
+
+
+@pytest.mark.fast
+def test_gigachat_retries_429_with_backoff(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GIGACHAT_AUTH_KEY", "Zm9vOmJhcg==")
+    monkeypatch.setenv("GIGACHAT_MAX_RETRIES", "2")
+    monkeypatch.setenv("GIGACHAT_MIN_INTERVAL_S", "0")
+    monkeypatch.delenv("GIGACHAT_CA_BUNDLE", raising=False)
+
+    prompt_file = _create_prompt_file(
+        monkeypatch,
+        "judge_difficulty",
+        "evaluate {fixture_id}: {task_text}",
+    )
+    chat_attempts = 0
+    sleeps: list[float] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal chat_attempts
+        if "oauth" in str(request.url):
+            return httpx.Response(
+                200,
+                json={
+                    "access_token": "ya29.token",
+                    "expires_at": (1_700_000_000 + 3600) * 1000,
+                },
+            )
+        chat_attempts += 1
+        if chat_attempts == 1:
+            return httpx.Response(429, json={"status": 429}, headers={"retry-after": "7"})
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": "{\"verdict\": \"pass\"}"}}]},
+        )
+
+    from apps.api.config import get_settings
+    from apps.api.llm import gigachat_client as gc_mod
+
+    get_settings.cache_clear()
+    _patch_httpx_client(monkeypatch, gc_mod, handler)
+    monkeypatch.setattr(gc_mod.time, "time", lambda: 1_700_000_000.0)
+    monkeypatch.setattr(gc_mod.time, "sleep", lambda seconds: sleeps.append(seconds))
+
+    client = gc_mod.GigaChatClient()
+    result = client.call(
+        prompt="judge_difficulty",
+        fixture_id="m01",
+        schema=_PermissiveDict,
+        variables={"task_text": "2+2="},
+    )
+
+    assert result.model_dump()["verdict"] == "pass"
+    assert chat_attempts == 2
+    assert sleeps == [7.0]
     prompt_file.unlink()
 
 
