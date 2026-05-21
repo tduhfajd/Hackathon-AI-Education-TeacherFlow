@@ -27,7 +27,7 @@
 | **Кейс** | № 4 — «ИИ-генератор вариантов заданий» |
 | **Автор** | **Евграфов Вадим** · ник **macadamm** · Белгородский кампус Школы 21 |
 | **Контакты** | [@vadim_evgrafov](https://t.me/vadim_evgrafov) |
-| **Репозиторий** | `ssh://git@gitlab.vadimevgrafov.ru:2224/learning/teacherflow.git` |
+| **Репозиторий** | https://gitlab.vadimevgrafov.ru/learning/teacherflow |
 
 Демо-предметы: **математика 5–9 класс** и **английский A2–B1**. Архитектура **subject-agnostic** — ядро рассчитано на расширение на другие предметы.
 
@@ -276,7 +276,7 @@ teacherflow/
 ### Шаг 1. Клонирование
 
 ```bash
-git clone ssh://git@gitlab.vadimevgrafov.ru:2224/learning/teacherflow.git
+git clone https://gitlab.vadimevgrafov.ru/learning/teacherflow.git
 cd teacherflow
 ```
 
