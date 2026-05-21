@@ -99,6 +99,20 @@ eval-prompt: ## Inner-loop: one prompt × one fixture. Vars: PROMPT=analyzer FIX
 smoke: ## Hit /healthz + /readyz on the running stack. Vars: API_URL=http://localhost:8000
 	$(PYTHON) scripts/smoke.py
 
+.PHONY: smoke-deploy
+smoke-deploy: ## Smoke against production API. Vars: API_URL=https://api.teacherflow.ru WEB_URL=...
+	API_URL=$${API_URL:-https://api.teacherflow.ru} \
+	WEB_URL=$${WEB_URL:-https://teacherflow.ru} \
+	$(PYTHON) scripts/smoke.py --web-url "$${WEB_URL:-https://teacherflow.ru}"
+
+.PHONY: prod-up
+prod-up: ## Production stack (pet-server / jwilder proxy). Requires .env + external proxy network
+	docker compose -f infra/docker-compose.prod.yml --env-file .env up -d --build
+
+.PHONY: prod-down
+prod-down: ## Stop production compose stack
+	docker compose -f infra/docker-compose.prod.yml --env-file .env down
+
 .PHONY: lint
 lint: ## Ruff check (lint + format check) over apps/ scripts/ tests/
 	@if $(PYTHON) -c "import ruff" 2>/dev/null; then \

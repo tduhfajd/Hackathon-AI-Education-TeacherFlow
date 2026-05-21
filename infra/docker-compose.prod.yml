@@ -1,0 +1,117 @@
+# Production stack for pet-server (plan D9 / Day 10).
+#
+# Default path: attach to the host's jwilder/nginx-proxy network so
+# Let's Encrypt is handled by nginx-letsencrypt on the server.
+#
+#   docker compose -f infra/docker-compose.prod.yml --env-file .env up -d --build
+#
+# Alternative: terminate TLS with bundled nginx — see docs/deploy.md.
+
+name: teacherflow-prod
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: teacherflow-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-teacherflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-teacherflow}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-teacherflow}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: teacherflow-redis
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.api
+    container_name: teacherflow-api
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-teacherflow}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-teacherflow}
+      ALEMBIC_DATABASE_URL: postgresql://${POSTGRES_USER:-teacherflow}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-teacherflow}
+      REDIS_URL: redis://redis:6379/0
+      API_PORT: "8000"
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://teacherflow.ru,https://www.teacherflow.ru,https://share.teacherflow.ru}
+      LLM_BACKEND: ${LLM_BACKEND:-gigachat}
+      # jwilder/nginx-proxy + acme-companion (adjust network name on your host)
+      VIRTUAL_HOST: ${API_VIRTUAL_HOST:-api.teacherflow.ru}
+      VIRTUAL_PORT: "8000"
+      LETSENCRYPT_HOST: ${API_VIRTUAL_HOST:-api.teacherflow.ru}
+      LETSENCRYPT_EMAIL: ${LETSENCRYPT_EMAIL:?set LETSENCRYPT_EMAIL in .env}
+    expose:
+      - "8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: /app/infra/docker-entrypoint.prod.sh
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    networks:
+      - default
+      - proxy
+
+  web:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.web.prod
+      args:
+        API_URL: http://api:8000
+    container_name: teacherflow-web
+    restart: unless-stopped
+    environment:
+      API_URL: http://api:8000
+      NODE_ENV: production
+      VIRTUAL_HOST: ${WEB_VIRTUAL_HOST:-teacherflow.ru,share.teacherflow.ru}
+      VIRTUAL_PORT: "3000"
+      LETSENCRYPT_HOST: ${WEB_VIRTUAL_HOST:-teacherflow.ru,share.teacherflow.ru}
+      LETSENCRYPT_EMAIL: ${LETSENCRYPT_EMAIL:?set LETSENCRYPT_EMAIL in .env}
+    expose:
+      - "3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"fetch('http://127.0.0.1:3000').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\"",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    networks:
+      - default
+      - proxy
+
+networks:
+  proxy:
+    external: true
+    name: ${NGINX_PROXY_NETWORK:-nginx-proxy}
+
+volumes:
+  postgres_data:

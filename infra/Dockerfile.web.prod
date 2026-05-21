@@ -1,0 +1,30 @@
+FROM node:20-alpine AS builder
+
+WORKDIR /app
+
+COPY apps/web/package.json apps/web/package-lock.json* ./
+RUN npm ci
+
+COPY apps/web/ ./
+
+# Baked at build time for Next.js rewrites (server-side /api proxy target).
+ARG API_URL=http://api:8000
+ENV API_URL=${API_URL}
+
+RUN npm run build
+
+FROM node:20-alpine AS runner
+
+WORKDIR /app
+
+ENV NODE_ENV=production
+ENV PORT=3000
+
+COPY --from=builder /app/package.json /app/package-lock.json* ./
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/.next ./.next
+COPY --from=builder /app/public ./public
+
+EXPOSE 3000
+
+CMD ["npm", "run", "start", "--", "-p", "3000", "-H", "0.0.0.0"]

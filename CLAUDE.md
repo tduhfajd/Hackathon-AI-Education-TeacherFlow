@@ -35,6 +35,7 @@
 | Inner-loop CLI (single prompt × single fixture, <3 sec) | `scripts/eval_prompt.py` |
 | Fixture regeneration after methodology change | `scripts/regen_goldset.py` |
 | Smoke / health / readiness checks | `scripts/smoke.py` (Day 1+) |
+| Production deploy (nginx + LE, pet-server) | `docs/deploy.md`, `infra/docker-compose.prod.yml` |
 | Goldset + antipattern pytest gate | `tests/goldset.py`, `tests/antipattern.py` (Day 1+) |
 | Recorded LLM cassettes for deterministic tests | `tests/cassettes/` |
 

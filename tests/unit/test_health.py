@@ -10,12 +10,21 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
+from apps.api.config import get_settings
+from apps.api.db.session import _async_session_factory, get_async_engine, get_sync_engine
 from apps.api.main import app
 from apps.api.middleware import REQUEST_ID_HEADER
 
 
 @pytest.fixture
-def client() -> TestClient:
+def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    """In-memory SQLite so /readyz database probe does not need Postgres."""
+    monkeypatch.setenv("DATABASE_URL", "sqlite+aiosqlite:///:memory:")
+    monkeypatch.setenv("ALEMBIC_DATABASE_URL", "sqlite+aiosqlite:///:memory:")
+    get_settings.cache_clear()
+    get_async_engine.cache_clear()
+    get_sync_engine.cache_clear()
+    _async_session_factory.cache_clear()
     return TestClient(app)
 
 
@@ -30,14 +39,15 @@ def test_healthz_returns_ok(client: TestClient) -> None:
 
 
 @pytest.mark.fast
-def test_readyz_returns_ok_with_skipped_checks(client: TestClient) -> None:
-    """Day 1 baseline: dependencies are 'skipped', overall ok=True."""
+def test_readyz_returns_ok_with_database_check(client: TestClient) -> None:
     resp = client.get("/readyz")
     assert resp.status_code == 200
     body = resp.json()
     assert body["ok"] is True
     assert set(body["checks"].keys()) == {"database", "redis", "gigachat"}
-    assert all(check["status"] == "skipped" for check in body["checks"].values())
+    assert body["checks"]["database"]["status"] == "ok"
+    assert body["checks"]["redis"]["status"] == "skipped"
+    assert body["checks"]["gigachat"]["status"] == "skipped"
 
 
 @pytest.mark.fast
