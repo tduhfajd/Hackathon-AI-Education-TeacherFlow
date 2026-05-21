@@ -253,6 +253,12 @@ export interface VariantSet {
   n_variants: number;
   status: VariantSetStatus;
   created_at: string;
+  /**
+   * Methodology fingerprint (P1-1, REVIEW §6.2). Always present — backed by
+   * NOT NULL columns. Surfaced in the trust-strip above the variant grid.
+   */
+  policy_name: string;
+  policy_version: string;
   profile: Record<string, unknown> | null;
   variants: VariantPayload[];
   latest_job: LatestJob | null;

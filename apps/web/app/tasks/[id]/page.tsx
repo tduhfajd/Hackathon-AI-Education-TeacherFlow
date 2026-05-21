@@ -14,6 +14,8 @@ import { EditableTaskTitle } from "@/components/tasks/editable-task-title";
 import { ExportDownloadMenu } from "@/components/variants/export-download-menu";
 import { VariantCard } from "@/components/variants/variant-card";
 import { VariantDiffView } from "@/components/variants/variant-diff-view";
+import { TrustStrip } from "@/components/variants/trust-strip";
+import { VerdictHeader } from "@/components/variants/verdict-header";
 import { useGenerationFlow } from "@/components/variants/use-generation-flow";
 import {
   ApiError,
@@ -369,6 +371,8 @@ function GenerationResult({
           </a>
         </p>
       ) : null}
+      <VerdictHeader variantSet={variantSet} />
+      <TrustStrip variantSet={variantSet} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex gap-2">
           <Button

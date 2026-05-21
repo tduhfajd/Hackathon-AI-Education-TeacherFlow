@@ -3,6 +3,7 @@
 import * as React from "react";
 
 import { Badge } from "@/components/ui/badge";
+import { formatAxisTooltip } from "@/lib/judge-axis-labels";
 import type {
   VariantJudgeResults,
   VotingDecision,
@@ -38,14 +39,35 @@ export function JudgeBadges({ judges }: Props) {
     <div className="flex flex-wrap items-center gap-2">
       <Badge tone={decision.tone}>{decision.label}</Badge>
       <Badge tone="neutral">{judges.pass_count} / 3 судей за</Badge>
-      <Badge tone={structuralTone} title={judges.structural.reasoning}>
+      <Badge
+        tone={structuralTone}
+        title={formatAxisTooltip(
+          "structural",
+          judges.structural.pass,
+          judges.structural.reasoning,
+        )}
+      >
         Структура {judges.structural.score}/10
       </Badge>
-      <Badge tone={difficultyTone} title={judges.difficulty.reasoning}>
+      <Badge
+        tone={difficultyTone}
+        title={formatAxisTooltip(
+          "difficulty",
+          judges.difficulty.pass,
+          judges.difficulty.reasoning,
+        )}
+      >
         Сложность {deltaSign}
         {judges.difficulty.delta_estimate}
       </Badge>
-      <Badge tone={semanticTone} title={judges.semantic.reasoning}>
+      <Badge
+        tone={semanticTone}
+        title={formatAxisTooltip(
+          "semantic",
+          judges.semantic.pass,
+          judges.semantic.reasoning,
+        )}
+      >
         Уникальность {judges.semantic.score}/10
       </Badge>
     </div>
