@@ -44,6 +44,7 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from apps.api.llm.base import LLMError, render_messages
+from apps.api.llm.closerouter_client import _extract_json_object, _strip_trailing_commas
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -82,7 +83,7 @@ class GigaChatClient:
             "GIGACHAT_API_URL",
             "https://gigachat.devices.sberbank.ru/api/v1",
         )).rstrip("/")
-        self.model = model or os.environ.get("GIGACHAT_MODEL_MAX", "GigaChat-2-Max")
+        self.model = model or os.environ.get("GIGACHAT_MODEL_PRO", "GigaChat-2-Pro")
         if async_mode is None:
             async_mode = os.environ.get("GIGACHAT_ASYNC", "0") == "1"
         self.async_mode = async_mode
@@ -103,8 +104,9 @@ class GigaChatClient:
         fixture_id: str,
         schema: type[T],
         request_id: str | None = None,
+        variables: dict[str, str] | None = None,
     ) -> T:
-        messages = render_messages(prompt=prompt, fixture_id=fixture_id)
+        messages = render_messages(prompt=prompt, fixture_id=fixture_id, variables=variables)
         raw = self._post_chat(messages=messages, request_id=request_id)
         try:
             return schema.model_validate(raw)
@@ -170,6 +172,25 @@ class GigaChatClient:
         messages: list[dict[str, str]],
         request_id: str | None,
     ) -> dict[str, Any]:
+        content = self._post_chat_content(messages=messages, request_id=request_id)
+
+        extracted = _extract_json_object(content)
+
+        try:
+            return json.loads(extracted)
+        except json.JSONDecodeError:
+            scrubbed = _strip_trailing_commas(extracted)
+            try:
+                return json.loads(scrubbed)
+            except json.JSONDecodeError as exc:
+                raise LLMError(f"GigaChat content is not valid JSON: {content[:500]}") from exc
+
+    def _post_chat_content(
+        self,
+        *,
+        messages: list[dict[str, Any]],
+        request_id: str | None,
+    ) -> str:
         token = self._get_token()
         headers = {
             "Authorization": f"Bearer {token}",
@@ -207,8 +228,85 @@ class GigaChatClient:
             content = body["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError) as exc:
             raise LLMError(f"GigaChat response missing choices[0].message.content: {body}") from exc
+        return str(content)
 
+    def upload_file(self, *, data: bytes, filename: str, mime_type: str) -> str:
+        """Upload a file to GigaChat storage and return its attachment id."""
+        token = self._get_token()
+        headers = {
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json",
+        }
         try:
-            return json.loads(content)
-        except json.JSONDecodeError as exc:
-            raise LLMError(f"GigaChat content is not valid JSON: {content[:500]}") from exc
+            with self._http_client() as client:
+                resp = client.post(
+                    f"{self.api_url}/files",
+                    headers=headers,
+                    data={"purpose": "general"},
+                    files={"file": (filename, data, mime_type)},
+                )
+        except httpx.HTTPError as exc:
+            raise LLMError(f"GigaChat file upload HTTP error: {exc}") from exc
+
+        if resp.status_code >= 400:
+            raise LLMError(f"GigaChat file upload returned {resp.status_code}: {resp.text[:500]}")
+
+        body = resp.json()
+        file_id = body.get("id")
+        if not file_id:
+            raise LLMError(f"GigaChat file upload response missing id: {body}")
+        return str(file_id)
+
+    def delete_file(self, file_id: str) -> None:
+        """Best-effort cleanup for temporary OCR uploads."""
+        token = self._get_token()
+        headers = {
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json",
+        }
+        try:
+            with self._http_client() as client:
+                resp = client.post(f"{self.api_url}/files/{file_id}/delete", headers=headers)
+        except httpx.HTTPError as exc:
+            raise LLMError(f"GigaChat file delete HTTP error: {exc}") from exc
+        if resp.status_code >= 400:
+            raise LLMError(f"GigaChat file delete returned {resp.status_code}: {resp.text[:500]}")
+
+    def extract_text_from_image(
+        self,
+        *,
+        data: bytes,
+        mime_type: str,
+        request_id: str | None = None,
+    ) -> str:
+        """Use a Pro vision-capable model to extract worksheet text from an image."""
+        file_id = self.upload_file(data=data, filename=_image_filename(mime_type), mime_type=mime_type)
+        try:
+            return self._post_chat_content(
+                messages=[
+                    {
+                        "role": "user",
+                        "content": (
+                            "Извлеки текст учебного задания с изображения. "
+                            "Сохрани порядок строк и колонок насколько возможно. "
+                            "Верни только распознанный текст без комментариев. "
+                            "Если символ не уверен, оставь ближайший читаемый вариант."
+                        ),
+                        "attachments": [file_id],
+                    }
+                ],
+                request_id=request_id,
+            ).strip()
+        finally:
+            try:
+                self.delete_file(file_id)
+            except LLMError:
+                pass
+
+
+def _image_filename(mime_type: str) -> str:
+    if mime_type == "image/png":
+        return "task-image.png"
+    if mime_type == "image/jpeg":
+        return "task-image.jpg"
+    return "task-image"

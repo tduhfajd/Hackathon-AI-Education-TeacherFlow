@@ -136,3 +136,41 @@ def test_semantic_judge_recorded_backend_replays_cassette() -> None:
         assert out.score == 10
     finally:
         os.environ.pop("LLM_BACKEND", None)
+
+
+@pytest.mark.fast
+def test_semantic_judge_gigachat_backend_calls_client(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LLM_BACKEND", "gigachat")
+    seen: dict[str, object] = {}
+
+    class StubGigaChatClient:
+        def __init__(self, **kwargs):  # type: ignore[no-untyped-def]
+            seen["init"] = kwargs
+
+        def call(self, **kwargs):  # type: ignore[no-untyped-def]
+            seen.update(kwargs)
+            return SemanticJudgeOutput(
+                duplicate_pairs=[],
+                answer_collisions=[],
+                trivial_copies=[],
+                pass_=True,
+                score=10,
+                reasoning="OK",
+            )
+
+    monkeypatch.setattr("apps.api.pipeline.judges.semantic.GigaChatClient", StubGigaChatClient)
+    variants = GeneratorOutput(
+        variants=[
+            GeneratedVariant(idx=0, text="1+1=", answer="2"),
+            GeneratedVariant(idx=1, text="2+2=", answer="4"),
+        ]
+    )
+
+    out = semantic_judge(reference_text="3+3=", variants=variants, fixture_id="m01")
+
+    assert out.pass_ is True
+    assert seen["init"] == {"model": "GigaChat-2"}
+    assert seen["prompt"] == "semantic_judge"
+    assert seen["variables"]["reference_text"] == "3+3="  # type: ignore[index]

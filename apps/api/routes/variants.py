@@ -18,7 +18,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -143,6 +143,33 @@ async def create_variant_set(
     )).scalar_one_or_none()
     if existing is not None:
         latest = await _latest_job(session, existing.id)
+        if existing.status == "failed":
+            enforce_generate_limit(user.id)
+            await session.execute(delete(Variant).where(Variant.variant_set_id == existing.id))
+            existing.status = "pending"
+            existing.analyzed_profile_json = None
+            job = GenerationJob(variant_set_id=existing.id, status="queued")
+            session.add(job)
+            await session.commit()
+
+            request_id = getattr(request.state, "request_id", None)
+            spawn_job(
+                request.app,
+                variant_set_id=existing.id,
+                job_id=job.id,
+                task_text=task.original_text,
+                expected_answer=body.expected_answer,
+                n_variants=body.n_variants,
+                fixture_id=body.fixture_id,
+                request_id=request_id,
+            )
+
+            return CreateVariantSetResponse(
+                variant_set_id=existing.id,
+                job_id=job.id,
+                status="queued",
+                idempotent_replay=False,
+            )
         return CreateVariantSetResponse(
             variant_set_id=existing.id,
             job_id=latest.id if latest else 0,
@@ -177,6 +204,33 @@ async def create_variant_set(
                 detail="idempotency race resolution failed",
             )
         latest = await _latest_job(session, existing.id)
+        if existing.status == "failed":
+            enforce_generate_limit(user.id)
+            await session.execute(delete(Variant).where(Variant.variant_set_id == existing.id))
+            existing.status = "pending"
+            existing.analyzed_profile_json = None
+            job = GenerationJob(variant_set_id=existing.id, status="queued")
+            session.add(job)
+            await session.commit()
+
+            request_id = getattr(request.state, "request_id", None)
+            spawn_job(
+                request.app,
+                variant_set_id=existing.id,
+                job_id=job.id,
+                task_text=task.original_text,
+                expected_answer=body.expected_answer,
+                n_variants=body.n_variants,
+                fixture_id=body.fixture_id,
+                request_id=request_id,
+            )
+
+            return CreateVariantSetResponse(
+                variant_set_id=existing.id,
+                job_id=job.id,
+                status="queued",
+                idempotent_replay=False,
+            )
         return CreateVariantSetResponse(
             variant_set_id=existing.id,
             job_id=latest.id if latest else 0,

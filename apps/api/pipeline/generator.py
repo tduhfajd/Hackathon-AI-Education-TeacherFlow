@@ -22,6 +22,7 @@ from pathlib import Path
 
 from apps.api.llm.base import LLMError
 from apps.api.llm.closerouter_client import CloseRouterClient
+from apps.api.llm.gigachat_client import GigaChatClient
 from apps.api.llm.recorded_client import RecordedLLMClient
 from apps.api.pipeline.schemas import (
     AnalyzerOutput,
@@ -89,8 +90,20 @@ def generate(
         )
 
     if backend == "gigachat":
-        raise NotImplementedError(
-            "gigachat backend for generator is Day 3+ work — use closerouter for dev iteration."
+        client = GigaChatClient(
+            model=os.environ.get("GIGACHAT_MODEL_GENERATOR", os.environ.get("GIGACHAT_MODEL_PRO", "GigaChat-2-Pro"))
+        )
+        return client.call(
+            prompt=PROMPT_NAME,
+            fixture_id=cassette_key,
+            schema=GeneratorOutput,
+            request_id=request_id,
+            variables={
+                "task_text": task_text,
+                "expected_answer": expected_answer,
+                "profile_json": profile.model_dump_json(indent=2),
+                "n_variants": str(n_variants),
+            },
         )
 
     raise LLMError(f"unknown LLM_BACKEND: {backend!r}")
@@ -160,8 +173,22 @@ def generate_single(
         return GeneratedVariant(idx=variant_idx, text=v.text, answer=v.answer)
 
     if backend == "gigachat":
-        raise NotImplementedError(
-            "gigachat backend for generator is Day 3+ work — use closerouter for dev iteration."
+        client = GigaChatClient(
+            model=os.environ.get("GIGACHAT_MODEL_GENERATOR", os.environ.get("GIGACHAT_MODEL_PRO", "GigaChat-2-Pro"))
         )
+        out = client.call(
+            prompt=PROMPT_NAME,
+            fixture_id=f"{fixture_id}_n1_v{variant_idx}",
+            schema=SingleGeneratorOutput,
+            request_id=request_id,
+            variables={
+                "task_text": task_text,
+                "expected_answer": expected_answer,
+                "profile_json": profile.model_dump_json(indent=2),
+                "n_variants": "1",
+            },
+        )
+        v = out.variants[0]
+        return GeneratedVariant(idx=variant_idx, text=v.text, answer=v.answer)
 
     raise LLMError(f"unknown LLM_BACKEND: {backend!r}")
