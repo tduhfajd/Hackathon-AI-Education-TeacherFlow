@@ -41,14 +41,19 @@ logs: ## Tail logs of all compose services
 	@docker compose -f infra/docker-compose.yml logs -f --tail=100
 
 .PHONY: seed
-seed: ## Run Alembic migrations + seed policies (alembic.ini is at repo root)
+seed: ## Run Alembic migrations + seed policies + seed judge user
 	@if [ -f apps/api/seed/policies.py ]; then \
 		alembic upgrade head && \
-		$(PYTHON) -m apps.api.seed.policies; \
+		$(PYTHON) -m apps.api.seed.policies && \
+		$(PYTHON) -m apps.api.seed.judge_user; \
 	else \
 		echo "seed not wired yet — Day 1 PR #5 work."; \
 		exit 1; \
 	fi
+
+.PHONY: seed-judge
+seed-judge: ## Idempotently seed judge@teacherflow.ru with one demo task in their library
+	$(PYTHON) -m apps.api.seed.judge_user
 
 .PHONY: install
 install: ## Install Python dev dependencies into the active venv

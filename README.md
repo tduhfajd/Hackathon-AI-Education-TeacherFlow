@@ -76,6 +76,22 @@
 
 ---
 
+## Для жюри: 60 секунд
+
+Всё уже готово, регистрироваться и ничего загружать не нужно.
+
+1. Откройте https://teacherflow.ru
+2. Войдите:
+   - **Email:** `judge@teacherflow.ru`
+   - **Пароль:** `judge`
+3. В библиотеке уже есть закреплённое задание **«Демо: дроби»** — откройте его.
+4. Посмотрите 3 готовых варианта со всеми вердиктами судей (structural / difficulty / semantic) и side-by-side diff с эталоном. Это — кэшированный канонический пример (фикстура `m01`), он же используется в скринкасте; результат идентичный и не зависит от живого LLM.
+5. Хотите проверить генерацию на своём задании? Создайте новое в той же сессии — оно пойдёт через GigaChat Pro+Lite в реальном времени (≤60 сек).
+
+> Аккаунт `judge@teacherflow.ru` создаётся идемпотентно командой `make seed-judge` (см. ниже) и переживает рестарт инфраструктуры.
+
+---
+
 ## Ключевой функционал
 
 ### Для учителя
@@ -379,6 +395,7 @@ cp .env.example .env
 
 alembic upgrade head
 python -m apps.api.seed.policies
+python -m apps.api.seed.judge_user  # judge@teacherflow.ru / judge — для жюри
 
 export LLM_BACKEND=fake
 uvicorn apps.api.main:app --reload --port 8000
