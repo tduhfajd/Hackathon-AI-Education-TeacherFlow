@@ -4,6 +4,10 @@ import * as React from "react";
 import Link from "next/link";
 
 import { LogoutButton, useAuthGuard } from "@/components/auth/use-auth-guard";
+import {
+  AppShellHeader,
+  NavLinkButton,
+} from "@/components/layout/app-shell-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError, library as libraryApi, type Task } from "@/lib/api-client";
@@ -27,22 +31,13 @@ export default function LibraryPage() {
 
   return (
     <main className="container mx-auto max-w-4xl px-6 py-10">
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Библиотека</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Поиск по названию · закреплённые сверху
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link href="/dashboard">
-            <Button variant="ghost" size="sm">
-              Рабочий стол
-            </Button>
-          </Link>
-          <LogoutButton />
-        </div>
-      </header>
+      <AppShellHeader
+        title="Библиотека"
+        subtitle="Поиск по названию · закреплённые сверху"
+      >
+        <NavLinkButton href="/dashboard" label="Рабочий стол" />
+        <LogoutButton />
+      </AppShellHeader>
 
       <LibraryBody />
     </main>
