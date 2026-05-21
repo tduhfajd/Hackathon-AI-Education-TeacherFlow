@@ -28,8 +28,8 @@ COPY scripts/ ./scripts/
 COPY alembic.ini ./
 
 # Entrypoint
-COPY infra/docker-entrypoint.sh ./infra/
-RUN chmod +x ./infra/docker-entrypoint.sh
+COPY infra/docker-entrypoint.sh infra/docker-entrypoint.prod.sh ./infra/
+RUN chmod +x ./infra/docker-entrypoint.sh ./infra/docker-entrypoint.prod.sh
 
 EXPOSE 8000
 

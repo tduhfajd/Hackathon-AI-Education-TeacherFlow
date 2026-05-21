@@ -23,6 +23,9 @@ from typing import Literal
 from fastapi import APIRouter, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from sqlalchemy import text
+
+from apps.api.db.session import _async_session_factory
 
 router = APIRouter(tags=["health"])
 
@@ -50,6 +53,15 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+async def _check_database() -> ReadyCheck:
+    try:
+        async with _async_session_factory()() as session:
+            await session.execute(text("SELECT 1"))
+        return ReadyCheck(status="ok")
+    except Exception as exc:  # noqa: BLE001 — surface dependency failure to monitoring
+        return ReadyCheck(status="fail", detail=str(exc)[:200])
+
+
 @router.get("/healthz", response_model=HealthResponse, summary="Liveness probe")
 async def healthz() -> HealthResponse:
     return HealthResponse(ok=True, timestamp=_now_iso())
@@ -57,14 +69,12 @@ async def healthz() -> HealthResponse:
 
 @router.get("/readyz", response_model=ReadyResponse, summary="Readiness probe")
 async def readyz() -> JSONResponse:
-    # Day 1 PR #3: no live dependencies yet. Each future PR flips one check
-    # from "skipped" to "ok"/"fail":
-    #   - PR #4: gigachat (OAuth token fetchable)
-    #   - PR #5: database (SELECT 1) + redis (PING)
     checks: dict[str, ReadyCheck] = {
-        "database": ReadyCheck(status="skipped", detail="wired in PR #5"),
-        "redis": ReadyCheck(status="skipped", detail="wired in PR #5"),
-        "gigachat": ReadyCheck(status="skipped", detail="wired in PR #4"),
+        "database": await _check_database(),
+        # Redis client not wired yet — rate limits use in-process store for MVP.
+        "redis": ReadyCheck(status="skipped", detail="no redis client in hot path"),
+        # GigaChat is probed by goldset CI, not on every readiness poll (avoids OAuth noise).
+        "gigachat": ReadyCheck(status="skipped", detail="checked via goldset gate, not readyz"),
     }
     overall_ok = all(c.status != "fail" for c in checks.values())
     payload = ReadyResponse(ok=overall_ok, checks=checks, timestamp=_now_iso())

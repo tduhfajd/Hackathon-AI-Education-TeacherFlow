@@ -29,6 +29,7 @@ from urllib.request import Request, urlopen
 
 DEFAULT_TIMEOUT_S = 5
 DEFAULT_API_URL = os.environ.get("API_URL", "http://localhost:8000")
+DEFAULT_WEB_URL = os.environ.get("WEB_URL", "")
 
 
 def _probe(url: str, timeout: int) -> tuple[bool, str]:
@@ -51,10 +52,14 @@ def main() -> int:
                         help=f"Base API URL (default: {DEFAULT_API_URL})")
     parser.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT_S,
                         help=f"Per-request timeout, seconds (default: {DEFAULT_TIMEOUT_S})")
+    parser.add_argument("--web-url", default=DEFAULT_WEB_URL,
+                        help="Optional Next.js base URL (e.g. https://teacherflow.ru)")
     args = parser.parse_args()
 
     base = args.api_url.rstrip("/")
     targets = [f"{base}/healthz", f"{base}/readyz"]
+    if args.web_url:
+        targets.append(args.web_url.rstrip("/") + "/")
 
     failed = 0
     for url in targets:
