@@ -301,6 +301,60 @@ def test_parse_image_normalizes_text() -> None:
 
 
 @pytest.mark.fast
+def test_parse_image_auto_uses_gigachat_for_noisy_tesseract(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """OCR_BACKEND=auto escalates noisy worksheet OCR to GigaChat Pro vision."""
+    data = _make_png_bytes()
+    monkeypatch.setenv("OCR_BACKEND", "auto")
+    seen: dict[str, object] = {}
+
+    class StubGigaChatClient:
+        def __init__(self, **kwargs):  # type: ignore[no-untyped-def]
+            seen["init"] = kwargs
+
+        def extract_text_from_image(self, **kwargs):  # type: ignore[no-untyped-def]
+            seen.update(kwargs)
+            return "1+1=\n2+2="
+
+    monkeypatch.setattr("apps.api.llm.gigachat_client.GigaChatClient", StubGigaChatClient)
+    with patch(
+        "pytesseract.image_to_string",
+        return_value="| 10+2= 11455\n| B41=|\np] 6+7= |\n| 2+10= |",
+    ):
+        doc = parse(data, "image/png")
+
+    assert doc.text == "1+1=\n2+2="
+    assert seen["init"] == {"model": "GigaChat-2-Pro"}
+    assert seen["mime_type"] == "image/png"
+
+
+@pytest.mark.fast
+def test_parse_image_auto_falls_back_when_gigachat_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A missing/expired Pro package should not break uploads in auto mode."""
+    data = _make_png_bytes()
+    monkeypatch.setenv("OCR_BACKEND", "auto")
+
+    class StubGigaChatClient:
+        def __init__(self, **kwargs):  # type: ignore[no-untyped-def]
+            pass
+
+        def extract_text_from_image(self, **kwargs):  # type: ignore[no-untyped-def]
+            from apps.api.llm.base import LLMError
+
+            raise LLMError("payment required")
+
+    monkeypatch.setattr("apps.api.llm.gigachat_client.GigaChatClient", StubGigaChatClient)
+    noisy = "| 10+2= 11455\n| B41=|\np] 6+7= |\n| 2+10= |"
+    with patch("pytesseract.image_to_string", return_value=noisy):
+        doc = parse(data, "image/png")
+
+    assert doc.text == noisy
+
+
+@pytest.mark.fast
 def test_image_mime_types_in_supported() -> None:
     from apps.api.pipeline.parser import SUPPORTED_MIME_TYPES
     assert SUPPORTED_MIME_TYPES["image/jpeg"] == "img"

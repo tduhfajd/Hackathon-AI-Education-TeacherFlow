@@ -154,3 +154,50 @@ def test_structural_judge_recorded_backend_replays_cassette() -> None:
         assert out.score == 10
     finally:
         os.environ.pop("LLM_BACKEND", None)
+
+
+@pytest.mark.fast
+def test_structural_judge_gigachat_backend_calls_client(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LLM_BACKEND", "gigachat")
+    seen: dict[str, object] = {}
+
+    class StubGigaChatClient:
+        def __init__(self, **kwargs):  # type: ignore[no-untyped-def]
+            seen["init"] = kwargs
+
+        def call(self, **kwargs):  # type: ignore[no-untyped-def]
+            seen.update(kwargs)
+            return StructuralJudgeOutput(
+                pass_=True,
+                missing_invariants=[],
+                extras=[],
+                score=10,
+                reasoning="OK",
+            )
+
+    monkeypatch.setattr("apps.api.pipeline.judges.structural.GigaChatClient", StubGigaChatClient)
+    profile = AnalyzerOutput(
+        subject="math",
+        steps=1,
+        operations=["сложение"],
+        bloom_level="apply",
+        lexical_complexity="A1",
+        answer_form="число",
+        invariants=["пример на сложение"],
+        numeric_range_class="int_0_100",
+        solution_uniqueness="unique",
+    )
+
+    out = structural_judge(
+        analyzer_output=profile,
+        variant_text="2+3=",
+        fixture_id="m01",
+        variant_idx=0,
+    )
+
+    assert out.pass_ is True
+    assert seen["init"] == {"model": "GigaChat-2"}
+    assert seen["prompt"] == "structural_judge"
+    assert seen["variables"]["variant_text"] == "2+3="  # type: ignore[index]

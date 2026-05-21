@@ -227,7 +227,11 @@ def test_gigachat_oauth_and_chat(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GIGACHAT_AUTH_KEY", "Zm9vOmJhcg==")
     monkeypatch.delenv("GIGACHAT_CA_BUNDLE", raising=False)
 
-    prompt_file = _create_prompt_file(monkeypatch, "judge_difficulty", "evaluate {fixture_id}")
+    prompt_file = _create_prompt_file(
+        monkeypatch,
+        "judge_difficulty",
+        "evaluate {fixture_id}: {task_text}",
+    )
     requests_seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -244,7 +248,7 @@ def test_gigachat_oauth_and_chat(monkeypatch: pytest.MonkeyPatch) -> None:
             200,
             json={
                 "choices": [
-                    {"message": {"content": json.dumps({"verdict": "pass"})}}
+                    {"message": {"content": "```json\n{\"verdict\": \"pass\",}\n```"}}
                 ]
             },
         )
@@ -257,19 +261,75 @@ def test_gigachat_oauth_and_chat(monkeypatch: pytest.MonkeyPatch) -> None:
 
     client = gc_mod.GigaChatClient()
     result = client.call(
-        prompt="judge_difficulty", fixture_id="m01", schema=_PermissiveDict
+        prompt="judge_difficulty",
+        fixture_id="m01",
+        schema=_PermissiveDict,
+        variables={"task_text": "2+2="},
     )
     assert result.model_dump()["verdict"] == "pass"
     # 2 requests: oauth + chat
     assert len(requests_seen) == 2
     assert "oauth" in str(requests_seen[0].url)
     assert requests_seen[1].headers["Authorization"] == "Bearer ya29.token"
+    chat_payload = json.loads(requests_seen[1].content)
+    assert chat_payload["messages"][0]["content"] == "evaluate m01: 2+2="
 
     # Second call must reuse cached token — no additional OAuth round-trip.
     client.call(prompt="judge_difficulty", fixture_id="m01", schema=_PermissiveDict)
     assert len(requests_seen) == 3  # only one extra chat call
 
     prompt_file.unlink()
+
+
+@pytest.mark.fast
+def test_gigachat_image_ocr_uploads_attaches_and_deletes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Vision OCR path: upload file → chat with attachment → delete file."""
+    monkeypatch.setenv("GIGACHAT_AUTH_KEY", "Zm9vOmJhcg==")
+    monkeypatch.delenv("GIGACHAT_CA_BUNDLE", raising=False)
+    requests_seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests_seen.append(request)
+        url = str(request.url)
+        if "oauth" in url:
+            return httpx.Response(
+                200,
+                json={
+                    "access_token": "ya29.token",
+                    "expires_at": (1_700_000_000 + 3600) * 1000,
+                },
+            )
+        if url.endswith("/files"):
+            assert b'name="purpose"\r\n\r\ngeneral' in request.content
+            return httpx.Response(200, json={"id": "file-123"})
+        if url.endswith("/chat/completions"):
+            payload = json.loads(request.content)
+            assert payload["model"] == "GigaChat-2-Pro"
+            assert payload["messages"][0]["attachments"] == ["file-123"]
+            return httpx.Response(
+                200,
+                json={"choices": [{"message": {"content": "1+1=\n2+2="}}]},
+            )
+        if url.endswith("/files/file-123/delete"):
+            return httpx.Response(200, json={"deleted": True})
+        raise AssertionError(f"unexpected URL: {url}")
+
+    from apps.api.llm import gigachat_client as gc_mod
+
+    _patch_httpx_client(monkeypatch, gc_mod, handler)
+    monkeypatch.setattr(gc_mod.time, "time", lambda: 1_700_000_000.0)
+
+    client = gc_mod.GigaChatClient(model="GigaChat-2-Pro")
+    text = client.extract_text_from_image(data=b"png", mime_type="image/png")
+
+    assert text == "1+1=\n2+2="
+    assert [str(r.url).split("/api/v1")[-1] for r in requests_seen[1:]] == [
+        "/files",
+        "/chat/completions",
+        "/files/file-123/delete",
+    ]
 
 
 # ---------------------------------------------------------------- helpers

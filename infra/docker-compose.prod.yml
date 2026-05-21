@@ -52,6 +52,13 @@ services:
       CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:-https://teacherflow.ru,https://www.teacherflow.ru,https://share.teacherflow.ru}
       LLM_BACKEND: ${LLM_BACKEND:-gigachat}
       GIGACHAT_CA_BUNDLE: ${GIGACHAT_CA_BUNDLE:-/etc/ssl/certs/ca-certificates.crt}
+      GIGACHAT_MODEL_PRO: ${GIGACHAT_MODEL_PRO:-GigaChat-2-Pro}
+      GIGACHAT_MODEL_LITE: ${GIGACHAT_MODEL_LITE:-GigaChat-2}
+      GIGACHAT_MODEL_OCR: ${GIGACHAT_MODEL_OCR:-GigaChat-2-Pro}
+      GIGACHAT_MODEL_ANALYZER: ${GIGACHAT_MODEL_ANALYZER:-GigaChat-2-Pro}
+      GIGACHAT_MODEL_GENERATOR: ${GIGACHAT_MODEL_GENERATOR:-GigaChat-2-Pro}
+      GIGACHAT_MODEL_JUDGE: ${GIGACHAT_MODEL_JUDGE:-GigaChat-2}
+      OCR_BACKEND: ${OCR_BACKEND:-auto}
       # jwilder/nginx-proxy + acme-companion (adjust network name on your host)
       VIRTUAL_HOST: ${API_VIRTUAL_HOST:-api.teacherflow.ru}
       VIRTUAL_PORT: "8000"

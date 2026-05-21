@@ -24,7 +24,7 @@ type FlowState =
   | { kind: "error"; message: string };
 
 const POLL_INTERVAL_MS = 2000;
-const TERMINAL_JOB_STATUSES = new Set(["ok", "failed"]);
+const READY_SET_STATUSES = new Set(["ok", "partial"]);
 
 export function useGenerationFlow() {
   const [state, setState] = React.useState<FlowState>({ kind: "idle" });
@@ -38,10 +38,20 @@ export function useGenerationFlow() {
     setState({ kind: "starting" });
     try {
       const res = await variantSets.create(body);
-      if (TERMINAL_JOB_STATUSES.has(res.status)) {
+      if (READY_SET_STATUSES.has(res.status)) {
         // Idempotent replay of a finished set — skip polling, fetch directly.
         const vs = await variantSets.get(res.variant_set_id);
         setState({ kind: "ready", variantSet: vs });
+        return;
+      }
+      if (res.status === "failed") {
+        const vs = await variantSets.get(res.variant_set_id);
+        const job = vs.latest_job;
+        const reason = job?.error_detail || job?.error_code || "unknown";
+        setState({
+          kind: "error",
+          message: `Генерация не удалась: ${reason}`,
+        });
         return;
       }
       setState({

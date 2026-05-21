@@ -193,6 +193,46 @@ async def test_idempotent_replay(client: AsyncClient) -> None:
     assert r2.json()["job_id"] == job_id_1
 
 
+async def test_failed_generation_can_be_retried_with_same_params(
+    client: AsyncClient,
+) -> None:
+    """A failed idempotency key should queue a fresh job on the next click."""
+    token = await _signup(client, "retry@example.com")
+    headers = await _auth(token)
+
+    task_r = await client.post(
+        "/tasks",
+        headers=headers,
+        json={"title": "x", "subject": "math", "original_text": "Найдите 3/4 от 60."},
+    )
+    task_id = task_r.json()["id"]
+    payload = {
+        "task_id": task_id,
+        "n_variants": 2,
+        "fixture_id": "missing-fixture",
+        "expected_answer": "45",
+    }
+
+    r1 = await client.post("/variant_sets", headers=headers, json=payload)
+    assert r1.status_code == 202
+    vs_id = r1.json()["variant_set_id"]
+    job_id_1 = r1.json()["job_id"]
+
+    for _ in range(50):
+        job_r = await client.get(f"/generation_jobs/{job_id_1}", headers=headers)
+        if job_r.json()["status"] == "failed":
+            break
+        await asyncio.sleep(0.1)
+    assert job_r.json()["status"] == "failed"
+
+    r2 = await client.post("/variant_sets", headers=headers, json=payload)
+    assert r2.status_code == 202
+    assert r2.json()["idempotent_replay"] is False
+    assert r2.json()["variant_set_id"] == vs_id
+    assert r2.json()["job_id"] != job_id_1
+    assert r2.json()["status"] == "queued"
+
+
 async def test_cross_user_404(client: AsyncClient) -> None:
     """User B cannot read user A's variant_set or job."""
     t1 = await _signup(client, "a@example.com")

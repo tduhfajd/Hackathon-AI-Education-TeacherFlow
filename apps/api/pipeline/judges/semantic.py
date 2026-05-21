@@ -19,6 +19,7 @@ from pathlib import Path
 
 from apps.api.llm.base import LLMError
 from apps.api.llm.closerouter_client import CloseRouterClient
+from apps.api.llm.gigachat_client import GigaChatClient
 from apps.api.llm.recorded_client import RecordedLLMClient
 from apps.api.pipeline.schemas import GeneratorOutput, SemanticJudgeOutput
 
@@ -72,8 +73,18 @@ def semantic_judge(
         )
 
     if backend == "gigachat":
-        raise NotImplementedError(
-            "gigachat backend for semantic_judge is Day 3+ work — use closerouter for dev iteration."
+        client = GigaChatClient(
+            model=os.environ.get("GIGACHAT_MODEL_JUDGE", os.environ.get("GIGACHAT_MODEL_LITE", "GigaChat-2"))
+        )
+        return client.call(
+            prompt=PROMPT_NAME,
+            fixture_id=cassette_key,
+            schema=SemanticJudgeOutput,
+            request_id=request_id,
+            variables={
+                "reference_text": reference_text,
+                "variants_json": variants.model_dump_json(indent=2),
+            },
         )
 
     raise LLMError(f"unknown LLM_BACKEND: {backend!r}")

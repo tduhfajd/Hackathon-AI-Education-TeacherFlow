@@ -22,6 +22,7 @@ parse.
 from __future__ import annotations
 
 import io
+import os
 import re
 
 from pydantic import BaseModel, Field
@@ -124,7 +125,38 @@ def _parse_docx(data: bytes) -> tuple[str, int | None]:
     return text, None
 
 
-def _parse_image(data: bytes) -> tuple[str, int | None]:
+def _parse_image(data: bytes, mime_type: str) -> tuple[str, int | None]:
+    mode = os.environ.get("OCR_BACKEND", "tesseract").lower()
+    if mode not in {"tesseract", "gigachat", "auto"}:
+        raise ParserError(f"unknown OCR_BACKEND: {mode!r}")
+
+    if mode == "gigachat":
+        return _parse_image_gigachat(data, mime_type), None
+
+    try:
+        text = _parse_image_tesseract(data)
+    except ParserError:
+        if mode != "auto":
+            raise
+        return _parse_image_gigachat(data, mime_type), None
+
+    if mode == "auto" and _looks_noisy_ocr(text):
+        try:
+            text = _parse_image_gigachat(data, mime_type)
+        except ParserError:
+            pass
+    return text, None
+
+
+def _parse_png(data: bytes) -> tuple[str, int | None]:
+    return _parse_image(data, "image/png")
+
+
+def _parse_jpeg(data: bytes) -> tuple[str, int | None]:
+    return _parse_image(data, "image/jpeg")
+
+
+def _parse_image_tesseract(data: bytes) -> str:
     import pytesseract
     from PIL import Image
 
@@ -141,15 +173,47 @@ def _parse_image(data: bytes) -> tuple[str, int | None]:
     except pytesseract.TesseractError as exc:
         raise ParserError(f"OCR failed: {exc}") from exc
 
-    return text, None
+    return text
+
+
+def _parse_image_gigachat(data: bytes, mime_type: str) -> str:
+    from apps.api.llm.base import LLMError
+    from apps.api.llm.gigachat_client import GigaChatClient
+
+    try:
+        client = GigaChatClient(model=os.environ.get("GIGACHAT_MODEL_OCR", "GigaChat-2-Pro"))
+        return client.extract_text_from_image(data=data, mime_type=mime_type)
+    except LLMError as exc:
+        raise ParserError(f"GigaChat OCR failed: {exc}") from exc
+
+
+def _looks_noisy_ocr(text: str) -> bool:
+    stripped = text.strip()
+    if len(stripped) < 20:
+        return True
+
+    chars = [c for c in stripped if not c.isspace()]
+    if not chars:
+        return True
+
+    noisy_chars = sum(1 for c in chars if c in "|[]{}_%")
+    if noisy_chars / len(chars) > 0.06:
+        return True
+
+    math_lines = re.findall(r"\d+\s*[+\-*/×÷]\s*\d+\s*=?", stripped)
+    if len(math_lines) >= 8:
+        weird_tokens = re.findall(r"\b[a-zA-Zа-яА-Я]{2,}\d+|\d+[a-zA-Zа-яА-Я]{1,}\b", stripped)
+        return len(weird_tokens) >= 3
+
+    return False
 
 
 _DISPATCH = {
     "text/plain": _parse_txt,
     "application/pdf": _parse_pdf,
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document": _parse_docx,
-    "image/jpeg": _parse_image,
-    "image/png": _parse_image,
+    "image/jpeg": _parse_jpeg,
+    "image/png": _parse_png,
 }
 
 

@@ -153,7 +153,7 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
           />
           <p className="text-xs text-muted-foreground">
             TXT, PDF, DOCX, PNG или JPG. Макс. 10 МБ. Изображения
-            обрабатываются через OCR (Tesseract).
+            обрабатываются через OCR.
           </p>
         </div>
       )}

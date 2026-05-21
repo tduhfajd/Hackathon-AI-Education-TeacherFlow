@@ -27,6 +27,7 @@ from pathlib import Path
 from apps.api.llm.base import LLMError
 from apps.api.llm.closerouter_client import CloseRouterClient
 from apps.api.llm.fake_client import FakeLLMClient
+from apps.api.llm.gigachat_client import GigaChatClient
 from apps.api.llm.recorded_client import RecordedLLMClient
 from apps.api.pipeline.schemas import AnalyzerOutput
 
@@ -67,9 +68,15 @@ def analyze(*, task_text: str, fixture_id: str, request_id: str | None = None) -
         )
 
     if backend == "gigachat":
-        # Wired Day 3+ — plan D10.
-        raise NotImplementedError(
-            "gigachat backend for analyzer is Day 3+ work — use closerouter for dev iteration."
+        client = GigaChatClient(
+            model=os.environ.get("GIGACHAT_MODEL_ANALYZER", os.environ.get("GIGACHAT_MODEL_PRO", "GigaChat-2-Pro"))
+        )
+        return client.call(
+            prompt=PROMPT_NAME,
+            fixture_id=fixture_id,
+            schema=AnalyzerOutput,
+            request_id=request_id,
+            variables={"task_text": task_text},
         )
 
     raise LLMError(f"unknown LLM_BACKEND: {backend!r}")

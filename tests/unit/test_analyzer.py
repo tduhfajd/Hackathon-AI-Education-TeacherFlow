@@ -203,3 +203,39 @@ def test_analyze_recorded_backend_replays_cassette() -> None:
         assert len(out.invariants) >= 1
     finally:
         os.environ.pop("LLM_BACKEND", None)
+
+
+@pytest.mark.fast
+def test_analyze_gigachat_backend_calls_client_with_task_text(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """LLM_BACKEND=gigachat uses the live client path, not fixtures."""
+    monkeypatch.setenv("LLM_BACKEND", "gigachat")
+    seen: dict[str, object] = {}
+
+    class StubGigaChatClient:
+        def __init__(self, **kwargs):  # type: ignore[no-untyped-def]
+            seen["init"] = kwargs
+
+        def call(self, **kwargs):  # type: ignore[no-untyped-def]
+            seen.update(kwargs)
+            return AnalyzerOutput(
+                subject="math",
+                steps=1,
+                operations=["сложение"],
+                bloom_level="apply",
+                lexical_complexity="A1",
+                answer_form="число",
+                invariants=["пример на сложение"],
+                numeric_range_class="int_0_100",
+                solution_uniqueness="unique",
+            )
+
+    monkeypatch.setattr("apps.api.pipeline.analyzer.GigaChatClient", StubGigaChatClient)
+
+    out = analyze(task_text="2+2=", fixture_id="m01")
+
+    assert out.subject == "math"
+    assert seen["init"] == {"model": "GigaChat-2-Pro"}
+    assert seen["prompt"] == "analyzer"
+    assert seen["variables"] == {"task_text": "2+2="}

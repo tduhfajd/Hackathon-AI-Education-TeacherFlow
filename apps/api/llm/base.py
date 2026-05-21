@@ -86,4 +86,5 @@ class LLMClient(Protocol):
         fixture_id: str,
         schema: type[T],
         request_id: str | None = None,
+        variables: dict[str, str] | None = None,
     ) -> T: ...
