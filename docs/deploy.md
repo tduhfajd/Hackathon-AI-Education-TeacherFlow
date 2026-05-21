@@ -56,7 +56,7 @@ GIGACHAT_AUTH_KEY=<from Sber developer portal>
 GIGACHAT_SCOPE=GIGACHAT_API_B2B
 GIGACHAT_MODEL=GigaChat-Max
 GIGACHAT_ASYNC=0
-CORS_ORIGINS=https://teacherflow.ru,https://www.teacherflow.ru,https://share.teacherflow.ru
+CORS_ALLOW_ORIGINS=https://teacherflow.ru,https://www.teacherflow.ru,https://share.teacherflow.ru
 ```
 
 Optional overrides:
