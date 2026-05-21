@@ -266,7 +266,13 @@ async def _run_demo_job(
 ) -> None:
     """Replay canned fixture with simulated pipeline steps for live demo."""
     settings = get_settings()
-    demo_id = fixture_id if fixture_id in ("m01", "e01") else settings.demo_fixture_id
+    # P0-2 (2026-05-21): DEMO_MODE is the safety parachute — always replay
+    # the canonical fixture configured by env (DEMO_FIXTURE_ID). The
+    # request-body `fixture_id` is ignored here on purpose: a live demo
+    # must not depend on what the frontend (or a stale browser bundle)
+    # happened to send. `fixture_id` stays in the signature to keep the
+    # worker contract uniform with run_pipeline().
+    demo_id = settings.demo_fixture_id
     try:
         payload = load_demo_fixture(demo_id)
     except FileNotFoundError:

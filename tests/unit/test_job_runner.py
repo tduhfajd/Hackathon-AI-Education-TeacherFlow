@@ -461,3 +461,110 @@ async def test_run_regenerate_job_failure_does_not_change_set_status(
 
         v = await s.get(Variant, v0_id)
         assert v.content == "variant 0"  # variant untouched
+
+
+# ---------------------------------------------------------------------------
+# DEMO_MODE parachute (P0-2)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.fast
+async def test_run_demo_job_always_uses_settings_demo_fixture_id(
+    seeded: tuple[async_sessionmaker, int, int],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """P0-2 (2026-05-21): DEMO_MODE must replay settings.demo_fixture_id
+    regardless of the fixture_id in the request body. Before the fix, a
+    request with fixture_id='m01' or 'e01' would override the env-pinned
+    canonical fixture — fragile for live demos where env is the source of
+    truth.
+
+    We monkeypatch get_settings() to return demo_mode=True with a known
+    demo_fixture_id, capture the argument that load_demo_fixture is
+    called with, and assert it matches the env value, NOT the request
+    body's fixture_id.
+    """
+    factory, vs_id, job_id = seeded
+
+    class _StubSettings:
+        demo_mode = True
+        demo_fixture_id = "m01"
+        llm_concurrency = 8
+        pipeline_wallclock_seconds = 60.0
+
+    monkeypatch.setattr(job_runner, "get_settings", lambda: _StubSettings())
+    monkeypatch.setattr(job_runner, "_DEMO_STEPS", [])  # don't sleep in tests
+
+    captured: dict[str, str] = {}
+
+    def fake_load(demo_id: str):
+        captured["demo_id"] = demo_id
+        # Reuse the real m01 payload — we only assert the id, not the
+        # contents (those are covered by test_demo_fixtures.py).
+        from apps.api.demo.fixtures import load_demo_fixture
+        return load_demo_fixture("m01")
+
+    monkeypatch.setattr(job_runner, "load_demo_fixture", fake_load)
+
+    # Request body asks for "user-99999" — the parachute must IGNORE it.
+    await job_runner.run_job(
+        variant_set_id=vs_id, job_id=job_id,
+        task_text="x", expected_answer="", n_variants=3,
+        fixture_id="user-99999", request_id="req-demo",
+    )
+
+    assert captured["demo_id"] == "m01", (
+        f"DEMO_MODE must use settings.demo_fixture_id, got {captured.get('demo_id')!r}"
+    )
+
+    async with factory() as s:
+        job = await s.get(GenerationJob, job_id)
+        assert job.status == "ok", f"demo job should succeed, got {job.status}"
+
+        vs = await s.get(VariantSet, vs_id)
+        assert vs.status in ("ok", "partial")
+
+
+@pytest.mark.fast
+async def test_run_demo_job_ignores_m01_in_request_body(
+    seeded: tuple[async_sessionmaker, int, int],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Regression guard for the specific case the old code allowed:
+    when fixture_id is 'm01' or 'e01', the demo path must STILL use
+    settings.demo_fixture_id, not the request value. This protects
+    against a stale frontend bundle that still sends 'm01'/'e01' from
+    overriding the operator's env-pinned canonical demo.
+    """
+    factory, vs_id, job_id = seeded
+
+    class _StubSettings:
+        demo_mode = True
+        demo_fixture_id = "e01"  # operator pinned to e01 in env
+        llm_concurrency = 8
+        pipeline_wallclock_seconds = 60.0
+
+    monkeypatch.setattr(job_runner, "get_settings", lambda: _StubSettings())
+    monkeypatch.setattr(job_runner, "_DEMO_STEPS", [])  # don't sleep in tests
+
+    captured: dict[str, str] = {}
+
+    def fake_load(demo_id: str):
+        captured["demo_id"] = demo_id
+        from apps.api.demo.fixtures import load_demo_fixture
+        return load_demo_fixture("e01")
+
+    monkeypatch.setattr(job_runner, "load_demo_fixture", fake_load)
+
+    # Request body shouts "m01" — old behaviour would honour it; new
+    # behaviour must still use the env-pinned "e01".
+    await job_runner.run_job(
+        variant_set_id=vs_id, job_id=job_id,
+        task_text="x", expected_answer="", n_variants=3,
+        fixture_id="m01", request_id="req-demo-clash",
+    )
+
+    assert captured["demo_id"] == "e01", (
+        f"DEMO_MODE must use settings.demo_fixture_id even when request "
+        f"body sends a known goldset id; got {captured.get('demo_id')!r}"
+    )
