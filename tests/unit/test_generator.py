@@ -14,8 +14,13 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from apps.api.pipeline.generator import generate, generate_single
-from apps.api.pipeline.schemas import AnalyzerOutput, GeneratedVariant, GeneratorOutput
+from apps.api.pipeline.generator import format_repair_notes, generate, generate_single
+from apps.api.pipeline.schemas import (
+    AnalyzerOutput,
+    GeneratedVariant,
+    GeneratorOutput,
+    VotingDecision,
+)
 
 
 # --- schema validation ----------------------------------------------------
@@ -86,6 +91,42 @@ def test_generator_output_valid() -> None:
 
 
 # --- generator module -----------------------------------------------------
+
+@pytest.mark.fast
+def test_format_repair_notes_empty_on_first_pass() -> None:
+    variants = GeneratorOutput(
+        variants=[
+            GeneratedVariant(idx=0, text="a", answer="1"),
+            GeneratedVariant(idx=1, text="b", answer="2"),
+        ]
+    )
+    notes = format_repair_notes([], variants)
+    assert "первичная генерация" in notes
+
+
+@pytest.mark.fast
+def test_format_repair_notes_lists_failed_variants() -> None:
+    variants = GeneratorOutput(
+        variants=[
+            GeneratedVariant(idx=0, text="Найдите 2/5 от 80.", answer="32"),
+            GeneratedVariant(idx=1, text="Найдите 3/8 от 56.", answer="21"),
+        ]
+    )
+    decisions = [
+        VotingDecision(variant_idx=0, decision="keep", pass_count=3, reasons=[]),
+        VotingDecision(
+            variant_idx=1,
+            decision="repair",
+            pass_count=1,
+            reasons=["difficulty: delta=2 — harder", "profile: bloom_level delta=2"],
+        ),
+    ]
+    notes = format_repair_notes(decisions, variants)
+    assert "Вариант 1" in notes
+    assert "Найдите 3/8 от 56." in notes
+    assert "difficulty: delta=2" in notes
+    assert "profile: bloom_level" in notes
+
 
 @pytest.mark.fast
 def test_generate_rejects_n_variants_out_of_range() -> None:
@@ -222,6 +263,53 @@ def test_generate_gigachat_backend_calls_client_with_prompt_variables(
     assert seen["fixture_id"] == "m01_n2"
     assert seen["variables"]["task_text"] == "3+3="  # type: ignore[index]
     assert seen["variables"]["expected_answer"] == "6"  # type: ignore[index]
+    assert "первичная генерация" in seen["variables"]["repair_notes"]  # type: ignore[index]
+    assert "все три стратегии" in seen["variables"]["variation_types"]  # type: ignore[index]
+
+
+@pytest.mark.fast
+def test_generate_gigachat_passes_custom_repair_notes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LLM_BACKEND", "gigachat")
+    seen: dict[str, object] = {}
+
+    class StubGigaChatClient:
+        def __init__(self, **kwargs):  # type: ignore[no-untyped-def]
+            pass
+
+        def call(self, **kwargs):  # type: ignore[no-untyped-def]
+            seen.update(kwargs)
+            return GeneratorOutput(
+                variants=[
+                    GeneratedVariant(idx=0, text="a", answer="1"),
+                    GeneratedVariant(idx=1, text="b", answer="2"),
+                ]
+            )
+
+    monkeypatch.setattr("apps.api.pipeline.generator.GigaChatClient", StubGigaChatClient)
+    profile = AnalyzerOutput(
+        subject="math",
+        steps=1,
+        operations=["сложение"],
+        bloom_level="apply",
+        lexical_complexity="A1",
+        answer_form="число",
+        invariants=["пример"],
+        numeric_range_class="int_0_100",
+        solution_uniqueness="unique",
+    )
+    custom_notes = "### Вариант 0\n- structural: fail"
+
+    generate(
+        task_text="x",
+        expected_answer="1",
+        profile=profile,
+        n_variants=2,
+        fixture_id="m01",
+        repair_notes=custom_notes,
+    )
+    assert seen["variables"]["repair_notes"] == custom_notes  # type: ignore[index]
 
 
 # --- generate_single (Day 6) ------------------------------------------------

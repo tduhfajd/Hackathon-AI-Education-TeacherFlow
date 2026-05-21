@@ -22,15 +22,77 @@ from pathlib import Path
 from apps.api.llm.base import LLMError
 from apps.api.llm.gigachat_client import GigaChatClient
 from apps.api.llm.recorded_client import RecordedLLMClient
+from apps.api.pipeline.variation_types import (
+    format_variation_types_for_prompt,
+    normalize_variation_types,
+)
 from apps.api.pipeline.schemas import (
     AnalyzerOutput,
     GeneratedVariant,
     GeneratorOutput,
     SingleGeneratorOutput,
+    VotingDecision,
 )
+
+_NO_REPAIR_NOTES = "Нет — это первичная генерация, обратная связь от судей не требуется."
 
 PROMPT_NAME = "generator"
 FIXTURES_DIR = Path(__file__).resolve().parent.parent / "prompts" / "fixtures" / PROMPT_NAME
+
+
+def format_repair_notes(
+    decisions: list[VotingDecision],
+    variants: GeneratorOutput,
+) -> str:
+    """Build judge/profile feedback for a repair regeneration pass.
+
+    Only variants with ``decision == "repair"`` are included so the generator
+    knows which idx values failed and why.
+    """
+    repair_decisions = [d for d in decisions if d.decision == "repair"]
+    if not repair_decisions:
+        return _NO_REPAIR_NOTES
+
+    by_idx = {v.idx: v for v in variants.variants}
+    lines = [
+        "Предыдущий набор вариантов не прошёл проверку. Сгенерируй новый полный "
+        "набор из N вариантов, исправив проблемы ниже. Сохрани профиль сложности "
+        "и инварианты оригинала.",
+        "",
+    ]
+    for decision in sorted(repair_decisions, key=lambda d: d.variant_idx):
+        lines.append(f"### Вариант {decision.variant_idx}")
+        variant = by_idx.get(decision.variant_idx)
+        if variant is not None:
+            lines.append(f"Текст: {variant.text}")
+            lines.append(f"Ответ: {variant.answer}")
+        if decision.reasons:
+            for reason in decision.reasons:
+                lines.append(f"- {reason}")
+        else:
+            lines.append("- (причина не указана судьями)")
+        lines.append("")
+    return "\n".join(lines).strip()
+
+
+def _generator_variables(
+    *,
+    task_text: str,
+    expected_answer: str,
+    profile: AnalyzerOutput,
+    n_variants: int,
+    repair_notes: str | None,
+    variation_types: list[str] | None,
+) -> dict[str, str]:
+    types = normalize_variation_types(variation_types)
+    return {
+        "task_text": task_text,
+        "expected_answer": expected_answer,
+        "profile_json": profile.model_dump_json(indent=2),
+        "n_variants": str(n_variants),
+        "repair_notes": repair_notes if repair_notes is not None else _NO_REPAIR_NOTES,
+        "variation_types": format_variation_types_for_prompt(types),
+    }
 
 
 def generate(
@@ -41,12 +103,20 @@ def generate(
     n_variants: int,
     fixture_id: str,
     request_id: str | None = None,
+    repair_notes: str | None = None,
+    variation_types: list[str] | None = None,
 ) -> GeneratorOutput:
     """Generate `n_variants` variants of `task_text` preserving `profile`.
 
     Live backends substitute task_text, expected_answer, profile_json,
-    n_variants into the prompt template. Fake/recorded backends ignore
-    those args and replay from disk.
+    n_variants, and repair_notes into the prompt template. Fake/recorded
+    backends ignore those args and replay from disk.
+
+    On orchestrator repair retries, pass ``format_repair_notes(decisions, variants)``
+    so the LLM sees per-variant judge and profile-distance feedback.
+
+    ``variation_types`` selects which variation strategies the teacher enabled
+    (numbers / context / synonyms); defaults to all three.
 
     `fixture_id` is the goldset key (e.g. "m01"). Convention for cassettes:
     `generator__{fixture_id}_n{n_variants}.json` — N is part of the
@@ -81,12 +151,14 @@ def generate(
             fixture_id=cassette_key,
             schema=GeneratorOutput,
             request_id=request_id,
-            variables={
-                "task_text": task_text,
-                "expected_answer": expected_answer,
-                "profile_json": profile.model_dump_json(indent=2),
-                "n_variants": str(n_variants),
-            },
+            variables=_generator_variables(
+                task_text=task_text,
+                expected_answer=expected_answer,
+                profile=profile,
+                n_variants=n_variants,
+                repair_notes=repair_notes,
+                variation_types=variation_types,
+            ),
         )
 
     raise LLMError(f"unknown LLM_BACKEND: {backend!r}")

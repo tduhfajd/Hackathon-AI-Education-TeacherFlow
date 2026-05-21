@@ -43,8 +43,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.config import get_settings
 from apps.api.db.models import GenerationJob, Variant, VariantSet
+from apps.api.policies import resolve_policy_for_subject
 from apps.api.db.session import _async_session_factory
 from apps.api.llm.base import LLMError
+from apps.api.pipeline.variation_types import normalize_variation_types
 from apps.api.pipeline.orchestrator import (
     PipelineResult,
     SingleRegenerateResult,
@@ -200,12 +202,15 @@ async def _persist_success(
     """
     all_accepted = all(d.decision in ("keep", "warn") for d in result.decisions)
     set_status = "ok" if all_accepted else "partial"
+    policy = resolve_policy_for_subject(result.profile.subject)
 
     await session.execute(
         update(VariantSet)
         .where(VariantSet.id == variant_set_id)
         .values(
             analyzed_profile_json=result.profile.model_dump(),
+            policy_name=policy.policy_name,
+            policy_version=policy.policy_version,
             status=set_status,
         )
     )
@@ -263,6 +268,12 @@ async def run_job(
     session_factory = _async_session_factory()
     async with session_factory() as session:
         await _mark_running(session, job_id)
+        vs_row = (await session.execute(
+            select(VariantSet).where(VariantSet.id == variant_set_id)
+        )).scalar_one()
+        variation_types = normalize_variation_types(
+            (vs_row.params_json or {}).get("variation_types")
+        )
         started = time.monotonic()
         try:
             async with _get_llm_semaphore():
@@ -274,6 +285,7 @@ async def run_job(
                         n_variants=n_variants,
                         fixture_id=fixture_id,
                         request_id=request_id,
+                        variation_types=variation_types,
                     ),
                     timeout=WALLCLOCK_SECONDS,
                 )

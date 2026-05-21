@@ -264,11 +264,21 @@ export interface VariantSet {
   latest_job: LatestJob | null;
 }
 
+export type VariationType = "numbers" | "context" | "synonyms";
+
+export const DEFAULT_VARIATION_TYPES: VariationType[] = [
+  "numbers",
+  "context",
+  "synonyms",
+];
+
 export interface CreateVariantSetRequest {
   task_id: number;
   n_variants: number;
   fixture_id: string;
   expected_answer?: string;
+  /** Preferred: top-level field merged into params_json on the server. */
+  variation_types?: VariationType[];
   params?: Record<string, unknown>;
 }
 

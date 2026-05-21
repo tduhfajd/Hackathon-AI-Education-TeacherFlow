@@ -150,8 +150,8 @@ async def test_full_flow_fake_m01(client: AsyncClient) -> None:
     assert vs_data["profile"] is not None
     assert vs_data["profile"]["subject"] == "math"
     # Trust-strip data (P1-1, REVIEW §6.2): policy fingerprint must be surfaced.
-    assert vs_data["policy_name"] == "default"
-    assert vs_data["policy_version"] == "0.1"
+    assert vs_data["policy_name"] == "math"
+    assert vs_data["policy_version"] == "1.0"
     assert len(vs_data["variants"]) == 3
     for v in vs_data["variants"]:
         assert v["judge_results_json"] is not None
@@ -166,8 +166,8 @@ async def test_full_flow_fake_m01(client: AsyncClient) -> None:
     assert latest_data["id"] == variant_set_id
     assert latest_data["status"] == "ok"
     # …same policy fingerprint via the latest-by-task endpoint.
-    assert latest_data["policy_name"] == "default"
-    assert latest_data["policy_version"] == "0.1"
+    assert latest_data["policy_name"] == "math"
+    assert latest_data["policy_version"] == "1.0"
     assert len(latest_data["variants"]) == 3
 
 

@@ -98,6 +98,15 @@ def test_repair_loop_exhausts_retries_then_needs_review(
     monkeypatch.setattr(orchestrator, "structural_judge", fail_structural)
     monkeypatch.setattr(orchestrator, "difficulty_judge", fail_difficulty)
 
+    generate_calls: list[dict[str, object]] = []
+    real_generate = orchestrator.generate
+
+    def spy_generate(**kwargs: object) -> GeneratorOutput:
+        generate_calls.append(kwargs)
+        return real_generate(**kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(orchestrator, "generate", spy_generate)
+
     result = run_pipeline(
         task_text="Найдите 3/4 от числа 60.",
         expected_answer="45",
@@ -111,6 +120,51 @@ def test_repair_loop_exhausts_retries_then_needs_review(
     assert s_calls["n"] == 3 * (MAX_REPAIR_RETRIES + 1)
     assert d_calls["n"] == 3 * (MAX_REPAIR_RETRIES + 1)
     assert result.pass_rate == 0.0
+    assert len(generate_calls) == MAX_REPAIR_RETRIES + 1
+    assert generate_calls[0].get("repair_notes") is None
+    for retry_call in generate_calls[1:]:
+        notes = retry_call.get("repair_notes")
+        assert isinstance(notes, str)
+        assert "Вариант" in notes
+        assert "structural" in notes or "difficulty" in notes
+
+
+@pytest.mark.fast
+def test_profile_distance_forces_repair_when_judges_pass(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Strict bloom drift in deterministic gate → repair even if all judges pass."""
+    monkeypatch.setenv("LLM_BACKEND", "fake")
+
+    ref = AnalyzerOutput(
+        subject="math",
+        steps=2,
+        operations=["умножение", "деление"],
+        bloom_level="apply",
+        lexical_complexity="A2",
+        answer_form="число",
+        invariants=["задача на дроби"],
+        numeric_range_class="int_0_100",
+        solution_uniqueness="unique",
+    )
+    drifted = ref.model_copy(update={"bloom_level": "create"})
+
+    def _drifted_profiles(**kwargs: object) -> dict[int, AnalyzerOutput]:
+        variants = kwargs["variants"]
+        assert isinstance(variants, GeneratorOutput)
+        return {v.idx: drifted for v in variants.variants}
+
+    monkeypatch.setattr(orchestrator, "analyze_variant_profiles", _drifted_profiles)
+
+    result = run_pipeline(
+        task_text="Найдите 3/4 от числа 60.",
+        expected_answer="45",
+        n_variants=3,
+        fixture_id="m01",
+    )
+    assert result.repair_attempts >= 1
+    assert any(d.decision in ("repair", "needs_review") for d in result.decisions)
+    assert any("profile:" in r for d in result.decisions for r in d.reasons)
 
 
 @pytest.mark.fast

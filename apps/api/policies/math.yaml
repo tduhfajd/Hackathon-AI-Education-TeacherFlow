@@ -1,0 +1,19 @@
+# Math 5–9 — extends base; docs/difficulty-methodology.md §5.1
+policy_name: math
+policy_version: "1.0"
+extends: _base
+description: Математика 5–9 класс
+thresholds:
+  numeric_range_class:
+    type: equality
+  solution_uniqueness:
+    type: equality
+  steps:
+    type: absolute
+    max_delta: 1
+  bloom_level:
+    type: absolute
+    max_delta: 0
+extras:
+  forbid_division_by_zero: true
+  forbid_negative_when_original_positive: true

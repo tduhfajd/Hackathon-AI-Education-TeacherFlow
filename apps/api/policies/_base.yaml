@@ -1,0 +1,30 @@
+# Subject-agnostic default — docs/difficulty-methodology.md §5.1
+policy_name: base
+policy_version: "1.0"
+description: Базовая политика для любого школьного предмета
+thresholds:
+  steps:
+    type: absolute
+    max_delta: 1
+  operations:
+    type: set_symmetric_difference
+    max_delta: 1
+  bloom_level:
+    type: absolute
+    max_delta: 0
+  lexical_complexity:
+    text_length:
+      type: relative
+      max_delta: 0.30
+    avg_sentence:
+      type: relative
+      max_delta: 0.40
+  answer_form:
+    type: equality
+verdict_rules:
+  pass: all axes within threshold
+  warn: exactly one soft axis exceeds threshold
+  fail: two+ axes OR any strict axis (bloom_level, answer_form) exceeds
+repair_policy:
+  max_retries_per_variant: 2
+  retry_feedback_template: "Сложность отличается на оси {axis} (delta={delta}). Скорректируй вариант."
