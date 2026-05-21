@@ -279,6 +279,18 @@ def test_parse_image_tesseract_error_raises_parser_error() -> None:
 
 
 @pytest.mark.fast
+def test_parse_image_tesseract_missing_raises_parser_error() -> None:
+    data = _make_png_bytes()
+    import pytesseract
+    with patch(
+        "pytesseract.image_to_string",
+        side_effect=pytesseract.TesseractNotFoundError(),
+    ):
+        with pytest.raises(ParserError, match="tesseract binary is not installed"):
+            parse(data, "image/png")
+
+
+@pytest.mark.fast
 def test_parse_image_normalizes_text() -> None:
     """OCR output is normalized the same way as other parsers."""
     data = _make_png_bytes()
