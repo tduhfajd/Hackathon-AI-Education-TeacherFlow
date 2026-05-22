@@ -136,10 +136,10 @@ sudo systemctl restart gitlab-runner
 
 Зачем флаги:
 
-- **Protected** (опционально): переменная отдаётся **только** заданиям на protected-ветках (`main`). MR из feature-ветки **не получит** ключ → CI прогонит `goldset-smoke` (fake), а не live gate. Live gate на `main` после merge — обязателен.
+- **Protected** (опционально): переменная отдаётся только заданиям на protected-ветках (`main`). Без ключа CI всегда прогоняет `goldset-smoke` (fake) — job зелёный, это не live gate.
 - **Masked**: GitLab вычеркнет значение из job-логов, если оно случайно попадёт в stdout.
 
-Чтобы live goldset gate работал **на каждом MR** (как в `CLAUDE.md`), снимите галочку **Protect variable** у `GIGACHAT_AUTH_KEY`. Иначе ключ доступен только pipeline на `main`.
+Live gate в CI **опционален**: если `GIGACHAT_AUTH_KEY` задан в Variables, job вызывает GigaChat; иначе — smoke. Качество перед релизом: `make goldset` локально.
 
 ⚠️ **Не коммить эти значения в `.env`**. Локально `.env` собираешь из `.env.example`, где они пустые.
 
