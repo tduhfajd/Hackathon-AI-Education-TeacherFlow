@@ -255,12 +255,14 @@ export interface SemanticVerdict {
 }
 
 export interface VariantJudgeResults {
-  structural: StructuralVerdict;
-  difficulty: DifficultyVerdict;
-  semantic: SemanticVerdict;
-  decision: VotingDecision;
-  pass_count: number;
-  reasons: string[];
+  /** Progressive UI: variants visible before judges finish. */
+  draft?: boolean;
+  structural?: StructuralVerdict;
+  difficulty?: DifficultyVerdict;
+  semantic?: SemanticVerdict;
+  decision: VotingDecision | "pending";
+  pass_count?: number;
+  reasons?: string[];
 }
 
 export interface VariantPayload {
@@ -310,6 +312,8 @@ export const DEFAULT_VARIATION_TYPES: VariationType[] = [
   "synonyms",
 ];
 
+export type QualityMode = "fast" | "full";
+
 export interface CreateVariantSetRequest {
   task_id: number;
   n_variants: number;
@@ -317,6 +321,7 @@ export interface CreateVariantSetRequest {
   expected_answer?: string;
   /** Preferred: top-level field merged into params_json on the server. */
   variation_types?: VariationType[];
+  quality_mode?: QualityMode;
   params?: Record<string, unknown>;
 }
 
@@ -455,10 +460,24 @@ export const generationJobs = {
 };
 
 /** Subscribe to job progress via SSE (Authorization header supported). */
+export function isDraftVariant(
+  judges: VariantJudgeResults | null | undefined
+): boolean {
+  return Boolean(judges && (judges as { draft?: boolean }).draft === true);
+}
+
+export function variantSetExportReady(variantSet: VariantSet): boolean {
+  if (variantSet.status !== "ok" && variantSet.status !== "partial") {
+    return false;
+  }
+  return !variantSet.variants.some((v) => isDraftVariant(v.judge_results_json));
+}
+
 export function subscribeJobStream(
   jobId: number,
   handlers: {
     onStep: (label: string) => void;
+    onVariantsDraft?: (payload: { variant_set_id: number }) => void;
     onDone: (payload: {
       status: string;
       variant_set_id: number;
@@ -497,6 +516,10 @@ export function subscribeJobStream(
           } catch {
             handlers.onStep(data);
           }
+        } else if (eventName === "variants_draft") {
+          handlers.onVariantsDraft?.(
+            JSON.parse(data) as { variant_set_id: number }
+          );
         } else if (eventName === "done") {
           handlers.onDone(JSON.parse(data) as {
             status: string;

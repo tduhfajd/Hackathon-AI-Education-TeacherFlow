@@ -9,7 +9,13 @@ from apps.api.pipeline.progress import PIPELINE_STEPS, step_label
 
 @pytest.mark.fast
 def test_pipeline_steps_order() -> None:
-    assert PIPELINE_STEPS == ("analyze", "generate", "judge", "profile_check")
+    assert PIPELINE_STEPS == (
+        "analyze",
+        "generate",
+        "variants_draft",
+        "judge",
+        "profile_check",
+    )
 
 
 @pytest.mark.fast

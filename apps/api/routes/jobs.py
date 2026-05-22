@@ -97,6 +97,12 @@ async def stream_generation_job(
                 if row.step and row.step != last_step:
                     last_step = row.step
                     yield f"event: step\ndata: {json.dumps(row.step, ensure_ascii=False)}\n\n"
+                    if row.step == "variants_draft":
+                        draft_payload = {"variant_set_id": row.variant_set_id}
+                        yield (
+                            "event: variants_draft\n"
+                            f"data: {json.dumps(draft_payload, ensure_ascii=False)}\n\n"
+                        )
 
                 if row.status != last_status:
                     last_status = row.status

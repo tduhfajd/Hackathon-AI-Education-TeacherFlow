@@ -44,7 +44,19 @@ def main() -> int:
         choices=("fast", "full"),
         default="full",
     )
+    parser.add_argument(
+        "--modes",
+        nargs="+",
+        choices=("fast", "full"),
+        help="Run multiple quality modes (overrides --quality-mode)",
+    )
+    parser.add_argument(
+        "--markdown",
+        action="store_true",
+        help="Print a markdown table (for slides)",
+    )
     args = parser.parse_args()
+    quality_modes = args.modes if args.modes else [args.quality_mode]
 
     if "apps" not in sys.path:
         sys.path.insert(0, str(REPO_ROOT))
@@ -55,39 +67,48 @@ def main() -> int:
     backend = os.environ.get("LLM_BACKEND", "fake")
     rows: list[str] = []
     header = (
-        "fixture\tsubject\tpath\tsec\tllm_calls\tskipped\tpass_rate\t"
+        "fixture\tsubject\tmode\tpath\tsec\tllm_calls\tskipped\tpass_rate\t"
         "repairs\tdecisions\tbackend"
     )
     rows.append(header)
 
-    for fixture_id, yaml_path, subject in _entries(args.fixture):
-        data = yaml.safe_load(yaml_path.read_text(encoding="utf-8"))
-        task_text = data["original_task"]["text"].strip()
-        expected_answer = str(data["original_task"]["expected_answer"])
-        try:
-            t0 = time.monotonic()
-            result = run_pipeline(
-                task_text=task_text,
-                expected_answer=expected_answer,
-                n_variants=args.n_variants,
-                fixture_id=fixture_id,
-                quality_mode=args.quality_mode,  # type: ignore[arg-type]
-            )
-            elapsed = time.monotonic() - t0
-        except LLMError as exc:
+    for quality_mode in quality_modes:
+        for fixture_id, yaml_path, subject in _entries(args.fixture):
+            data = yaml.safe_load(yaml_path.read_text(encoding="utf-8"))
+            task_text = data["original_task"]["text"].strip()
+            expected_answer = str(data["original_task"]["expected_answer"])
+            try:
+                t0 = time.monotonic()
+                result = run_pipeline(
+                    task_text=task_text,
+                    expected_answer=expected_answer,
+                    n_variants=args.n_variants,
+                    fixture_id=fixture_id,
+                    quality_mode=quality_mode,  # type: ignore[arg-type]
+                )
+                elapsed = time.monotonic() - t0
+            except LLMError as exc:
+                rows.append(
+                    f"{fixture_id}\t{subject}\t{quality_mode}\tERR\t0\t0\t0\t"
+                    f"0\t0\t{exc!r}\t{backend}"
+                )
+                continue
+
+            decisions = ",".join(d.decision for d in result.decisions)
             rows.append(
-                f"{fixture_id}\t{subject}\tERR\t0\t0\t0\t0\t0\t{exc!r}\t{backend}"
+                f"{fixture_id}\t{subject}\t{quality_mode}\t{result.generation_path}\t"
+                f"{elapsed:.2f}\t{result.llm_calls_total}\t{result.llm_calls_skipped}\t"
+                f"{result.pass_rate:.2f}\t{result.repair_attempts}\t{decisions}\t{backend}"
             )
-            continue
 
-        decisions = ",".join(d.decision for d in result.decisions)
-        rows.append(
-            f"{fixture_id}\t{subject}\t{result.generation_path}\t"
-            f"{elapsed:.2f}\t{result.llm_calls_total}\t{result.llm_calls_skipped}\t"
-            f"{result.pass_rate:.2f}\t{result.repair_attempts}\t{decisions}\t{backend}"
-        )
-
-    print("\n".join(rows))
+    if args.markdown:
+        cols = header.split("\t")
+        print("| " + " | ".join(cols) + " |")
+        print("| " + " | ".join("---" for _ in cols) + " |")
+        for line in rows[1:]:
+            print("| " + " | ".join(line.split("\t")) + " |")
+    else:
+        print("\n".join(rows))
     return 0
 
 

@@ -3,6 +3,7 @@
 export const PIPELINE_STEPS = [
   "analyze",
   "generate",
+  "variants_draft",
   "judge",
   "profile_check",
 ] as const;
@@ -12,6 +13,7 @@ export type PipelineStepId = (typeof PIPELINE_STEPS)[number];
 export const PIPELINE_STEP_LABELS: Record<string, string> = {
   analyze: "Анализ задания",
   generate: "Генерация вариантов",
+  variants_draft: "Черновики готовы",
   judge: "Проверка судьями",
   profile_check: "Профиль сложности",
   repair: "Исправление",
@@ -22,6 +24,7 @@ export const PIPELINE_STEP_LABELS: Record<string, string> = {
 export const PIPELINE_STEP_ACTIVE_LABELS: Record<string, string> = {
   analyze: "Анализирую задание…",
   generate: "Генерирую варианты…",
+  variants_draft: "Проверяю качество вариантов…",
   judge: "Проверяю судьями…",
   profile_check: "Сверяю профиль сложности…",
   repair: "Исправляю варианты…",

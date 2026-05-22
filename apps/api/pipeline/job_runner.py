@@ -39,7 +39,7 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 
 from fastapi import FastAPI
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.config import get_settings
@@ -121,6 +121,58 @@ def _make_step_callback(job_id: int) -> Callable[[str], None]:
         asyncio.run_coroutine_threadsafe(_mark_step(job_id, step), loop)
 
     return on_step
+
+
+def _make_draft_callback(
+    variant_set_id: int,
+    job_id: int,
+) -> Callable[[GeneratorOutput, AnalyzerOutput], None]:
+    """Persist generated variants before judges so the UI can show drafts."""
+    loop = asyncio.get_running_loop()
+
+    def on_variants_draft(variants: GeneratorOutput, profile: AnalyzerOutput) -> None:
+        asyncio.run_coroutine_threadsafe(
+            _persist_draft_variants(variant_set_id, job_id, profile, variants),
+            loop,
+        )
+
+    return on_variants_draft
+
+
+async def _persist_draft_variants(
+    variant_set_id: int,
+    job_id: int,
+    profile: AnalyzerOutput,
+    variants: GeneratorOutput,
+) -> None:
+    """Write draft variant rows; set stays ``pending`` until final persist."""
+    factory = _async_session_factory()
+    async with factory() as session:
+        await session.execute(
+            delete(Variant).where(Variant.variant_set_id == variant_set_id)
+        )
+        await session.execute(
+            update(VariantSet)
+            .where(VariantSet.id == variant_set_id)
+            .values(analyzed_profile_json=profile.model_dump())
+        )
+        draft_payload = {"draft": True, "decision": "pending"}
+        for v in variants.variants:
+            session.add(
+                Variant(
+                    variant_set_id=variant_set_id,
+                    idx=v.idx,
+                    content=v.text,
+                    answer=v.answer,
+                    judge_results_json=draft_payload,
+                )
+            )
+        await session.execute(
+            update(GenerationJob)
+            .where(GenerationJob.id == job_id)
+            .values(step="variants_draft")
+        )
+        await session.commit()
 
 
 async def _mark_failed(
@@ -238,6 +290,10 @@ async def _persist_success(
         )
     )
 
+    await session.execute(
+        delete(Variant).where(Variant.variant_set_id == variant_set_id)
+    )
+
     # Per-variant rows with the full judge verdict bundle. Set-level
     # semantic verdict is included on every variant for easier UI
     # rendering (avoids a JOIN to a hypothetical set-level table) — it's
@@ -307,6 +363,7 @@ async def run_job(
             (vs_row.params_json or {}).get("variation_types")
         )
         on_step = _make_step_callback(job_id)
+        on_variants_draft = _make_draft_callback(variant_set_id, job_id)
         started = time.monotonic()
         try:
             async with _get_llm_semaphore():
@@ -322,6 +379,7 @@ async def run_job(
                         cached_profile=cached_profile,
                         quality_mode=quality_mode,  # type: ignore[arg-type]
                         on_step=on_step,
+                        on_variants_draft=on_variants_draft,
                     ),
                     timeout=WALLCLOCK_SECONDS,
                 )

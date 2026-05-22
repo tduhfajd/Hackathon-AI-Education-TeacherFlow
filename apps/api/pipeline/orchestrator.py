@@ -53,6 +53,7 @@ from apps.api.policies import resolve_policy_for_subject
 MAX_REPAIR_RETRIES = 4
 
 StepCallback = Callable[[str], None]
+VariantsDraftCallback = Callable[[GeneratorOutput, AnalyzerOutput], None]
 
 
 @dataclass
@@ -91,6 +92,7 @@ def run_pipeline(
     cached_profile: dict | None = None,
     quality_mode: QualityMode = "full",
     on_step: StepCallback | None = None,
+    on_variants_draft: VariantsDraftCallback | None = None,
 ) -> PipelineResult:
     """Run analyzer → generator → judges → voting with optional cache and fast mode."""
     def _step(name: str) -> None:
@@ -127,6 +129,10 @@ def run_pipeline(
         )
     else:
         generation_path = "template_numbers"
+
+    if on_variants_draft is not None:
+        on_variants_draft(variants, profile)
+    _step("variants_draft")
 
     repair_attempts = 0
     structural_results: list[StructuralJudgeOutput] | None = None

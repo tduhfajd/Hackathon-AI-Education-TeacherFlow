@@ -19,6 +19,7 @@ from apps.api.exports import (
     render_variant_set_zip,
 )
 from apps.api.exports.payload import ExportLayout, build_variant_set_export_payload
+from apps.api.pipeline.variant_readiness import variant_set_ready_for_export
 from apps.api.routes.tasks import load_owned_task
 
 router = APIRouter(prefix="/exports", tags=["exports"])
@@ -49,7 +50,7 @@ async def _load_exportable_variant_set(
 
     task = await load_owned_task(session, vs.task_id, user_id)
 
-    if vs.status not in ("ok", "partial"):
+    if not variant_set_ready_for_export(vs.status, list(vs.variants)):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="variant_set is not ready for export",

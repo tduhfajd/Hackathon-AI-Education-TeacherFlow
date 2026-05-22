@@ -21,6 +21,7 @@ type Props = {
 const STEP_ICONS: Record<PipelineStepId, ComponentProps<typeof ProductIcon>["name"]> = {
   analyze: "file-text",
   generate: "sparkles",
+  variants_draft: "layout-grid",
   judge: "shield-check",
   profile_check: "scale",
 };
@@ -48,7 +49,7 @@ export function GenerationProgressRail({
       aria-live="polite"
       aria-busy={currentStepKey !== null && currentStepKey !== "save"}
     >
-      <ol className="grid gap-2 sm:grid-cols-4">
+      <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
         {PIPELINE_STEPS.map((id) => {
           const state = stepState(id, currentStepKey, completedStepKeys);
           return (

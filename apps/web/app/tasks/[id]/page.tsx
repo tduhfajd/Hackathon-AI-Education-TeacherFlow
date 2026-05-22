@@ -8,6 +8,7 @@ import { useAuthGuard } from "@/components/auth/use-auth-guard";
 import { AppPage, AppPageContainer } from "@/components/layout/app-page";
 import { ProductIcon } from "@/components/icons/product-icon";
 import { Button } from "@/components/ui/button";
+import { QualityModePicker, type QualityMode } from "@/components/variants/quality-mode-picker";
 import { VariationStrategyPicker } from "@/components/variants/variation-strategy-picker";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -162,6 +163,7 @@ function ReferenceCard({
 
 function GenerationSection({ task }: { task: Task }) {
   const [nVariants, setNVariants] = React.useState(3);
+  const [qualityMode, setQualityMode] = React.useState<QualityMode>("full");
   const [variationTypes, setVariationTypes] = React.useState<VariationType[]>(
     () => [...DEFAULT_VARIATION_TYPES]
   );
@@ -189,6 +191,7 @@ function GenerationSection({ task }: { task: Task }) {
       n_variants: nVariants,
       fixture_id: fixture,
       variation_types: variationTypes,
+      quality_mode: qualityMode,
     });
   };
 
@@ -201,8 +204,8 @@ function GenerationSection({ task }: { task: Task }) {
           <div>
             <h2 className="text-xl font-semibold">Сгенерированные варианты</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Анализатор + 3 LLM-судьи проверят каждый вариант по сложности,
-              структуре и уникальности.
+              В полном режиме — анализатор и судьи по сложности, структуре и
+              уникальности. В быстром — черновик с детерминированными проверками.
             </p>
           </div>
           <div className="flex shrink-0 items-end gap-3">
@@ -234,6 +237,11 @@ function GenerationSection({ task }: { task: Task }) {
             </Button>
           </div>
         </div>
+        <QualityModePicker
+          value={qualityMode}
+          onChange={setQualityMode}
+          disabled={controlsDisabled}
+        />
         <VariationStrategyPicker
           value={variationTypes}
           onChange={setVariationTypes}
@@ -339,8 +347,15 @@ function GenerationResult({
   const [shareUrl, setShareUrl] = React.useState<string | null>(null);
   const [shareBusy, setShareBusy] = React.useState(false);
 
-  if (state.kind !== "ready") return null;
-  const { variantSet } = state;
+  const variantSet =
+    state.kind === "ready"
+      ? state.variantSet
+      : state.kind === "polling"
+        ? state.draftVariantSet
+        : null;
+
+  if (variantSet === null) return null;
+  const exportReady = state.kind === "ready";
 
   if (variantSet.variants.length === 0) {
     return (
@@ -365,16 +380,23 @@ function GenerationResult({
 
   return (
     <div className="space-y-4">
+      {state.kind === "polling" ? (
+        <p className="rounded-md border border-dashed bg-muted/30 px-3 py-2 text-sm text-muted-foreground">
+          Черновики вариантов готовы — идёт проверка качества. Экспорт и ссылка
+          появятся после завершения.
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center justify-end gap-2">
         <ExportDownloadMenu
           variantSetId={variantSet.id}
           title={taskTitle}
+          disabled={!exportReady}
         />
         <Button
           variant="outline"
           size="sm"
           onClick={handleShare}
-          disabled={shareBusy}
+          disabled={shareBusy || !exportReady}
           className="gap-2"
         >
           <ProductIcon name="share-2" size="sm" />
@@ -389,8 +411,12 @@ function GenerationResult({
           </a>
         </p>
       ) : null}
-      <VerdictHeader variantSet={variantSet} />
-      <TrustStrip variantSet={variantSet} />
+      {exportReady ? (
+        <>
+          <VerdictHeader variantSet={variantSet} />
+          <TrustStrip variantSet={variantSet} />
+        </>
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex gap-2">
           <Button
@@ -426,9 +452,14 @@ function GenerationResult({
               variant={v}
               variantSetId={variantSet.id}
               taskTitle={taskTitle}
-              onRegenerate={(idx) => onRegenerate(variantSet.id, idx)}
+              onRegenerate={
+                exportReady
+                  ? (idx) => onRegenerate(variantSet.id, idx)
+                  : undefined
+              }
               onUpdated={() => onReload(variantSet.id)}
               isRegenerating={regeneratingIdx === v.idx}
+              isJudging={!exportReady}
             />
           ))}
         </div>
