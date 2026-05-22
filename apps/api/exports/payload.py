@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Literal
 
 from apps.api.db.models import Task, VariantSet
+from apps.api.exports.difficulty_label import difficulty_delta_label
 from apps.api.exports.html_sanitize import sanitize_html
 from apps.api.exports.text_format import format_plain_text_to_html
 
@@ -22,6 +23,7 @@ def _variant_export_rows(vs: VariantSet) -> list[dict]:
                 else format_plain_text_to_html(v.content)
             ),
             "answer": v.answer or "",
+            "difficulty_label": difficulty_delta_label(v.judge_results_json),
         }
         for v in sorted(vs.variants, key=lambda row: row.idx)
     ]

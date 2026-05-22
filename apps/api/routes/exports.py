@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from apps.api.auth.dependencies import get_current_user
+from apps.api.db.events import record_modification_event
 from apps.api.db.models import User, VariantSet
 from apps.api.db.session import get_session
 from apps.api.exports import (
@@ -110,7 +111,7 @@ async def export_variant_set_pdf(
             detail="answers_only and variant_idx are mutually exclusive",
         )
 
-    _vs, payload = await _load_exportable_variant_set(
+    vs, payload = await _load_exportable_variant_set(
         session,
         variant_set_id,
         user.id,
@@ -120,6 +121,20 @@ async def export_variant_set_pdf(
         answers_only=answers_only,
     )
     pdf_bytes = render_variant_set_pdf(payload)
+    await record_modification_event(
+        session,
+        user_id=user.id,
+        event_type="export_pdf",
+        task_id=vs.task_id,
+        variant_set_id=variant_set_id,
+        detail={
+            "layout": layout,
+            "include_answers": include_answers,
+            "variant_idx": variant_idx,
+            "answers_only": answers_only,
+        },
+    )
+    await session.commit()
     filename = _pdf_filename(
         variant_set_id,
         layout=layout,
@@ -143,7 +158,7 @@ async def export_variant_set_docx(
     layout: Annotated[ExportLayout, Query()] = "handout",
     include_answers: Annotated[bool, Query()] = True,
 ) -> Response:
-    _vs, payload = await _load_exportable_variant_set(
+    vs, payload = await _load_exportable_variant_set(
         session,
         variant_set_id,
         user.id,
@@ -151,6 +166,15 @@ async def export_variant_set_docx(
         include_answers=include_answers,
     )
     docx_bytes = render_variant_set_docx(payload)
+    await record_modification_event(
+        session,
+        user_id=user.id,
+        event_type="export_docx",
+        task_id=vs.task_id,
+        variant_set_id=variant_set_id,
+        detail={"layout": layout, "include_answers": include_answers},
+    )
+    await session.commit()
     filename = f"variants_{variant_set_id}.docx"
 
     return Response(
@@ -168,7 +192,7 @@ async def export_variant_set_zip(
     include_answers: Annotated[bool, Query()] = False,
 ) -> Response:
     """One PDF per variant in a ZIP; optional separate answers.pdf inside."""
-    _vs, payload = await _load_exportable_variant_set(
+    vs, payload = await _load_exportable_variant_set(
         session,
         variant_set_id,
         user.id,
@@ -182,6 +206,15 @@ async def export_variant_set_zip(
         )
 
     zip_bytes = render_variant_set_zip(payload, include_answers=include_answers)
+    await record_modification_event(
+        session,
+        user_id=user.id,
+        event_type="export_zip",
+        task_id=vs.task_id,
+        variant_set_id=variant_set_id,
+        detail={"include_answers": include_answers},
+    )
+    await session.commit()
     filename = f"variants_{variant_set_id}_zip.zip"
 
     return Response(

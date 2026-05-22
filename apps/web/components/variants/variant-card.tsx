@@ -13,12 +13,14 @@ import {
   variantNeedsAttention,
 } from "@/lib/variant-attention";
 import { humanizeVerdictReasons } from "@/lib/verdict-reasons";
+import { ModificationHistory } from "@/components/variants/modification-history";
 import { RefineModal } from "@/components/variants/refine-modal";
 import { downloadExportFile } from "@/lib/export-download";
 import { isDraftVariant, variantSets, type VariantPayload } from "@/lib/api-client";
 
 interface Props {
   variant: VariantPayload;
+  taskId: number;
   variantSetId: number;
   taskTitle?: string;
   onRegenerate?: (idx: number) => void;
@@ -31,6 +33,7 @@ interface Props {
 
 export function VariantCard({
   variant,
+  taskId,
   variantSetId,
   taskTitle = "worksheet",
   onRegenerate,
@@ -273,6 +276,13 @@ export function VariantCard({
             )}
           </div>
         ) : null}
+
+        <ModificationHistory
+          taskId={taskId}
+          variantSetId={variantSetId}
+          variantIdx={variant.idx}
+          onRolledBack={() => onUpdated?.()}
+        />
       </article>
 
       {showRefine && (

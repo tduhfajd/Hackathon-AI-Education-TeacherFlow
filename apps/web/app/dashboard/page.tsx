@@ -33,6 +33,7 @@ export default function DashboardPage() {
           subtitle={state.user.email}
         >
           <NavLinkButton href="/library" label="Библиотека" icon="library" />
+          <NavLinkButton href="/stats" label="Статистика" icon="sigma" />
           <LogoutButton />
         </AppShellHeader>
 

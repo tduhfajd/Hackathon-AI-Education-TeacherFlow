@@ -65,7 +65,7 @@ class Base(DeclarativeBase):
 # pipeline code reference the same source of truth.
 VARIANT_SET_STATUSES = ("pending", "ok", "partial", "failed")
 GENERATION_JOB_STATUSES = ("queued", "running", "ok", "failed", "cancelled")
-TASK_SOURCE_TYPES = ("text", "pdf", "docx", "img")
+TASK_SOURCE_TYPES = ("text", "pdf", "docx", "pptx", "img")
 
 
 class User(Base):
@@ -252,3 +252,47 @@ class ShareLink(Base):
     )
 
     variant_set: Mapped[VariantSet] = relationship(back_populates="share_links")
+
+
+MODIFICATION_EVENT_TYPES = (
+    "generation_completed",
+    "variant_edited",
+    "variant_regenerated",
+    "export_pdf",
+    "export_docx",
+    "export_zip",
+)
+
+
+class ModificationEvent(Base):
+    """Audit trail for teacher actions (plan §7.3 / checklist §11.7)."""
+
+    __tablename__ = "modification_events"
+    __table_args__ = (
+        CheckConstraint(
+            f"event_type IN {MODIFICATION_EVENT_TYPES!r}",
+            name="event_type_enum",
+        ),
+        Index("ix_modification_events_task_id_created_at", "task_id", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    task_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("tasks.id", ondelete="CASCADE"), nullable=True
+    )
+    variant_set_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("variant_sets.id", ondelete="CASCADE"), nullable=True
+    )
+    variant_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("variants.id", ondelete="SET NULL"), nullable=True
+    )
+    event_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    detail_json: Mapped[dict] = mapped_column(_JSONB, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )

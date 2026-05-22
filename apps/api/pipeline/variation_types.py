@@ -1,18 +1,26 @@
-"""Variation strategy selection — numbers / context / synonyms (research §2.3).
-
-Stored on ``variant_sets.params_json["variation_types"]`` and passed to the
-generator prompt so the teacher controls which transformation axes the LLM
-should apply.
-"""
+"""Variation strategy selection — numbers / context / synonyms + extended axes."""
 
 from __future__ import annotations
 
 from typing import Any, Literal
 
-VariationType = Literal["numbers", "context", "synonyms"]
+VariationType = Literal[
+    "numbers",
+    "context",
+    "synonyms",
+    "order",
+    "units_names",
+    "step_reorder",
+]
 
-VALID_VARIATION_TYPES: frozenset[str] = frozenset({"numbers", "context", "synonyms"})
-DEFAULT_VARIATION_TYPES: list[VariationType] = ["numbers", "context", "synonyms"]
+VALID_VARIATION_TYPES: frozenset[str] = frozenset(
+    {"numbers", "context", "synonyms", "order", "units_names", "step_reorder"}
+)
+DEFAULT_VARIATION_TYPES: list[VariationType] = [
+    "numbers",
+    "context",
+    "synonyms",
+]
 
 _PROMPT_LABELS: dict[str, str] = {
     "numbers": (
@@ -27,15 +35,23 @@ _PROMPT_LABELS: dict[str, str] = {
         "Синонимическая перефразировка неключевых формулировок — сохрани "
         "термины, инварианты и смысл задания."
     ),
+    "order": (
+        "Изменение порядка подпунктов или условий внутри задания — те же смысловые "
+        "блоки, другая последовательность изложения."
+    ),
+    "units_names": (
+        "Замена имён собственных, единиц измерения и названий предметов при "
+        "сохранении математической/языковой структуры."
+    ),
+    "step_reorder": (
+        "Переупорядочивание шагов решения в формулировке (не добавляя новых шагов) — "
+        "сохрани steps из профиля, измени подачу."
+    ),
 }
 
 
 def normalize_variation_types(raw: Any) -> list[VariationType]:
-    """Return a sorted unique list of allowed variation types.
-
-    Missing, null, or invalid input falls back to all three strategies so
-    legacy clients keep current behaviour.
-    """
+    """Return a sorted unique list of allowed variation types."""
     if raw is None:
         return list(DEFAULT_VARIATION_TYPES)
     if not isinstance(raw, list) or not raw:
@@ -58,7 +74,7 @@ def format_variation_types_for_prompt(types: list[str]) -> str:
     normalized = normalize_variation_types(types)
     if set(normalized) == set(DEFAULT_VARIATION_TYPES):
         return (
-            "Применяй все три стратегии вариации: числа, контекст и синонимы — "
+            "Применяй все три базовые стратегии вариации: числа, контекст и синонимы — "
             "комбинируй их в каждом варианте, где это уместно."
         )
     lines = ["Используй только выбранные учителем стратегии вариации:"]

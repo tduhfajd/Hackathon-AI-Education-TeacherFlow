@@ -25,9 +25,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.auth.dependencies import get_current_user
-from apps.api.db.models import Task, User
+from apps.api.db.models import ModificationEvent, Task, User
 from apps.api.db.session import get_session
 from apps.api.exports.html_sanitize import html_to_plain_text, sanitize_html
+from apps.api.llm.base import LLMError
+from apps.api.pipeline.analyzer import analyze_reference
+from apps.api.ratelimit import enforce_generate_limit
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
@@ -35,7 +38,7 @@ router = APIRouter(prefix="/tasks", tags=["tasks"])
 # --- Schemas ---------------------------------------------------------------
 
 Subject = Literal["math", "english"]
-SourceType = Literal["text", "pdf", "docx", "img"]
+SourceType = Literal["text", "pdf", "docx", "pptx", "img"]
 
 
 class CreateTaskRequest(BaseModel):
@@ -75,8 +78,25 @@ class TaskResponse(BaseModel):
     tags: list[str]
     pinned: bool
     created_at: datetime
+    analyzed_profile: dict | None = None
 
     model_config = {"from_attributes": True}
+
+    @classmethod
+    def from_task(cls, task: Task) -> TaskResponse:
+        data = TaskResponse.model_validate(task)
+        return data.model_copy(update={"analyzed_profile": task.analyzed_json})
+
+
+class AnalyzeTaskRequest(BaseModel):
+    """Optional fixture override for deterministic tests (LLM_BACKEND=fake)."""
+
+    fixture_id: str | None = Field(default=None, max_length=100)
+
+
+class AnalyzeTaskResponse(BaseModel):
+    analyzed_profile: dict
+    cache_hit: bool
 
 
 # --- Helpers ---------------------------------------------------------------
@@ -123,7 +143,7 @@ async def create_task(
     session.add(task)
     await session.commit()
     await session.refresh(task)
-    return TaskResponse.model_validate(task)
+    return TaskResponse.from_task(task)
 
 
 @router.get("", response_model=list[TaskResponse])
@@ -137,7 +157,7 @@ async def list_tasks(
         .order_by(Task.created_at.desc())
     )
     tasks = result.scalars().all()
-    return [TaskResponse.model_validate(t) for t in tasks]
+    return [TaskResponse.from_task(t) for t in tasks]
 
 
 @router.get("/{task_id}", response_model=TaskResponse)
@@ -147,7 +167,41 @@ async def get_task(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> TaskResponse:
     task = await load_owned_task(session, task_id, user.id)
-    return TaskResponse.model_validate(task)
+    return TaskResponse.from_task(task)
+
+
+@router.post("/{task_id}/analyze", response_model=AnalyzeTaskResponse)
+async def analyze_task(
+    task_id: int,
+    body: AnalyzeTaskRequest,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> AnalyzeTaskResponse:
+    """Run the analyzer on the reference task and cache profile on the task row."""
+    enforce_generate_limit(user.id)
+    task = await load_owned_task(session, task_id, user.id)
+    fixture_id = body.fixture_id or f"user-{task.id}"
+    try:
+        profile, cache_hit = analyze_reference(
+            task_text=task.original_text,
+            fixture_id=fixture_id,
+            cached_profile=task.analyzed_json,
+        )
+    except LLMError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(exc),
+        ) from exc
+
+    if not cache_hit:
+        task.analyzed_json = profile.model_dump()
+        await session.commit()
+        await session.refresh(task)
+
+    return AnalyzeTaskResponse(
+        analyzed_profile=profile.model_dump(),
+        cache_hit=cache_hit,
+    )
 
 
 @router.patch("/{task_id}", response_model=TaskResponse)
@@ -174,7 +228,7 @@ async def patch_task(
         task.analyzed_json = None
     await session.commit()
     await session.refresh(task)
-    return TaskResponse.model_validate(task)
+    return TaskResponse.from_task(task)
 
 
 @router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -186,6 +240,52 @@ async def delete_task(
     task = await load_owned_task(session, task_id, user.id)
     await session.delete(task)
     await session.commit()
+
+
+class ModificationEventResponse(BaseModel):
+    id: int
+    event_type: str
+    task_id: int | None
+    variant_set_id: int | None
+    variant_id: int | None
+    detail: dict
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+@router.get(
+    "/{task_id}/modification_events",
+    response_model=list[ModificationEventResponse],
+)
+async def list_modification_events(
+    task_id: int,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    limit: int = 50,
+) -> list[ModificationEventResponse]:
+    await load_owned_task(session, task_id, user.id)
+    cap = min(max(limit, 1), 200)
+    rows = (
+        await session.execute(
+            select(ModificationEvent)
+            .where(ModificationEvent.task_id == task_id)
+            .order_by(ModificationEvent.created_at.desc())
+            .limit(cap)
+        )
+    ).scalars().all()
+    return [
+        ModificationEventResponse(
+            id=r.id,
+            event_type=r.event_type,
+            task_id=r.task_id,
+            variant_set_id=r.variant_set_id,
+            variant_id=r.variant_id,
+            detail=r.detail_json or {},
+            created_at=r.created_at,
+        )
+        for r in rows
+    ]
 
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
@@ -246,4 +346,4 @@ async def create_task_from_file(
     session.add(task)
     await session.commit()
     await session.refresh(task)
-    return TaskResponse.model_validate(task)
+    return TaskResponse.from_task(task)

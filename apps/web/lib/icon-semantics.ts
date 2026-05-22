@@ -18,6 +18,9 @@ export const VARIATION_ICONS: Record<VariationType, ProductIconName> = {
   numbers: "hash",
   context: "book-open",
   synonyms: "replace",
+  order: "layout-grid",
+  units_names: "user-round",
+  step_reorder: "git-compare",
 };
 
 export const JUDGE_ICONS = {

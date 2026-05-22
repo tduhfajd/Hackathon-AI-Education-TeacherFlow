@@ -36,7 +36,7 @@ export default function LibraryPage() {
       <AppPageContainer>
         <AppShellHeader
           title="Библиотека"
-          subtitle="Поиск по названию · закреплённые сверху"
+          subtitle="Поиск · предмет · тема · закреплённые сверху"
         >
           <NavLinkButton
             href="/dashboard"
@@ -61,13 +61,19 @@ function sortLibraryItems(items: Task[]): Task[] {
 
 function LibraryBody() {
   const [query, setQuery] = React.useState("");
+  const [subjectFilter, setSubjectFilter] = React.useState("");
+  const [tagFilter, setTagFilter] = React.useState("");
   const [items, setItems] = React.useState<Task[] | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
-  const load = React.useCallback(async (q: string) => {
+  const load = React.useCallback(async () => {
     setError(null);
     try {
-      const list = await libraryApi.list(q.trim() || undefined);
+      const list = await libraryApi.list({
+        q: query.trim() || undefined,
+        subject: subjectFilter || undefined,
+        tag: tagFilter.trim() || undefined,
+      });
       setItems(sortLibraryItems(list));
     } catch (err) {
       const msg =
@@ -77,14 +83,14 @@ function LibraryBody() {
       setError(msg);
       setItems([]);
     }
-  }, []);
+  }, [query, subjectFilter, tagFilter]);
 
   React.useEffect(() => {
     const handle = window.setTimeout(() => {
-      void load(query);
+      void load();
     }, 300);
     return () => window.clearTimeout(handle);
-  }, [query, load]);
+  }, [load]);
 
   const togglePin = async (task: Task) => {
     try {
@@ -109,13 +115,43 @@ function LibraryBody() {
 
   return (
     <section className="mt-8 space-y-4">
-      <Input
-        type="search"
-        placeholder="Поиск по названию…"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        aria-label="Поиск по названию"
-      />
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+        <Input
+          type="search"
+          placeholder="Поиск по названию…"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          aria-label="Поиск по названию"
+          className="sm:min-w-[14rem] sm:flex-1"
+        />
+        <div className="space-y-1">
+          <label htmlFor="lib_subject" className="text-xs text-muted-foreground">
+            Предмет
+          </label>
+          <select
+            id="lib_subject"
+            value={subjectFilter}
+            onChange={(e) => setSubjectFilter(e.target.value)}
+            className="flex h-9 w-full min-w-[10rem] rounded-md border border-input bg-background px-3 text-sm"
+          >
+            <option value="">Все</option>
+            <option value="math">Математика</option>
+            <option value="english">Английский</option>
+          </select>
+        </div>
+        <div className="space-y-1 sm:min-w-[12rem] sm:flex-1">
+          <label htmlFor="lib_tag" className="text-xs text-muted-foreground">
+            Тема (тег)
+          </label>
+          <Input
+            id="lib_tag"
+            type="search"
+            placeholder="Например: дроби"
+            value={tagFilter}
+            onChange={(e) => setTagFilter(e.target.value)}
+          />
+        </div>
+      </div>
 
       {error ? (
         <p
@@ -130,8 +166,8 @@ function LibraryBody() {
         <p className="text-sm text-muted-foreground">Загрузка…</p>
       ) : items.length === 0 ? (
         <div className="rounded-lg border border-dashed bg-muted/20 p-8 text-center text-sm text-muted-foreground">
-          {query.trim()
-            ? "Ничего не найдено. Попробуйте другое название."
+          {query.trim() || subjectFilter || tagFilter.trim()
+            ? "Ничего не найдено. Измените фильтры или название."
             : "Заданий пока нет — создайте первое на рабочем столе."}
         </div>
       ) : (
@@ -161,9 +197,16 @@ function LibraryBody() {
                   </Link>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <span className="rounded-full bg-secondary px-2 py-0.5 text-xs text-secondary-foreground">
-                    {SUBJECT_LABEL[task.subject] ?? task.subject}
-                  </span>
+                  <div className="flex flex-col items-end gap-1">
+                    <span className="rounded-full bg-secondary px-2 py-0.5 text-xs text-secondary-foreground">
+                      {SUBJECT_LABEL[task.subject] ?? task.subject}
+                    </span>
+                    {task.tags.length > 0 ? (
+                      <span className="max-w-[8rem] truncate text-[10px] text-muted-foreground">
+                        {task.tags.join(" · ")}
+                      </span>
+                    ) : null}
+                  </div>
                   <Link
                     href={`/tasks/${task.id}`}
                     className="inline-flex h-9 items-center rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-accent hover:text-accent-foreground"

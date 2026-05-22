@@ -31,7 +31,15 @@ from apps.api.db.models import (
 @pytest.mark.fast
 def test_all_tables_registered() -> None:
     """Every model class must land in Base.metadata under its __tablename__."""
-    expected = {"users", "tasks", "variant_sets", "generation_jobs", "variants", "share_links"}
+    expected = {
+        "users",
+        "tasks",
+        "variant_sets",
+        "generation_jobs",
+        "variants",
+        "share_links",
+        "modification_events",
+    }
     assert set(Base.metadata.tables.keys()) == expected
 
 

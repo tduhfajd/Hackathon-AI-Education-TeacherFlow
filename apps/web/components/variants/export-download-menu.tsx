@@ -140,7 +140,7 @@ export function ExportDownloadMenu({
         ),
     },
     {
-      label: "DOCX для класса",
+      label: "DOCX для класса (без ключей)",
       group: "docx",
       run: () =>
         downloadExportFile(
@@ -149,6 +149,18 @@ export function ExportDownloadMenu({
             include_answers: false,
           }),
           `${slug}_razdatka.docx`,
+        ),
+    },
+    {
+      label: "DOCX + ответы",
+      group: "docx",
+      run: () =>
+        downloadExportFile(
+          variantSetsApi.exportDocx(variantSetId, {
+            layout: "handout",
+            include_answers: true,
+          }),
+          `${slug}_with_answers.docx`,
         ),
     },
   ];

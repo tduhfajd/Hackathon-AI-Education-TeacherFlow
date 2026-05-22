@@ -9,12 +9,17 @@ import { AppPage, AppPageContainer } from "@/components/layout/app-page";
 import { ProductIcon } from "@/components/icons/product-icon";
 import { Button } from "@/components/ui/button";
 import { QualityModePicker, type QualityMode } from "@/components/variants/quality-mode-picker";
+import { VariationPresets } from "@/components/variants/variation-presets";
+import { LockedFragmentsInput } from "@/components/variants/locked-fragments-input";
+import { NumberRangePicker } from "@/components/variants/number-range-picker";
 import { VariationStrategyPicker } from "@/components/variants/variation-strategy-picker";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { DeleteTaskButton } from "@/components/tasks/delete-task-button";
 import { EditableReferenceBody } from "@/components/tasks/editable-reference-body";
 import { EditableTaskTitle } from "@/components/tasks/editable-task-title";
+import { ReferenceAnalysisPanel } from "@/components/tasks/reference-analysis-panel";
+import type { AnalyzerProfile } from "@/lib/analyzer-profile-display";
 import { ExportDownloadMenu } from "@/components/variants/export-download-menu";
 import { VariantCard } from "@/components/variants/variant-card";
 import { VariantDiffView } from "@/components/variants/variant-diff-view";
@@ -28,6 +33,7 @@ import {
   share as shareApi,
   variantSets as variantSetsApi,
   DEFAULT_VARIATION_TYPES,
+  type NumberRangeParams,
   type Task,
   type VariationType,
 } from "@/lib/api-client";
@@ -124,7 +130,7 @@ function TaskDetailBody({ taskId }: { taskId: number }) {
         onTaskUpdated={setTask}
         onTaskDeleted={() => router.push("/library")}
       />
-      <GenerationSection task={task} />
+      <GenerationSection task={task} onTaskUpdated={setTask} />
     </div>
   );
 }
@@ -138,6 +144,29 @@ function ReferenceCard({
   onTaskUpdated: (task: Task) => void;
   onTaskDeleted: () => void;
 }) {
+  const [analyzeLoading, setAnalyzeLoading] = React.useState(false);
+  const [analyzeError, setAnalyzeError] = React.useState<string | null>(null);
+
+  const runAnalyze = React.useCallback(async () => {
+    setAnalyzeLoading(true);
+    setAnalyzeError(null);
+    try {
+      const res = await tasksApi.analyze(task.id, { fixture_id: `user-${task.id}` });
+      onTaskUpdated({
+        ...task,
+        analyzed_profile: res.analyzed_profile,
+      });
+    } catch (err) {
+      const msg =
+        err instanceof ApiError ? err.message : "Не удалось проанализировать эталон.";
+      setAnalyzeError(msg);
+    } finally {
+      setAnalyzeLoading(false);
+    }
+  }, [onTaskUpdated, task]);
+
+  const profile = (task.analyzed_profile ?? null) as AnalyzerProfile | null;
+
   return (
     <section className="rounded-lg border bg-card p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -158,15 +187,32 @@ function ReferenceCard({
         Эталон
       </p>
       <EditableReferenceBody task={task} onUpdated={onTaskUpdated} />
+      <ReferenceAnalysisPanel
+        profile={profile}
+        loading={analyzeLoading}
+        error={analyzeError}
+        onAnalyze={() => void runAnalyze()}
+      />
     </section>
   );
 }
 
-function GenerationSection({ task }: { task: Task }) {
+function GenerationSection({
+  task,
+  onTaskUpdated,
+}: {
+  task: Task;
+  onTaskUpdated: (task: Task) => void;
+}) {
   const [nVariants, setNVariants] = React.useState(3);
   const [qualityMode, setQualityMode] = React.useState<QualityMode>("full");
   const [variationTypes, setVariationTypes] = React.useState<VariationType[]>(
     () => [...DEFAULT_VARIATION_TYPES]
+  );
+  const [requireUniqueAnswers, setRequireUniqueAnswers] = React.useState(true);
+  const [lockedFragments, setLockedFragments] = React.useState<string[]>([]);
+  const [numberRange, setNumberRange] = React.useState<NumberRangeParams | null>(
+    null
   );
   const [viewMode, setViewMode] = React.useState<"cards" | "diff">("cards");
   const {
@@ -186,6 +232,15 @@ function GenerationSection({ task }: { task: Task }) {
     void loadLatestForTask(task.id);
   }, [loadLatestForTask, task.id]);
 
+  React.useEffect(() => {
+    if (state.kind !== "ready" || !state.variantSet.profile) return;
+    if (task.analyzed_profile) return;
+    onTaskUpdated({
+      ...task,
+      analyzed_profile: state.variantSet.profile,
+    });
+  }, [state, task, onTaskUpdated]);
+
   const onGenerate = () => {
     void start({
       task_id: task.id,
@@ -193,6 +248,9 @@ function GenerationSection({ task }: { task: Task }) {
       fixture_id: fixture,
       variation_types: variationTypes,
       quality_mode: qualityMode,
+      require_unique_answers: requireUniqueAnswers,
+      locked_fragments: lockedFragments,
+      number_range: numberRange,
     });
   };
 
@@ -243,11 +301,46 @@ function GenerationSection({ task }: { task: Task }) {
           onChange={setQualityMode}
           disabled={controlsDisabled}
         />
+        <VariationPresets
+          value={variationTypes}
+          onChange={setVariationTypes}
+          disabled={controlsDisabled}
+        />
         <VariationStrategyPicker
           value={variationTypes}
           onChange={setVariationTypes}
           disabled={controlsDisabled}
         />
+        <NumberRangePicker
+          value={numberRange}
+          onChange={setNumberRange}
+          disabled={controlsDisabled}
+        />
+        <LockedFragmentsInput
+          value={lockedFragments}
+          onChange={setLockedFragments}
+          referenceText={task.original_text}
+          disabled={controlsDisabled}
+        />
+        <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border bg-card px-3 py-2.5">
+          <input
+            type="checkbox"
+            className="mt-0.5 size-4 shrink-0 accent-primary"
+            checked={requireUniqueAnswers}
+            disabled={controlsDisabled}
+            onChange={(e) => setRequireUniqueAnswers(e.target.checked)}
+          />
+          <span className="space-y-0.5">
+            <span className="block text-sm font-medium text-foreground">
+              Требовать разные ответы у вариантов
+            </span>
+            <span className="block text-[11px] leading-snug text-muted-foreground">
+              Если снять галочку, совпадение ответов не отправит вариант на
+              автоматический repair (дубликаты формулировок по-прежнему
+              проверяются).
+            </span>
+          </span>
+        </label>
       </header>
 
       <GenerationStatus state={state} />
@@ -261,6 +354,7 @@ function GenerationSection({ task }: { task: Task }) {
       )}
       <GenerationResult
         state={state}
+        taskId={task.id}
         taskTitle={task.title}
         referenceText={task.original_text}
         viewMode={viewMode}
@@ -328,6 +422,7 @@ function GenerationStatus({
 
 function GenerationResult({
   state,
+  taskId,
   taskTitle,
   referenceText,
   viewMode,
@@ -337,6 +432,7 @@ function GenerationResult({
   regeneratingIdx,
 }: {
   state: ReturnType<typeof useGenerationFlow>["state"];
+  taskId: number;
   taskTitle: string;
   referenceText: string;
   viewMode: "cards" | "diff";
@@ -391,6 +487,14 @@ function GenerationResult({
         </p>
       ) : null}
       <div className="flex flex-wrap items-center justify-end gap-2">
+        {exportReady ? (
+          <Link href={`/tasks/${taskId}/present`} target="_blank">
+            <Button variant="outline" size="sm" className="gap-2">
+              <ProductIcon name="layout-grid" size="sm" />
+              На экран
+            </Button>
+          </Link>
+        ) : null}
         <ExportDownloadMenu
           variantSetId={variantSet.id}
           title={taskTitle}
@@ -454,6 +558,7 @@ function GenerationResult({
             <VariantCard
               key={v.idx}
               variant={v}
+              taskId={taskId}
               variantSetId={variantSet.id}
               taskTitle={taskTitle}
               onRegenerate={
