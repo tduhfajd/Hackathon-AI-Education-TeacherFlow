@@ -5,7 +5,8 @@ Day 3 PR #15. Plan §4.4 voting rules:
   | Scenario                                         | Decision      |
   |--------------------------------------------------|---------------|
   | All 3 judges pass                                | keep          |
-  | 2/3 judges pass                                  | warn          |
+  | 2/3 judges pass (no material difficulty drift)   | warn          |
+  | 2/3 pass but |difficulty.delta| > 1             | repair        |
   | ≤1 judge pass                                    | repair        |
   | After max_retries on repair still ≤1 pass        | needs_review  |
 
@@ -67,22 +68,32 @@ def vote_on_variant(
             )
         )
 
+    implicated = (
+        any(variant_idx in pair for pair in semantic.duplicate_pairs)
+        or any(variant_idx in c.ids for c in semantic.answer_collisions)
+        or any(variant_idx in pair for pair in semantic.trivial_copies)
+    )
     if not semantic.pass_:
         # Only attribute the semantic failure to this variant if it's
         # implicated in a collision/duplicate/copy involving this idx.
-        implicated = (
-            any(variant_idx in pair for pair in semantic.duplicate_pairs)
-            or any(variant_idx in c.ids for c in semantic.answer_collisions)
-            or any(variant_idx in pair for pair in semantic.trivial_copies)
-        )
         if implicated:
             reasons.append(tr.semantic_reason(reasoning=semantic.reasoning))
         # If the variant isn't implicated, semantic.pass_=False still
         # counts against pass_count above — that's intentional, because
         # a set-level failure means the orchestrator needs to act.
 
+    # Uniqueness violations on *this* variant are never a soft warn (antipattern
+    # gate + teacher UX: duplicate answer / near-copy → must repair).
+    semantic_hard_fail = not semantic.pass_ and implicated
+    # Material difficulty drift (methodology: |delta| > 1) must not downgrade to warn.
+    difficulty_hard_fail = not difficulty.pass_ and abs(difficulty.delta_estimate) > 1
+
     if pass_count == 3:
         decision = "keep"
+    elif semantic_hard_fail:
+        decision = "needs_review" if is_repair_attempt else "repair"
+    elif difficulty_hard_fail:
+        decision = "needs_review" if is_repair_attempt else "repair"
     elif pass_count == 2:
         decision = "warn"
     elif is_repair_attempt:

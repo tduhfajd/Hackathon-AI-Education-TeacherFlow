@@ -32,6 +32,25 @@ PROMPT_NAME = "analyzer"
 FIXTURES_DIR = Path(__file__).resolve().parent.parent / "prompts" / "fixtures" / PROMPT_NAME
 
 
+def analyze_reference(
+    *,
+    task_text: str,
+    fixture_id: str,
+    cached_profile: dict | None = None,
+    request_id: str | None = None,
+) -> tuple[AnalyzerOutput, bool]:
+    """Analyze reference task, optionally reusing `tasks.analyzed_json` (plan P1-A).
+
+    Returns `(profile, cache_hit)`.
+    """
+    if cached_profile:
+        try:
+            return AnalyzerOutput.model_validate(cached_profile), True
+        except Exception:
+            pass
+    return analyze(task_text=task_text, fixture_id=fixture_id, request_id=request_id), False
+
+
 def analyze(*, task_text: str, fixture_id: str, request_id: str | None = None) -> AnalyzerOutput:
     """Run the analyzer on `task_text` and return a validated profile.
 

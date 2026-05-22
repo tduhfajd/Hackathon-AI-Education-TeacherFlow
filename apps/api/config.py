@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     llm_concurrency: int = 1
     pipeline_wallclock_seconds: float = 300.0
     judge_parallelism: int = 1
+    judge_batch_mode: bool = False
     gigachat_timeout_s: float = 90.0
     gigachat_max_retries: int = 3
     gigachat_min_interval_s: float = 1.5

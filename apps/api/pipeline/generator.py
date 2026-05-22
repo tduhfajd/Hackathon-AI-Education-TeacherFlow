@@ -184,6 +184,8 @@ def generate_single(
     variant_idx: int,
     fixture_id: str,
     request_id: str | None = None,
+    repair_notes: str | None = None,
+    variation_types: list[str] | None = None,
 ) -> GeneratedVariant:
     """Generate exactly one replacement variant at `variant_idx`.
 
@@ -197,7 +199,12 @@ def generate_single(
         # Extract one variant from an existing multi-variant fixture.
         multi = _load_fixture(f"{fixture_id}_n3")
         src = multi.variants[variant_idx % len(multi.variants)]
-        return GeneratedVariant(idx=variant_idx, text=src.text, answer=src.answer)
+        return GeneratedVariant(
+            idx=variant_idx,
+            text=src.text,
+            answer=src.answer,
+            profile=src.profile,
+        )
 
     if backend == "recorded":
         client = RecordedLLMClient()
@@ -219,12 +226,14 @@ def generate_single(
             fixture_id=f"{fixture_id}_n1_v{variant_idx}",
             schema=SingleGeneratorOutput,
             request_id=request_id,
-            variables={
-                "task_text": task_text,
-                "expected_answer": expected_answer,
-                "profile_json": profile.model_dump_json(indent=2),
-                "n_variants": "1",
-            },
+            variables=_generator_variables(
+                task_text=task_text,
+                expected_answer=expected_answer,
+                profile=profile,
+                n_variants=1,
+                repair_notes=repair_notes,
+                variation_types=variation_types,
+            ),
         )
         v = out.variants[0]
         return GeneratedVariant(idx=variant_idx, text=v.text, answer=v.answer)

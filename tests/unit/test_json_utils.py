@@ -51,6 +51,64 @@ def test_normalize_json_like_escapes_raw_newlines_inside_strings() -> None:
 
 
 @pytest.mark.fast
+def test_extract_json_object_strips_markdown_fence() -> None:
+    content = '```json\n{"variants": [{"idx": 0, "text": "a", "answer": "1"}]}\n```'
+    extracted = extract_json_object(content)
+    data = json.loads(normalize_json_like(extracted))
+    assert data["variants"][0]["idx"] == 0
+
+
+@pytest.mark.fast
+def test_normalize_json_like_inserts_missing_commas_between_keys() -> None:
+    # Shape from live goldset e05 (GigaChat omitted comma after "text" value).
+    content = """```json
+{
+  "variants": [
+    {
+      "idx": 0,
+      "text": "Select the correct preposition: in, on, or at."
+      "answer": "in",
+      "text": "Their family vacation starts ___ August."
+    }
+  ]
+}
+```"""
+    scrubbed = normalize_json_like(extract_json_object(content))
+    data = json.loads(scrubbed)
+    assert data["variants"][0]["answer"] == "in"
+
+
+@pytest.mark.fast
+def test_normalize_json_like_strips_latex_text_wrappers() -> None:
+    content = (
+        '${\\text{"delta_estimate":}\\ 2,\\ \\text{"pass":}\\ \\text{false},'
+        '\\ \\text{"score":}\\ 5,\\ \\text{"reasoning":}\\ "ok"}'
+    )
+    scrubbed = normalize_json_like(extract_json_object(content))
+    data = json.loads(scrubbed)
+    assert data["delta_estimate"] == 2
+    assert data["pass"] is False
+
+
+@pytest.mark.fast
+def test_normalize_json_like_strips_line_comments() -> None:
+    content = """{
+  "verdicts": [
+    {
+      "idx": 0,
+      "delta_estimate": 0,  // same difficulty
+      "pass": true,
+      "score": 10,
+      "reasoning": "ok"
+    }
+  ]
+}"""
+    scrubbed = normalize_json_like(extract_json_object(content))
+    data = json.loads(scrubbed)
+    assert data["verdicts"][0]["delta_estimate"] == 0
+
+
+@pytest.mark.fast
 def test_normalize_json_like_replaces_nbsp_between_tokens() -> None:
     content = '{"delta_estimate":\u00a02,\u00a0"pass":\u00a0false,\u00a0"score":\u00a05}'
     scrubbed = normalize_json_like(extract_json_object(content))

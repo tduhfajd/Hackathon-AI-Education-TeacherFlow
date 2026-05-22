@@ -79,16 +79,30 @@ def test_vote_all_pass_keeps_variant() -> None:
 
 
 @pytest.mark.fast
-def test_vote_two_pass_warns() -> None:
+def test_vote_two_pass_material_difficulty_repairs() -> None:
+    """|delta| > 1 is not a soft warn — antipattern gate + methodology §3."""
     decision = vote_on_variant(
         variant_idx=0,
         structural=_structural_pass(),
-        difficulty=_difficulty_fail(),
+        difficulty=_difficulty_fail(delta=2),
+        semantic=_semantic_pass(),
+    )
+    assert decision.decision == "repair"
+    assert decision.pass_count == 2
+    assert any("Сложность" in r for r in decision.reasons)
+
+
+@pytest.mark.fast
+def test_vote_two_pass_warns() -> None:
+    decision = vote_on_variant(
+        variant_idx=0,
+        structural=_structural_fail(),
+        difficulty=_difficulty_pass(),
         semantic=_semantic_pass(),
     )
     assert decision.decision == "warn"
     assert decision.pass_count == 2
-    assert any("Сложность" in r for r in decision.reasons)
+    assert any("Структура" in r for r in decision.reasons)
 
 
 @pytest.mark.fast
@@ -171,4 +185,25 @@ def test_vote_semantic_fail_implicated_attaches_reason() -> None:
         semantic=sem,
     )
     assert decision.pass_count == 2
+    assert decision.decision == "repair"
+    assert any("Уникальность" in r for r in decision.reasons)
+
+
+@pytest.mark.fast
+def test_vote_semantic_duplicate_pair_repairs() -> None:
+    sem = SemanticJudgeOutput(
+        duplicate_pairs=[(0, 1)],
+        answer_collisions=[],
+        trivial_copies=[],
+        pass_=False,
+        score=4,
+        reasoning="Near-duplicate phrasing.",
+    )
+    decision = vote_on_variant(
+        variant_idx=0,
+        structural=_structural_pass(),
+        difficulty=_difficulty_pass(),
+        semantic=sem,
+    )
+    assert decision.decision == "repair"
     assert any("Уникальность" in r for r in decision.reasons)

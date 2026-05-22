@@ -29,6 +29,8 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
+from apps.api.llm.metrics import record_llm_call
+
 T = TypeVar("T", bound=BaseModel)
 
 FIXTURES_DIR = Path(__file__).resolve().parent.parent / "prompts" / "fixtures"
@@ -70,6 +72,7 @@ class FakeLLMClient:
     ) -> T:
         """Resolve a fixture/cassette and validate against the Pydantic schema."""
         del retry_on_validation_error, request_id, variables
+        record_llm_call(1)
         # only live GigaChat client retries; variables unused in fixtures
         raw = self._load_raw(prompt=prompt, fixture_id=fixture_id)
         try:

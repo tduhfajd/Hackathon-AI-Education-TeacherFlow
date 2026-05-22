@@ -281,10 +281,19 @@ function GenerationStatus({
     );
   }
   if (state.kind === "ready") {
-    const elapsed = state.variantSet.latest_job?.llm_wallclock_ms;
+    const job = state.variantSet.latest_job;
+    const elapsed = job?.llm_wallclock_ms;
+    const calls = job?.llm_calls_total;
+    const skipped = job?.llm_calls_skipped;
+    const llmNote =
+      calls != null && calls > 0
+        ? ` · ${calls} вызовов LLM${skipped ? ` (${skipped} без LLM)` : ""}`
+        : "";
     return (
       <p className="text-xs text-muted-foreground">
-        Готово{elapsed ? ` за ${(elapsed / 1000).toFixed(1)} с` : ""}.
+        Готово
+        {elapsed ? ` за ${(elapsed / 1000).toFixed(1)} с` : ""}
+        {llmNote}.
       </p>
     );
   }

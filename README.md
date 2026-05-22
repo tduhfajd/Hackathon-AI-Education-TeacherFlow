@@ -475,7 +475,7 @@ journey
 | `make test-fast` | Pre-commit: unit < 5 с |
 | `make test` | Полный pytest |
 | `make goldset-smoke` | Дымовой прогон методологии на кассетах (без сети) — **не gate**, проверяет проводку |
-| `make goldset` | Live gate на GigaChat (перед PR; требует ключ) |
+| `make goldset` | Live gate на GigaChat (ключ в `.env` + `TF_ALLOW_LIVE_LLM`; CA: `infra/certs/`) |
 | `make eval-prompt PROMPT=analyzer FIXTURE=m01` | Один промпт × одна фикстура |
 | `make lint` | Ruff |
 

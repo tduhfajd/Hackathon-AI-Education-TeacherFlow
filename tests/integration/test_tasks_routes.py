@@ -188,6 +188,39 @@ async def test_patch_task_title(client: AsyncClient) -> None:
     assert r.json()["original_text"] == "x"
 
 
+async def test_patch_task_text_clears_analyzed_cache(client: AsyncClient) -> None:
+    """Plan P1-A: editing reference text invalidates tasks.analyzed_json."""
+    from sqlalchemy import select
+
+    from apps.api.db.models import Task
+    from apps.api.db.session import _async_session_factory
+
+    token = await _signup(client, "cache@example.com")
+    cr = await client.post(
+        "/tasks",
+        headers=await _auth(token),
+        json={"title": "t", "subject": "math", "original_text": "old"},
+    )
+    task_id = cr.json()["id"]
+
+    factory = _async_session_factory()
+    async with factory() as session:
+        task = (await session.execute(select(Task).where(Task.id == task_id))).scalar_one()
+        task.analyzed_json = {"subject": "math", "steps": 2}
+        await session.commit()
+
+    r = await client.patch(
+        f"/tasks/{task_id}",
+        headers=await _auth(token),
+        json={"original_text": "new text"},
+    )
+    assert r.status_code == 200, r.text
+
+    async with factory() as session:
+        task = (await session.execute(select(Task).where(Task.id == task_id))).scalar_one()
+        assert task.analyzed_json is None
+
+
 async def test_patch_task_original_text_html(client: AsyncClient) -> None:
     token = await _signup(client, "html@example.com")
     cr = await client.post(

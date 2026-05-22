@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from apps.api.pipeline import orchestrator
+from apps.api.pipeline import judge_runner, orchestrator
 from apps.api.pipeline.orchestrator import MAX_REPAIR_RETRIES, run_pipeline, run_single_regenerate
 from apps.api.pipeline.schemas import (
     AnalyzerOutput,
@@ -112,17 +112,36 @@ def test_repair_loop_exhausts_retries_then_needs_review(
         d_calls["n"] += 1
         return bad_difficulty
 
-    monkeypatch.setattr(orchestrator, "structural_judge", fail_structural)
-    monkeypatch.setattr(orchestrator, "difficulty_judge", fail_difficulty)
+    from apps.api.pipeline.cheap_gates import CheapGateReport, GateVerdict
+
+    def _force_llm_judges(**_: object) -> CheapGateReport:
+        fail = GateVerdict(passed=False, detail="test")
+        return CheapGateReport(
+            answer_collisions=fail,
+            text_near_duplicates=GateVerdict(passed=True),
+            invariant_hints=fail,
+            math_answer_class=fail,
+        )
+
+    monkeypatch.setattr(judge_runner, "run_cheap_gates", _force_llm_judges)
+    monkeypatch.setattr(judge_runner, "structural_judge", fail_structural)
+    monkeypatch.setattr(judge_runner, "difficulty_judge", fail_difficulty)
 
     generate_calls: list[dict[str, object]] = []
+    single_calls: list[dict[str, object]] = []
     real_generate = orchestrator.generate
+    real_single = orchestrator.generate_single
 
     def spy_generate(**kwargs: object) -> GeneratorOutput:
         generate_calls.append(kwargs)
         return real_generate(**kwargs)  # type: ignore[arg-type]
 
+    def spy_single(**kwargs: object) -> GeneratedVariant:
+        single_calls.append(kwargs)
+        return real_single(**kwargs)  # type: ignore[arg-type]
+
     monkeypatch.setattr(orchestrator, "generate", spy_generate)
+    monkeypatch.setattr(orchestrator, "generate_single", spy_single)
 
     result = run_pipeline(
         task_text="Найдите 3/4 от числа 60.",
@@ -137,13 +156,13 @@ def test_repair_loop_exhausts_retries_then_needs_review(
     assert s_calls["n"] == 3 * (MAX_REPAIR_RETRIES + 1)
     assert d_calls["n"] == 3 * (MAX_REPAIR_RETRIES + 1)
     assert result.pass_rate == 0.0
-    assert len(generate_calls) == MAX_REPAIR_RETRIES + 1
+    assert len(generate_calls) == 1
     assert generate_calls[0].get("repair_notes") is None
-    for retry_call in generate_calls[1:]:
+    assert len(single_calls) == 3 * MAX_REPAIR_RETRIES
+    for retry_call in single_calls:
         notes = retry_call.get("repair_notes")
         assert isinstance(notes, str)
         assert "Вариант" in notes
-        assert "Структура" in notes or "Сложность" in notes
 
 
 @pytest.mark.fast
@@ -171,7 +190,7 @@ def test_profile_distance_forces_repair_when_judges_pass(
         assert isinstance(variants, GeneratorOutput)
         return {v.idx: drifted for v in variants.variants}
 
-    monkeypatch.setattr(orchestrator, "analyze_variant_profiles", _drifted_profiles)
+    monkeypatch.setattr(orchestrator, "profiles_for_variants", _drifted_profiles)
 
     result = run_pipeline(
         task_text="Найдите 3/4 от числа 60.",
@@ -186,6 +205,111 @@ def test_profile_distance_forces_repair_when_judges_pass(
         for d in result.decisions
         for r in d.reasons
     )
+
+
+@pytest.mark.fast
+def test_analyze_cache_skips_llm_when_valid_profile(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LLM_BACKEND", "fake")
+    cached = AnalyzerOutput(
+        subject="math",
+        steps=2,
+        operations=["умножение", "деление"],
+        bloom_level="apply",
+        lexical_complexity="A2",
+        answer_form="число",
+        invariants=["задача на дроби"],
+        numeric_range_class="int_0_100",
+        solution_uniqueness="unique",
+    ).model_dump()
+    result = run_pipeline(
+        task_text="Найдите 3/4 от числа 60.",
+        expected_answer="45",
+        n_variants=3,
+        fixture_id="m01",
+        cached_profile=cached,
+    )
+    assert result.analyze_cache_hit is True
+
+
+@pytest.mark.fast
+def test_fast_quality_mode_skips_llm_judges(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LLM_BACKEND", "fake")
+    from apps.api.llm import metrics as llm_metrics
+
+    llm_metrics.reset_llm_metrics()
+    result = run_pipeline(
+        task_text="Найдите 3/4 от числа 60.",
+        expected_answer="45",
+        n_variants=3,
+        fixture_id="m01",
+        quality_mode="fast",
+    )
+    m = llm_metrics.get_llm_metrics()
+    assert m.calls_skipped >= 3
+    assert result.llm_calls_total <= 3
+
+
+@pytest.mark.fast
+def test_template_path_for_numbers_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LLM_BACKEND", "fake")
+    result = run_pipeline(
+        task_text="Найдите 3/4 от числа 60.",
+        expected_answer="45",
+        n_variants=3,
+        fixture_id="m01",
+        variation_types=["numbers"],
+        quality_mode="fast",
+    )
+    assert result.generation_path == "template_numbers"
+    assert len(result.variants.variants) == 3
+
+
+@pytest.mark.fast
+def test_incremental_rejudge_only_changed_variants(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """After surgical repair of one idx, structural/difficulty judges run once (plan P1-B)."""
+    from apps.api.pipeline.schemas import VotingDecision
+
+    monkeypatch.setenv("LLM_BACKEND", "fake")
+
+    calls: dict[str, list[int]] = {"structural": [], "difficulty": []}
+    real_structural = judge_runner.structural_judge
+    real_vote = orchestrator.vote_on_variant
+
+    def track_structural(*, variant_idx: int, **_kwargs: object) -> StructuralJudgeOutput:
+        calls["structural"].append(variant_idx)
+        return real_structural(variant_idx=variant_idx, **_kwargs)  # type: ignore[arg-type]
+
+    vote_pass = {"n": 0}
+
+    def vote_repair_idx1_once(**kwargs: object) -> VotingDecision:
+        if vote_pass["n"] == 0 and kwargs.get("variant_idx") == 1:
+            vote_pass["n"] += 1
+            return VotingDecision(
+                variant_idx=1,
+                decision="repair",
+                pass_count=1,
+                reasons=["forced repair for test"],
+            )
+        return real_vote(**kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(judge_runner, "structural_judge", track_structural)
+    monkeypatch.setattr(orchestrator, "vote_on_variant", vote_repair_idx1_once)
+
+    result = run_pipeline(
+        task_text="Найдите 3/4 от числа 60.",
+        expected_answer="45",
+        n_variants=3,
+        fixture_id="m01",
+    )
+
+    assert result.repair_attempts == 1
+    assert calls["structural"].count(1) == 2  # initial + incremental repair pass
+    assert calls["structural"].count(0) == 1
+    assert calls["structural"].count(2) == 1
 
 
 @pytest.mark.fast

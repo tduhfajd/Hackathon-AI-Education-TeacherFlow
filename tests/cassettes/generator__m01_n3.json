@@ -1,7 +1,52 @@
 {
   "variants": [
-    {"idx": 0, "text": "Найдите 2/5 от числа 80.", "answer": "32"},
-    {"idx": 1, "text": "Найдите 3/8 от числа 56.", "answer": "21"},
-    {"idx": 2, "text": "Найдите 5/6 от числа 42.", "answer": "35"}
+    {
+      "idx": 0,
+      "text": "Найдите 2/5 от числа 80.",
+      "answer": "32",
+      "profile": {
+        "steps": 2,
+        "operations": ["умножение", "деление"],
+        "bloom_level": "apply",
+        "lexical_complexity": "A2",
+        "answer_form": "число",
+        "numeric_range_class": "int_0_100",
+        "solution_uniqueness": "unique",
+        "cefr_level": null,
+        "grammar_targets": null
+      }
+    },
+    {
+      "idx": 1,
+      "text": "Найдите 3/8 от числа 56.",
+      "answer": "21",
+      "profile": {
+        "steps": 2,
+        "operations": ["умножение", "деление"],
+        "bloom_level": "apply",
+        "lexical_complexity": "A2",
+        "answer_form": "число",
+        "numeric_range_class": "int_0_100",
+        "solution_uniqueness": "unique",
+        "cefr_level": null,
+        "grammar_targets": null
+      }
+    },
+    {
+      "idx": 2,
+      "text": "Найдите 5/6 от числа 42.",
+      "answer": "35",
+      "profile": {
+        "steps": 2,
+        "operations": ["умножение", "деление"],
+        "bloom_level": "apply",
+        "lexical_complexity": "A2",
+        "answer_form": "число",
+        "numeric_range_class": "int_0_100",
+        "solution_uniqueness": "unique",
+        "cefr_level": null,
+        "grammar_targets": null
+      }
+    }
   ]
 }

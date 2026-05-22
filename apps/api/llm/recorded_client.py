@@ -23,6 +23,7 @@ from typing import TypeVar
 from pydantic import BaseModel, ValidationError
 
 from apps.api.llm.base import LLMError
+from apps.api.llm.metrics import record_llm_call
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -47,6 +48,7 @@ class RecordedLLMClient:
                 f"Cassette missing for prompt={prompt} fixture={fixture_id} "
                 f"(looked at {path}). Regenerate via scripts/regen_goldset.py."
             )
+        record_llm_call(1)
         with path.open(encoding="utf-8") as fh:
             raw = json.load(fh)
         try:

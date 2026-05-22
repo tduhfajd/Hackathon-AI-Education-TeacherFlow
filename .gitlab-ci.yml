@@ -21,7 +21,7 @@ day0-smoke:
     - python scripts/eval_prompt.py --prompt analyzer --fixture m01
     - |
       if [ -f tests/goldset.py ] && [ -f tests/antipattern.py ]; then
-        LLM_BACKEND=gigachat pytest tests/goldset.py tests/antipattern.py -q
+        TF_ALLOW_LIVE_LLM=1 LLM_BACKEND=gigachat pytest tests/goldset.py tests/antipattern.py -q
       else
         echo "Day 1 goldset gate is not wired yet; smoke checks passed."
       fi

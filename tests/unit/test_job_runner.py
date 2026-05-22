@@ -61,8 +61,8 @@ async def engine() -> AsyncIterator[AsyncEngine]:
 
 
 @pytest.fixture
-async def seeded(engine: AsyncEngine) -> tuple[async_sessionmaker, int, int]:
-    """Seed a user/task/variant_set/job and return (factory, set_id, job_id)."""
+async def seeded(engine: AsyncEngine) -> tuple[async_sessionmaker, int, int, int]:
+    """Seed a user/task/variant_set/job and return (factory, set_id, job_id, task_id)."""
     factory = async_sessionmaker(engine, expire_on_commit=False)
     async with factory() as s:
         user = User(email="t@example.com", password_hash="x")
@@ -84,7 +84,7 @@ async def seeded(engine: AsyncEngine) -> tuple[async_sessionmaker, int, int]:
         job = GenerationJob(variant_set_id=vs.id, status="queued")
         s.add(job)
         await s.commit()
-        return factory, vs.id, job.id
+        return factory, vs.id, job.id, task.id
 
 
 @pytest.fixture(autouse=True)
@@ -146,6 +146,8 @@ def _fake_pipeline_result(n: int) -> PipelineResult:
         difficulty_results=difficulty,
         semantic_result=semantic,
         repair_attempts=0,
+        llm_calls_total=7,
+        analyze_cache_hit=False,
     )
 
 
@@ -153,10 +155,10 @@ def _fake_pipeline_result(n: int) -> PipelineResult:
 
 @pytest.mark.fast
 async def test_run_job_happy_path_persists_variants(
-    seeded: tuple[async_sessionmaker, int, int],
+    seeded: tuple[async_sessionmaker, int, int, int],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    factory, vs_id, job_id = seeded
+    factory, vs_id, job_id, task_id = seeded
 
     def fake_pipeline(**kwargs) -> PipelineResult:
         return _fake_pipeline_result(3)
@@ -164,7 +166,7 @@ async def test_run_job_happy_path_persists_variants(
     monkeypatch.setattr(job_runner, "run_pipeline", fake_pipeline)
 
     await job_runner.run_job(
-        variant_set_id=vs_id, job_id=job_id,
+        variant_set_id=vs_id, job_id=job_id, task_id=task_id,
         task_text="x", expected_answer="", n_variants=3,
         fixture_id="m01", request_id="req-1",
     )
@@ -190,10 +192,10 @@ async def test_run_job_happy_path_persists_variants(
 
 @pytest.mark.fast
 async def test_run_job_llm_error_marks_failed(
-    seeded: tuple[async_sessionmaker, int, int],
+    seeded: tuple[async_sessionmaker, int, int, int],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    factory, vs_id, job_id = seeded
+    factory, vs_id, job_id, task_id = seeded
 
     def fake_pipeline(**kwargs) -> PipelineResult:
         raise LLMError("gigachat 429")
@@ -201,7 +203,7 @@ async def test_run_job_llm_error_marks_failed(
     monkeypatch.setattr(job_runner, "run_pipeline", fake_pipeline)
 
     await job_runner.run_job(
-        variant_set_id=vs_id, job_id=job_id,
+        variant_set_id=vs_id, job_id=job_id, task_id=task_id,
         task_text="x", expected_answer="", n_variants=3,
         fixture_id="m01", request_id="req-2",
     )
@@ -260,7 +262,7 @@ async def test_run_job_llm_error_marks_failed(
     ],
 )
 async def test_run_job_missing_cassette_surfaces_actionable_error(
-    seeded: tuple[async_sessionmaker, int, int],
+    seeded: tuple[async_sessionmaker, int, int, int],
     monkeypatch: pytest.MonkeyPatch,
     raised_message: str,
     scenario_id: str,
@@ -273,7 +275,7 @@ async def test_run_job_missing_cassette_surfaces_actionable_error(
     per-step analyzer/generator/judge messages (other shape, originally
     missed by the classifier — caught by live S2 smoke against Postgres).
     """
-    factory, vs_id, job_id = seeded
+    factory, vs_id, job_id, task_id = seeded
 
     def fake_pipeline(**kwargs) -> PipelineResult:
         raise LLMError(raised_message)
@@ -281,7 +283,7 @@ async def test_run_job_missing_cassette_surfaces_actionable_error(
     monkeypatch.setattr(job_runner, "run_pipeline", fake_pipeline)
 
     await job_runner.run_job(
-        variant_set_id=vs_id, job_id=job_id,
+        variant_set_id=vs_id, job_id=job_id, task_id=task_id,
         task_text="реши уравнение 2x+5=15", expected_answer="x=5",
         n_variants=3, fixture_id="user-99999", request_id=f"req-{scenario_id}",
     )
@@ -307,10 +309,10 @@ async def test_run_job_missing_cassette_surfaces_actionable_error(
 
 @pytest.mark.fast
 async def test_run_job_timeout_marks_failed(
-    seeded: tuple[async_sessionmaker, int, int],
+    seeded: tuple[async_sessionmaker, int, int, int],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    factory, vs_id, job_id = seeded
+    factory, vs_id, job_id, task_id = seeded
 
     # Shrink the budget so the test takes ~50ms, not 60s.
     monkeypatch.setattr(job_runner, "WALLCLOCK_SECONDS", 0.05)
@@ -322,7 +324,7 @@ async def test_run_job_timeout_marks_failed(
     monkeypatch.setattr(job_runner, "run_pipeline", slow_pipeline)
 
     await job_runner.run_job(
-        variant_set_id=vs_id, job_id=job_id,
+        variant_set_id=vs_id, job_id=job_id, task_id=task_id,
         task_text="x", expected_answer="", n_variants=3,
         fixture_id="m01", request_id="req-3",
     )
@@ -338,11 +340,11 @@ async def test_run_job_timeout_marks_failed(
 
 @pytest.mark.fast
 async def test_run_job_partial_when_needs_review(
-    seeded: tuple[async_sessionmaker, int, int],
+    seeded: tuple[async_sessionmaker, int, int, int],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """If orchestrator emits needs_review (repair exhausted), set=partial."""
-    factory, vs_id, job_id = seeded
+    factory, vs_id, job_id, task_id = seeded
     result = _fake_pipeline_result(3)
     # Flip one to needs_review to exercise the 'partial' branch.
     result.decisions[1] = VotingDecision(
@@ -353,7 +355,7 @@ async def test_run_job_partial_when_needs_review(
     monkeypatch.setattr(job_runner, "run_pipeline", lambda **_: result)
 
     await job_runner.run_job(
-        variant_set_id=vs_id, job_id=job_id,
+        variant_set_id=vs_id, job_id=job_id, task_id=task_id,
         task_text="x", expected_answer="", n_variants=3,
         fixture_id="m01",
     )

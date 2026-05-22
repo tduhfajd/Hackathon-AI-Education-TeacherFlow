@@ -53,6 +53,7 @@ class CreateVariantSetRequest(BaseModel):
     expected_answer: str = ""
     params: dict[str, Any] = Field(default_factory=dict)
     variation_types: list[VariationType] | None = None
+    quality_mode: Literal["fast", "full"] = "full"
 
     @field_validator("variation_types")
     @classmethod
@@ -97,6 +98,8 @@ class LatestJobResponse(BaseModel):
     started_at: datetime | None
     finished_at: datetime | None
     llm_wallclock_ms: int
+    llm_calls_total: int = 0
+    llm_calls_skipped: int = 0
 
     model_config = {"from_attributes": True}
 
@@ -151,12 +154,16 @@ def _canonical_params(body: CreateVariantSetRequest) -> dict[str, Any]:
         else body.params.get("variation_types")
     )
     variation_types = normalize_variation_types(raw_types)
+    quality_mode = body.quality_mode
+    if quality_mode not in ("fast", "full"):
+        quality_mode = "full"
     return {
         **body.params,
         "n_variants": body.n_variants,
         "fixture_id": body.fixture_id,
         "expected_answer": body.expected_answer,
         "variation_types": variation_types,
+        "quality_mode": quality_mode,
     }
 
 
@@ -233,11 +240,14 @@ async def create_variant_set(
                 request.app,
                 variant_set_id=existing.id,
                 job_id=job.id,
+                task_id=task.id,
                 task_text=task.original_text,
                 expected_answer=body.expected_answer,
                 n_variants=body.n_variants,
                 fixture_id=body.fixture_id,
                 request_id=request_id,
+                cached_profile=task.analyzed_json,
+                quality_mode=canonical.get("quality_mode", "full"),
             )
 
             return CreateVariantSetResponse(
@@ -296,11 +306,14 @@ async def create_variant_set(
                 request.app,
                 variant_set_id=existing.id,
                 job_id=job.id,
+                task_id=task.id,
                 task_text=task.original_text,
                 expected_answer=body.expected_answer,
                 n_variants=body.n_variants,
                 fixture_id=body.fixture_id,
                 request_id=request_id,
+                cached_profile=task.analyzed_json,
+                quality_mode=canonical.get("quality_mode", "full"),
             )
 
             return CreateVariantSetResponse(
@@ -328,11 +341,14 @@ async def create_variant_set(
         request.app,
         variant_set_id=vs.id,
         job_id=job.id,
+        task_id=task.id,
         task_text=task.original_text,
         expected_answer=body.expected_answer,
         n_variants=body.n_variants,
         fixture_id=body.fixture_id,
         request_id=request_id,
+        cached_profile=task.analyzed_json,
+        quality_mode=canonical.get("quality_mode", "full"),
     )
 
     return CreateVariantSetResponse(
