@@ -46,7 +46,7 @@ export function VariantDiffView({ variantSet, referenceText }: Props) {
         </select>
       </div>
 
-      <div className="rounded-lg border bg-card p-4 space-y-2">
+      <div className="rounded-lg border border-border bg-card p-4 space-y-2">
         <p className="text-xs font-medium text-muted-foreground">
           Вариант #{compare.idx + 1}
           {compare.is_locked_by_user && (
@@ -56,13 +56,13 @@ export function VariantDiffView({ variantSet, referenceText }: Props) {
         {compare.judge_results_json && (
           <div className="flex flex-wrap gap-2">
             {compare.judge_results_json.difficulty.pass && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-800">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[hsl(var(--verdict-pass-bg))] px-2 py-0.5 text-xs text-[hsl(var(--verdict-pass))]">
                 <ProductIcon name="scale" size="xs" />
                 Сложность сохранена
               </span>
             )}
             {compare.judge_results_json.semantic.pass && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 text-xs text-blue-800">
+              <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-xs text-foreground">
                 <ProductIcon name="scan-search" size="xs" />
                 Ответы уникальны
               </span>
@@ -74,7 +74,13 @@ export function VariantDiffView({ variantSet, referenceText }: Props) {
         )}
       </div>
 
-      <div className="overflow-hidden rounded-lg border text-xs">
+      <p className="text-xs text-muted-foreground">
+        Сравнение построчно: красный — только в эталоне, зелёный — только в
+        варианте. Число в узкой колонке слева — сколько одинаковых строк
+        свёрнуто; цветные квадратики — где внутри свёртки есть отличия.
+      </p>
+
+      <div className="overflow-hidden rounded-lg border border-border text-xs">
         <ReactDiffViewer
           oldValue={referenceText}
           newValue={compare.content}
@@ -82,6 +88,11 @@ export function VariantDiffView({ variantSet, referenceText }: Props) {
           compareMethod={DiffMethod.WORDS}
           leftTitle="Эталон"
           rightTitle={`Вариант #${compare.idx + 1}`}
+          codeFoldMessageRenderer={(count) => (
+            <span>
+              Показать ещё {count} {foldLinesLabel(count)}
+            </span>
+          )}
           useDarkTheme={false}
           styles={{
             variables: {
@@ -100,4 +111,13 @@ export function VariantDiffView({ variantSet, referenceText }: Props) {
       </div>
     </div>
   );
+}
+
+function foldLinesLabel(count: number): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return "одинаковую строку";
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14))
+    return "одинаковые строки";
+  return "одинаковых строк";
 }

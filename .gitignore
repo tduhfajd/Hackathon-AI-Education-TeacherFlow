@@ -1,7 +1,6 @@
 .claude
 instructions-and-cases
 recommendation
-DESIGN.md
 
 # Secrets — НИКОГДА не коммитить
 .env

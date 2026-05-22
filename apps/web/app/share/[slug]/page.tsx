@@ -4,6 +4,7 @@ import * as React from "react";
 import { useParams } from "next/navigation";
 
 import { SiteLogo } from "@/components/brand/site-logo";
+import { AppPage, AppPageContainer } from "@/components/layout/app-page";
 import { HtmlContentView } from "@/components/tasks/html-content-view";
 import { TaskContentView } from "@/components/tasks/task-content-view";
 import { ApiError, share as shareApi, type PublicShare } from "@/lib/api-client";
@@ -38,24 +39,27 @@ export default function PublicSharePage() {
 
   if (error) {
     return (
-      <main className="container mx-auto max-w-3xl px-6 py-16">
-        <p className="rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {error}
-        </p>
-      </main>
+      <AppPage>
+        <AppPageContainer className="max-w-3xl py-16">
+          <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            {error}
+          </p>
+        </AppPageContainer>
+      </AppPage>
     );
   }
 
   if (data === null) {
     return (
-      <main className="flex min-h-screen items-center justify-center text-muted-foreground">
+      <AppPage className="flex items-center justify-center text-muted-foreground">
         Загрузка…
-      </main>
+      </AppPage>
     );
   }
 
   return (
-    <main className="container mx-auto max-w-3xl px-6 py-10">
+    <AppPage>
+      <AppPageContainer className="max-w-3xl py-10">
       <SiteLogo />
       <p className="mt-4 text-xs uppercase tracking-wide text-muted-foreground">
         Только просмотр
@@ -102,6 +106,7 @@ export default function PublicSharePage() {
       <p className="mt-10 text-center text-xs text-muted-foreground">
         Просмотров: {data.view_count}
       </p>
-    </main>
+      </AppPageContainer>
+    </AppPage>
   );
 }

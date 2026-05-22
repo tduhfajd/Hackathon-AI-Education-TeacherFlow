@@ -4,11 +4,12 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
+    /* DESIGN.md — light_clean + electric_blue brand */
+    --background: 210 40% 98%;
     --foreground: 222 47% 11%;
     --card: 0 0% 100%;
     --card-foreground: 222 47% 11%;
-    --primary: 222 47% 11%;
+    --primary: 231 53% 53%;
     --primary-foreground: 210 40% 98%;
     --secondary: 210 40% 96%;
     --secondary-foreground: 222 47% 11%;
@@ -16,14 +17,13 @@
     --muted-foreground: 215 16% 47%;
     --accent: 210 40% 96%;
     --accent-foreground: 222 47% 11%;
-    --destructive: 0 84% 60%;
+    --destructive: 0 72% 46%;
     --destructive-foreground: 210 40% 98%;
     --border: 214 32% 91%;
     --input: 214 32% 91%;
-    --ring: 222 47% 11%;
+    --ring: 231 53% 53%;
     --radius: 0.5rem;
 
-    /* TeacherFlow brand + verdict tones (DESIGN contract / FINDING-005) */
     --accent-600: 231 53% 53%;
     --accent-600-foreground: 210 40% 98%;
     --verdict-pass: 160 84% 28%;
@@ -36,8 +36,17 @@
     --surface-attention-border: 38 92% 50%;
   }
 
+  * {
+    @apply border-border;
+  }
+
   body {
-    background-color: hsl(var(--background));
-    color: hsl(var(--foreground));
+    @apply min-h-screen bg-background font-sans text-foreground antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply tracking-tight text-foreground;
   }
 }

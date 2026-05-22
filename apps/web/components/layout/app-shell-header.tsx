@@ -19,13 +19,15 @@ export function AppShellHeader({
   children,
 }: AppShellHeaderProps) {
   return (
-    <header className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+    <header className="flex flex-col gap-6 border-b border-border pb-8 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex flex-col gap-4">
         <SiteLogo href="/dashboard" priority />
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">
+            {title}
+          </h1>
           {subtitle ? (
-            <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
+            <p className="mt-1.5 text-sm text-muted-foreground">{subtitle}</p>
           ) : null}
         </div>
       </div>

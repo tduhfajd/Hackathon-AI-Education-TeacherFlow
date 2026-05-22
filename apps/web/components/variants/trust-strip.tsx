@@ -29,7 +29,7 @@ export function TrustStrip({ variantSet }: Props) {
   return (
     <div
       data-testid="trust-strip"
-      className="flex flex-wrap items-center gap-2 rounded-md border border-dashed bg-muted/30 px-3 py-2 text-xs"
+      className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-border bg-card px-3 py-2.5 text-xs shadow-none"
       aria-label="Подпись методологии"
     >
       <span className="text-muted-foreground">Методология:</span>
