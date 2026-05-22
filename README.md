@@ -83,7 +83,7 @@
 1. Откройте https://teacherflow.ru
 2. Войдите:
    - **Email:** `judge@teacherflow.ru`
-   - **Пароль:** `judge`
+   - **Пароль:** `judgejudge` (минимум 8 символов на регистрации; демо-аккаунт уже создан на сервере)
 3. На дашборде нажмите **«Новое задание»** и вставьте свой текст условия
    (или возьмите [готовые тестовые листы](docs/test-artifacts/README.md) — PDF/DOCX/фото).
 4. Выберите количество вариантов (3–5) и жмите **«Сгенерировать»**.
@@ -396,8 +396,6 @@ cp .env.example .env
 
 alembic upgrade head
 python -m apps.api.seed.policies
-python -m apps.api.seed.judge_user  # judge@teacherflow.ru / judge — для жюри
-
 export LLM_BACKEND=fake
 uvicorn apps.api.main:app --reload --port 8000
 ```

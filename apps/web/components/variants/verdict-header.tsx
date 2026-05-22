@@ -3,6 +3,7 @@
 import * as React from "react";
 
 import type { VariantSet } from "@/lib/api-client";
+import { formatAttentionHint } from "@/lib/variant-attention";
 
 /**
  * Verdict header — binary teacher-facing read-out over the variant grid
@@ -66,8 +67,14 @@ export function VerdictHeader({ variantSet }: Props) {
         </p>
         <p className="text-xs text-amber-800/80">
           {needsAttention} из {total} {pluralVariants(total)} требуют
-          внимания: посмотрите карточку с предупреждением — судья укажет,
-          по какой оси отклонение, или нажмите «Перегенерировать».
+          внимания.{" "}
+          <a
+            href="#variant-cards"
+            className="font-medium text-amber-900 underline underline-offset-2 hover:text-amber-950"
+          >
+            К карточкам ↓
+          </a>{" "}
+          {formatAttentionHint(variantSet.variants)}
         </p>
       </div>
     </div>

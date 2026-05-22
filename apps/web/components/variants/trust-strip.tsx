@@ -51,7 +51,7 @@ export function TrustStrip({ variantSet }: Props) {
         tone="neutral"
         title={`Сколько эталонных задач прошли проверку на воспроизводимость на этой версии policy. Полный gate — make goldset на живом GigaChat. См. README → секцию «Тесты».`}
       >
-        gold-set {GOLDSET_VERIFIED} / {GOLDSET_TOTAL} verified
+        эталонный набор {GOLDSET_VERIFIED} / {GOLDSET_TOTAL} проверено
       </Badge>
       {judgesAgreePercent !== null ? (
         <Badge
