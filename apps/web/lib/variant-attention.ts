@@ -44,6 +44,14 @@ export function formatAttentionHint(
 export function formatFailingAxesSummary(
   judges: VariantJudgeResults,
 ): string | null {
+  if (
+    isDraftVariant(judges) ||
+    !judges.structural ||
+    !judges.difficulty ||
+    !judges.semantic
+  ) {
+    return null;
+  }
   const parts: string[] = [];
   if (!judges.structural.pass) {
     parts.push("структура не совпадает с эталоном");
@@ -60,6 +68,6 @@ export function formatFailingAxesSummary(
   if (parts.length > 0) {
     return `Почему отмечено: ${parts.join("; ")}`;
   }
-  const firstReason = judges.reasons.find((r) => r.trim());
+  const firstReason = judges.reasons?.find((r) => r.trim());
   return firstReason ?? null;
 }

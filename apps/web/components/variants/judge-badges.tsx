@@ -26,6 +26,16 @@ interface Props {
 }
 
 export function JudgeBadges({ judges }: Props) {
+  if (
+    judges.draft ||
+    judges.decision === "pending" ||
+    !judges.structural ||
+    !judges.difficulty ||
+    !judges.semantic
+  ) {
+    return null;
+  }
+
   const decision = DECISION_COPY[judges.decision];
   const structuralTone = judges.structural.pass ? "success" : "error";
   const difficultyTone = judges.difficulty.pass ? "success" : "warn";
@@ -54,7 +64,7 @@ export function JudgeBadges({ judges }: Props) {
         tone="neutral"
         title="Сколько из трёх LLM-судей одобрили этот вариант (структура, сложность, уникальность)."
       >
-        {judges.pass_count} из 3 судей одобрили
+        {judges.pass_count ?? 0} из 3 судей одобрили
       </Badge>
       <Badge
         tone={structuralTone}

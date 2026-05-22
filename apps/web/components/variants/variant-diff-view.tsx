@@ -53,7 +53,8 @@ export function VariantDiffView({ variantSet, referenceText }: Props) {
             <span className="ml-2 text-amber-700">· отредактирован вручную</span>
           )}
         </p>
-        {compare.judge_results_json && (
+        {compare.judge_results_json?.difficulty &&
+          compare.judge_results_json?.semantic && (
           <div className="flex flex-wrap gap-2">
             {compare.judge_results_json.difficulty.pass && (
               <span className="inline-flex items-center gap-1 rounded-full bg-[hsl(var(--verdict-pass-bg))] px-2 py-0.5 text-xs text-[hsl(var(--verdict-pass))]">
