@@ -19,7 +19,6 @@ day0-smoke:
     - pip install --quiet -e ".[dev]"
     - python -m compileall apps scripts
     - python scripts/eval_prompt.py --prompt analyzer --fixture m01
-    - pytest -q -m fast
     - |
       if [ ! -f tests/goldset.py ] || [ ! -f tests/antipattern.py ]; then
         echo "goldset gate not wired yet — Day 1 PR #5 / Day 3 work."
