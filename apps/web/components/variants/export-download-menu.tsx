@@ -13,11 +13,16 @@ import { cn } from "@/lib/utils";
 interface Props {
   variantSetId: number;
   title?: string;
+  disabled?: boolean;
 }
 
 type MenuItem = { label: string; run: () => void; group?: "pdf" | "zip" | "docx" };
 
-export function ExportDownloadMenu({ variantSetId, title = "worksheet" }: Props) {
+export function ExportDownloadMenu({
+  variantSetId,
+  title = "worksheet",
+  disabled = false,
+}: Props) {
   const [open, setOpen] = React.useState(false);
   const [previewOpen, setPreviewOpen] = React.useState(false);
   const [menuStyle, setMenuStyle] = React.useState<React.CSSProperties | null>(
@@ -196,6 +201,12 @@ export function ExportDownloadMenu({ variantSetId, title = "worksheet" }: Props)
         className="gap-2"
         aria-expanded={open}
         aria-haspopup="menu"
+        disabled={disabled}
+        title={
+          disabled
+            ? "Дождитесь окончания проверки качества"
+            : undefined
+        }
         onClick={() => setOpen((v) => !v)}
       >
         <ProductIcon name="download" size="sm" />

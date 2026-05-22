@@ -8,6 +8,7 @@ from typing import Final
 PIPELINE_STEPS: Final[tuple[str, ...]] = (
     "analyze",
     "generate",
+    "variants_draft",
     "judge",
     "profile_check",
 )
@@ -18,6 +19,7 @@ EXTRA_STEPS: Final[tuple[str, ...]] = ("repair", "save", "regenerate")
 STEP_LABELS: Final[dict[str, str]] = {
     "analyze": "Анализирую задание…",
     "generate": "Генерирую варианты…",
+    "variants_draft": "Проверяю качество вариантов…",
     "judge": "Проверяю судьями…",
     "profile_check": "Сверяю профиль сложности…",
     "repair": "Исправляю варианты…",

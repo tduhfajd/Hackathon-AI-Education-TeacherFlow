@@ -21,6 +21,7 @@ type FlowState =
       variantSetId: number;
       jobId: number;
       job: GenerationJob | null;
+      draftVariantSet: VariantSet | null;
       completedStepKeys: string[];
       currentStepKey: string | null;
       currentStep: string | null;
@@ -86,6 +87,7 @@ export function useGenerationFlow() {
         variantSetId: res.variant_set_id,
         jobId: res.job_id,
         job: null,
+        draftVariantSet: null,
         completedStepKeys: [],
         currentStepKey: "analyze",
         currentStep: "Анализирую задание…",
@@ -106,6 +108,14 @@ export function useGenerationFlow() {
 
     let cancelled = false;
     let pollInterval: ReturnType<typeof setInterval> | null = null;
+
+    const loadDraft = async () => {
+      const vs = await variantSets.get(variantSetId);
+      if (cancelled || vs.variants.length === 0) return;
+      setState((prev) =>
+        prev.kind === "polling" ? { ...prev, draftVariantSet: vs } : prev
+      );
+    };
 
     const finishOk = async () => {
       const vs = await variantSets.get(variantSetId);
@@ -138,6 +148,9 @@ export function useGenerationFlow() {
               ? { ...prev, job, ...applied }
               : prev
           );
+          if (job.step === "variants_draft") {
+            await loadDraft();
+          }
         } catch (err) {
           if (cancelled) return;
           const msg =
@@ -162,6 +175,12 @@ export function useGenerationFlow() {
             ...applied,
           };
         });
+        if (stepKey === "variants_draft") {
+          void loadDraft();
+        }
+      },
+      onVariantsDraft: () => {
+        void loadDraft();
       },
       onDone: async (payload) => {
         if (cancelled) return;

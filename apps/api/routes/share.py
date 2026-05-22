@@ -22,6 +22,7 @@ from apps.api.db.models import ShareLink, User, VariantSet
 from apps.api.db.session import get_session
 from apps.api.exports.html_sanitize import sanitize_html
 from apps.api.exports.text_format import format_plain_text_to_html
+from apps.api.pipeline.variant_readiness import variant_set_ready_for_export
 from apps.api.routes.tasks import load_owned_task
 
 router = APIRouter(tags=["share"])
@@ -81,7 +82,9 @@ async def create_share_link(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> CreateShareLinkResponse:
     vs = (await session.execute(
-        select(VariantSet).where(VariantSet.id == body.variant_set_id)
+        select(VariantSet)
+        .where(VariantSet.id == body.variant_set_id)
+        .options(selectinload(VariantSet.variants))
     )).scalar_one_or_none()
 
     if vs is None:
@@ -89,7 +92,7 @@ async def create_share_link(
 
     await load_owned_task(session, vs.task_id, user.id)
 
-    if vs.status not in ("ok", "partial"):
+    if not variant_set_ready_for_export(vs.status, list(vs.variants)):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="variant_set is not ready for sharing",
@@ -139,7 +142,7 @@ async def get_public_share(
         raise HTTPException(status_code=410, detail="share link expired")
 
     vs = link.variant_set
-    if vs.status not in ("ok", "partial"):
+    if not variant_set_ready_for_export(vs.status, list(vs.variants)):
         raise HTTPException(status_code=404, detail="variant set unavailable")
 
     link.view_count += 1

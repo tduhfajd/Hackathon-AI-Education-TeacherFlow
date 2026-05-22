@@ -154,6 +154,46 @@ def _fake_pipeline_result(n: int) -> PipelineResult:
 # --- tests ----------------------------------------------------------------
 
 @pytest.mark.fast
+async def test_persist_draft_variants_writes_pending_rows(
+    seeded: tuple[async_sessionmaker, int, int, int],
+) -> None:
+    factory, vs_id, job_id, _task_id = seeded
+    profile = AnalyzerOutput(
+        subject="math",
+        steps=2,
+        operations=["add"],
+        bloom_level="apply",
+        lexical_complexity="A2",
+        answer_form="число",
+        invariants=["формат задания сохранён"],
+        numeric_range_class="int_0_100",
+        solution_uniqueness="unique",
+    )
+    variants = GeneratorOutput(
+        variants=[
+            GeneratedVariant(idx=0, text="draft 0", answer="1"),
+            GeneratedVariant(idx=1, text="draft 1", answer="2"),
+        ]
+    )
+    await job_runner._persist_draft_variants(vs_id, job_id, profile, variants)
+
+    async with factory() as s:
+        vs = await s.get(VariantSet, vs_id)
+        assert vs.status == "pending"
+        assert vs.analyzed_profile_json is not None
+
+        job = await s.get(GenerationJob, job_id)
+        assert job.step == "variants_draft"
+
+        rows = (await s.execute(
+            select(Variant).where(Variant.variant_set_id == vs_id).order_by(Variant.idx)
+        )).scalars().all()
+        assert len(rows) == 2
+        assert rows[0].judge_results_json["draft"] is True
+        assert rows[0].judge_results_json["decision"] == "pending"
+
+
+@pytest.mark.fast
 async def test_run_job_happy_path_persists_variants(
     seeded: tuple[async_sessionmaker, int, int, int],
     monkeypatch: pytest.MonkeyPatch,

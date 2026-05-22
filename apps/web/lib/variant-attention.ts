@@ -1,9 +1,11 @@
 import type { VariantJudgeResults, VariantPayload } from "@/lib/api-client";
+import { isDraftVariant } from "@/lib/api-client";
 
 /** Variant did not get unanimous keep — teacher should review badges / regenerate. */
 export function variantNeedsAttention(
   judges: VariantJudgeResults | null | undefined,
 ): boolean {
+  if (isDraftVariant(judges)) return false;
   return Boolean(judges && judges.decision !== "keep");
 }
 

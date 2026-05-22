@@ -15,7 +15,7 @@ import {
 import { humanizeVerdictReasons } from "@/lib/verdict-reasons";
 import { RefineModal } from "@/components/variants/refine-modal";
 import { downloadExportFile } from "@/lib/export-download";
-import { variantSets, type VariantPayload } from "@/lib/api-client";
+import { isDraftVariant, variantSets, type VariantPayload } from "@/lib/api-client";
 
 interface Props {
   variant: VariantPayload;
@@ -24,6 +24,8 @@ interface Props {
   onRegenerate?: (idx: number) => void;
   onUpdated?: () => void;
   isRegenerating?: boolean;
+  /** True while judges run after progressive draft (P4-B). */
+  isJudging?: boolean;
 }
 
 export function VariantCard({
@@ -33,6 +35,7 @@ export function VariantCard({
   onRegenerate,
   onUpdated,
   isRegenerating,
+  isJudging = false,
 }: Props) {
   const [expanded, setExpanded] = React.useState(false);
   const [isEditing, setIsEditing] = React.useState(false);
@@ -46,10 +49,11 @@ export function VariantCard({
   const lastSavedHtml = React.useRef(variant.content_html ?? "");
 
   const judges = variant.judge_results_json;
+  const isDraft = isDraftVariant(judges);
   const needsAttention = variantNeedsAttention(judges);
   const attentionSummary =
     judges && needsAttention ? formatFailingAxesSummary(judges) : null;
-  const detailReasons = judges
+  const detailReasons = judges?.reasons
     ? humanizeVerdictReasons(judges.reasons)
     : [];
 
@@ -118,6 +122,11 @@ export function VariantCard({
         <header className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-muted-foreground">
             <span>Вариант #{variant.idx + 1}</span>
+            {isDraft || isJudging ? (
+              <Badge tone="neutral" className="font-normal">
+                Проверяем качество…
+              </Badge>
+            ) : null}
             {needsAttention ? (
               <Badge tone="warn" className="font-normal">
                 Требует внимания
@@ -133,6 +142,7 @@ export function VariantCard({
             <Button
               variant="ghost"
               size="sm"
+              disabled={isJudging}
               onClick={() =>
                 downloadExportFile(
                   variantSets.exportPdf(variantSetId, {
@@ -150,14 +160,14 @@ export function VariantCard({
               variant="ghost"
               size="sm"
               onClick={() => setShowRefine(true)}
-              disabled={isRegenerating}
+              disabled={isRegenerating || isJudging}
             >
               Уточнить
             </Button>
             <Button
               variant="ghost"
               size="sm"
-              disabled={isRegenerating || variant.is_locked_by_user}
+              disabled={isRegenerating || variant.is_locked_by_user || isJudging}
               onClick={() => onRegenerate?.(variant.idx)}
             >
               {isRegenerating ? "Генерация…" : "Перегенерировать"}
@@ -233,7 +243,7 @@ export function VariantCard({
           </p>
         )}
 
-        {judges && (
+        {judges && !isDraft && !isJudging && judges.structural ? (
           <div className="space-y-3 border-t pt-3">
             {attentionSummary ? (
               <p className="text-sm font-medium text-amber-900">
@@ -260,7 +270,7 @@ export function VariantCard({
               </details>
             )}
           </div>
-        )}
+        ) : null}
       </article>
 
       {showRefine && (
