@@ -183,6 +183,7 @@ export function VariantCard({
               onChangeHtml={scheduleSaveHtml}
               minHeight="100px"
               showToolbar
+              enableImageUpload
               autoFocus
             />
             <div className="flex items-center justify-between text-xs text-muted-foreground">

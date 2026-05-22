@@ -28,6 +28,8 @@ interface Props {
   editable?: boolean;
   minHeight?: string;
   showToolbar?: boolean;
+  /** Server-backed upload for variants/reference editing (not base64). */
+  enableImageUpload?: boolean;
   autoFocus?: boolean;
   className?: string;
 }
@@ -47,6 +49,7 @@ export function RichTextEditor({
   editable = true,
   minHeight = "120px",
   showToolbar = true,
+  enableImageUpload = false,
   autoFocus = false,
   className,
 }: Props) {
@@ -86,11 +89,14 @@ export function RichTextEditor({
 
   return (
     <div className={`rounded-md border bg-background ${className ?? ""}`}>
-      {showToolbar && editable && <EditorToolbar editor={editor} />}
+      {showToolbar && editable && (
+        <EditorToolbar editor={editor} enableImageUpload={enableImageUpload} />
+      )}
       {showToolbar && editable && (
         <p className="border-b px-2 py-1 text-[11px] leading-snug text-muted-foreground">
-          Скан/PDF с картинками — вкладка «Загрузить файл». В редакторе: таблица,
-          ссылка, рисунок по https-ссылке.
+          {enableImageUpload
+            ? "Таблица, ссылка, рисунок с диска (Фото) или по URL. Для скана всего листа — «Загрузить файл» при создании."
+            : "Таблица, ссылка, рисунок по URL. Скан листа — вкладка «Загрузить файл»."}
         </p>
       )}
       {/* Bubble menu only when there is no fixed toolbar — avoids duplicate B/I panel on select */}

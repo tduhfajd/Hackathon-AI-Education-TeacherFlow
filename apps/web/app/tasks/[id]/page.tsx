@@ -8,7 +8,7 @@ import { useAuthGuard } from "@/components/auth/use-auth-guard";
 import { AppPage, AppPageContainer } from "@/components/layout/app-page";
 import { ProductIcon } from "@/components/icons/product-icon";
 import { Button } from "@/components/ui/button";
-import { VARIATION_ICONS } from "@/lib/icon-semantics";
+import { VariationStrategyPicker } from "@/components/variants/variation-strategy-picker";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { DeleteTaskButton } from "@/components/tasks/delete-task-button";
@@ -160,12 +160,6 @@ function ReferenceCard({
   );
 }
 
-const VARIATION_LABELS: Record<VariationType, string> = {
-  numbers: "Числа",
-  context: "Контекст",
-  synonyms: "Синонимы",
-};
-
 function GenerationSection({ task }: { task: Task }) {
   const [nVariants, setNVariants] = React.useState(3);
   const [variationTypes, setVariationTypes] = React.useState<VariationType[]>(
@@ -189,16 +183,6 @@ function GenerationSection({ task }: { task: Task }) {
     void loadLatestForTask(task.id);
   }, [loadLatestForTask, task.id]);
 
-  const toggleVariation = (type: VariationType) => {
-    setVariationTypes((prev) => {
-      if (prev.includes(type)) {
-        const next = prev.filter((t) => t !== type);
-        return next.length > 0 ? next : prev;
-      }
-      return [...prev, type];
-    });
-  };
-
   const onGenerate = () => {
     void start({
       task_id: task.id,
@@ -208,45 +192,20 @@ function GenerationSection({ task }: { task: Task }) {
     });
   };
 
+  const controlsDisabled = state.kind === "starting" || state.kind === "polling";
+
   return (
     <section className="space-y-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h2 className="text-xl font-semibold">Сгенерированные варианты</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Анализатор + 3 LLM-судьи проверят каждый вариант по сложности,
-            структуре и уникальности.
-          </p>
-        </div>
-        <div className="flex flex-col items-stretch gap-3 sm:items-end">
-          <fieldset
-            className="flex flex-wrap gap-4 rounded-md border border-border px-3 py-2"
-            disabled={state.kind === "starting" || state.kind === "polling"}
-          >
-            <legend className="px-1 text-xs text-muted-foreground">
-              Стратегии вариации
-            </legend>
-            {DEFAULT_VARIATION_TYPES.map((type) => (
-              <label
-                key={type}
-                className="flex cursor-pointer items-center gap-2 text-sm"
-              >
-                <input
-                  type="checkbox"
-                  className="size-4 rounded border-border"
-                  checked={variationTypes.includes(type)}
-                  onChange={() => toggleVariation(type)}
-                />
-                <ProductIcon
-                  name={VARIATION_ICONS[type]}
-                  size="sm"
-                  className="text-muted-foreground"
-                />
-                {VARIATION_LABELS[type]}
-              </label>
-            ))}
-          </fieldset>
-          <div className="flex items-end gap-3">
+      <header className="space-y-4">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h2 className="text-xl font-semibold">Сгенерированные варианты</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Анализатор + 3 LLM-судьи проверят каждый вариант по сложности,
+              структуре и уникальности.
+            </p>
+          </div>
+          <div className="flex shrink-0 items-end gap-3">
             <div className="space-y-1">
               <Label htmlFor="n_variants" className="text-xs">
                 Количество
@@ -255,7 +214,7 @@ function GenerationSection({ task }: { task: Task }) {
                 id="n_variants"
                 value={String(nVariants)}
                 onChange={(e) => setNVariants(Number(e.target.value))}
-                disabled={state.kind === "starting" || state.kind === "polling"}
+                disabled={controlsDisabled}
                 className="w-24"
               >
                 {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
@@ -267,7 +226,7 @@ function GenerationSection({ task }: { task: Task }) {
             </div>
             <Button
               onClick={onGenerate}
-              disabled={state.kind === "starting" || state.kind === "polling"}
+              disabled={controlsDisabled}
               className="gap-2"
             >
               <ProductIcon name="sparkles" size="sm" />
@@ -275,6 +234,11 @@ function GenerationSection({ task }: { task: Task }) {
             </Button>
           </div>
         </div>
+        <VariationStrategyPicker
+          value={variationTypes}
+          onChange={setVariationTypes}
+          disabled={controlsDisabled}
+        />
       </header>
 
       <GenerationStatus state={state} />

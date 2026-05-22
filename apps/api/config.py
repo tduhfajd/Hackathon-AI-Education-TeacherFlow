@@ -67,6 +67,7 @@ class Settings(BaseSettings):
     public_api_url: str = "http://localhost:8000"
     public_web_url: str = "http://localhost:3000"
     public_share_url: str = "http://localhost:3000/share"
+    media_root: str = "data/media"
     cors_allow_origins: str = Field(
         default="http://localhost:3000",
         description="Comma-separated list of origins allowed by CORS middleware.",

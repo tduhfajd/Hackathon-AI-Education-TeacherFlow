@@ -52,6 +52,7 @@ services:
       - ../apps/api:/app/apps/api
       - ../tests:/app/tests
       - ../scripts:/app/scripts
+      - ../data/media:/app/data/media
     command: /app/infra/docker-entrypoint.sh
 
   nginx:

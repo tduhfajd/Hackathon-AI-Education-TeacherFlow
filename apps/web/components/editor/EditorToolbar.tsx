@@ -1,6 +1,9 @@
 "use client";
 
+import * as React from "react";
 import type { Editor } from "@tiptap/react";
+
+import { ApiError, media as mediaApi } from "@/lib/api-client";
 
 interface ToolbarButtonProps {
   onClick: () => void;
@@ -45,7 +48,17 @@ function promptHttpsUrl(label: string): string | null {
   }
 }
 
-export function EditorToolbar({ editor }: { editor: Editor }) {
+interface EditorToolbarProps {
+  editor: Editor;
+  /** When true, show upload-from-disk (stored on server, URL in HTML). */
+  enableImageUpload?: boolean;
+}
+
+export function EditorToolbar({
+  editor,
+  enableImageUpload = false,
+}: EditorToolbarProps) {
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
   const setLink = () => {
     const previous = editor.getAttributes("link").href as string | undefined;
     const raw = window.prompt(
@@ -72,7 +85,7 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
     editor.chain().focus().extendMarkRange("link").setLink({ href: trimmed }).run();
   };
 
-  const insertImage = () => {
+  const insertImageUrl = () => {
     const url = promptHttpsUrl("Адрес картинки (https://…):");
     if (!url) return;
     const alt =
@@ -83,6 +96,26 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
       .focus()
       .setImage({ src: url, alt: alt.trim() || undefined })
       .run();
+  };
+
+  const onImageFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const uploaded = await mediaApi.uploadImage(file);
+      const alt =
+        window.prompt("Подпись к рисунку (необязательно):") ?? "";
+      editor
+        .chain()
+        .focus()
+        .setImage({ src: uploaded.url, alt: alt.trim() || undefined })
+        .run();
+    } catch (err) {
+      const msg =
+        err instanceof ApiError ? err.message : "Не удалось загрузить файл";
+      window.alert(msg);
+    }
   };
 
   return (
@@ -220,8 +253,25 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
       >
         ⊟
       </ToolbarButton>
-      <ToolbarButton onClick={insertImage} title="Картинка по ссылке (https)">
-        Рис
+      {enableImageUpload ? (
+        <>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            className="hidden"
+            onChange={(e) => void onImageFile(e)}
+          />
+          <ToolbarButton
+            onClick={() => fileInputRef.current?.click()}
+            title="Загрузить рисунок с компьютера (до 2 МБ)"
+          >
+            Фото
+          </ToolbarButton>
+        </>
+      ) : null}
+      <ToolbarButton onClick={insertImageUrl} title="Вставить рисунок по ссылке">
+        URL
       </ToolbarButton>
 
       <div className="flex-1" />
