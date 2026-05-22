@@ -85,6 +85,26 @@ export function EditorToolbar({
     editor.chain().focus().extendMarkRange("link").setLink({ href: trimmed }).run();
   };
 
+  const insertInlineMath = () => {
+    const raw = window.prompt(
+      "Формула LaTeX (например x^2 + 5x - 14). Пусто — отмена:",
+    );
+    if (raw === null) return;
+    const latex = raw.trim();
+    if (!latex) return;
+    editor.chain().focus().insertInlineMath({ latex }).run();
+  };
+
+  const insertBlockMath = () => {
+    const raw = window.prompt(
+      "Блочная формула LaTeX (например \\frac{a}{b}). Пусто — отмена:",
+    );
+    if (raw === null) return;
+    const latex = raw.trim();
+    if (!latex) return;
+    editor.chain().focus().insertBlockMath({ latex }).run();
+  };
+
   const insertImageUrl = () => {
     const url = promptHttpsUrl("Адрес картинки (https://…):");
     if (!url) return;
@@ -212,6 +232,23 @@ export function EditorToolbar({
         title="Код"
       >
         `
+      </ToolbarButton>
+
+      <div className="mx-1 h-4 w-px bg-border" />
+
+      <ToolbarButton
+        onClick={insertInlineMath}
+        active={editor.isActive("inlineMath")}
+        title="Вставить формулу (LaTeX)"
+      >
+        𝑓
+      </ToolbarButton>
+      <ToolbarButton
+        onClick={insertBlockMath}
+        active={editor.isActive("blockMath")}
+        title="Вставить блочную формулу"
+      >
+        ∑
       </ToolbarButton>
 
       <div className="mx-1 h-4 w-px bg-border" />

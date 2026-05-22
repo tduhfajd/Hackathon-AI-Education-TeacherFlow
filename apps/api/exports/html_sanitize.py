@@ -7,6 +7,8 @@ from html import unescape
 
 import bleach
 
+from apps.api.exports.math_render import MATH_ALLOWED_ATTRS, MATH_ALLOWED_TAGS
+
 _ALLOWED_TAGS = [
     "p",
     "br",
@@ -33,13 +35,19 @@ _ALLOWED_TAGS = [
     "th",
     "td",
     "img",
+    *MATH_ALLOWED_TAGS,
 ]
-_ALLOWED_ATTRS = {
+_ALLOWED_ATTRS: dict[str, list[str]] = {
     "a": ["href", "title", "rel", "target"],
     "img": ["src", "alt", "title"],
     "th": ["colspan", "rowspan"],
     "td": ["colspan", "rowspan"],
 }
+for tag, attrs in MATH_ALLOWED_ATTRS.items():
+    _ALLOWED_ATTRS.setdefault(tag, [])
+    for a in attrs:
+        if a not in _ALLOWED_ATTRS[tag]:
+            _ALLOWED_ATTRS[tag].append(a)
 
 
 def sanitize_html(html: str) -> str:

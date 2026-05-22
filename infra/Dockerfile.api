@@ -22,7 +22,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     tesseract-ocr \
     tesseract-ocr-rus \
     tesseract-ocr-eng \
+    nodejs \
+    npm \
     && rm -rf /var/lib/apt/lists/*
+
+# KaTeX for PDF math (scripts/katex_html.mjs + static fonts for WeasyPrint)
+COPY scripts/katex-assets/package.json ./scripts/katex-assets/
+COPY scripts/katex_html.mjs scripts/sync-katex-assets.sh ./scripts/
+RUN cd scripts/katex-assets && npm install --omit=dev && cd /app && bash scripts/sync-katex-assets.sh
 
 COPY infra/certs/russian_trusted_root_ca.crt /usr/local/share/ca-certificates/russian_trusted_root_ca.crt
 RUN update-ca-certificates

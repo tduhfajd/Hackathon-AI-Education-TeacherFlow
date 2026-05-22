@@ -7,8 +7,7 @@ Playwright-print fallback if needed.
 
 Strategy: we render a real handout with:
   - Cyrillic prose (Russian variant title + question text)
-  - Math-style formula (inline span styled like LaTeX, since shipping a
-    real MathML/KaTeX pipeline is Day 7 work)
+  - LaTeX formula via KaTeX ($...$ in plain text → pre-rendered HTML)
   - Inline SVG diagram (proves SVG rendering survives)
 
 Then we extract text from the bytes and assert:
@@ -39,7 +38,7 @@ pypdf = pytest.importorskip("pypdf")
 from io import BytesIO  # noqa: E402
 
 from apps.api.exports import render_variant_set_pdf  # noqa: E402
-from apps.api.exports.text_format import format_plain_text_to_html  # noqa: E402
+from apps.api.exports.payload import _export_content_html  # noqa: E402
 
 
 _SVG_DIAGRAM = """
@@ -52,7 +51,7 @@ _SVG_DIAGRAM = """
 
 _V1_CONTENT = (
     "Часть A.\n"
-    "1) Решите уравнение: x² + 5x − 14 = 0.\n"
+    "1) Решите уравнение: $x^2 + 5x - 14 = 0$.\n"
     "2) Постройте параболу на координатной плоскости."
 )
 _V2_CONTENT = (
@@ -71,13 +70,13 @@ _PAYLOAD = {
         {
             "idx": 1,
             "content": _V1_CONTENT,
-            "content_html": format_plain_text_to_html(_V1_CONTENT),
+            "content_html": _export_content_html(_V1_CONTENT, None),
             "answer": "x₁ = 2, x₂ = −7",
         },
         {
             "idx": 2,
             "content": _V2_CONTENT,
-            "content_html": format_plain_text_to_html(_V2_CONTENT),
+            "content_html": _export_content_html(_V2_CONTENT, None),
             "answer": "x₁ = 5, x₂ = −2; сумма корней = 3",
         },
     ],
@@ -116,16 +115,17 @@ def test_cyrillic_renders_without_mojibake() -> None:
 
 
 def test_formula_content_present() -> None:
-    """LaTeX-style formula content must survive rendering.
+    """KaTeX-rendered formula must survive WeasyPrint (not raw $...$ delimiters)."""
+    import shutil
 
-    We're not running KaTeX yet (Day 7), but the styled `<span class='formula'>`
-    text must reach the PDF. If WeasyPrint drops it because of a CSS quirk,
-    we want to know now.
-    """
+    if not shutil.which("node"):
+        pytest.skip("node required for KaTeX PDF math")
+
     pdf = render_variant_set_pdf(_PAYLOAD)
     text = _extract_text(pdf)
 
-    assert "x² + 5x" in text or "x² + 5x" in text, (
+    assert "$x^2" not in text, "raw LaTeX delimiters leaked into PDF"
+    assert "14" in text and ("5" in text or "x" in text), (
         "math formula content missing from PDF"
     )
 

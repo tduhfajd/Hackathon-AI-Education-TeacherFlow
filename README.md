@@ -146,6 +146,8 @@ semantic_judge            → 1× Lite
 
 Сценарий для записи: [`docs/HACKATHON-DEMO.md`](docs/HACKATHON-DEMO.md). One-pager исследования: [`docs/research-one-pager.md`](docs/research-one-pager.md).
 
+**Развитие после MVP:** [`docs/roadmap-assessment-cycle.md`](docs/roadmap-assessment-cycle.md) — класс с псевдонимами, раздача вариантов, диагностика пробелов, обратная связь ученикам и родителям, дозадачи (Phase 1 в коде: только класс + random assign).
+
 ---
 
 ## Ключевой функционал

@@ -50,7 +50,10 @@ seed: ## Run Alembic migrations + seed policies
 		exit 1; \
 	fi
 
-.PHONY: install
+.PHONY: katex-assets install
+katex-assets: ## Sync KaTeX CSS/fonts into apps/api/exports/static/katex (PDF)
+	@bash scripts/sync-katex-assets.sh
+
 install: ## Install Python dev dependencies into the active venv
 	$(PIP) install --upgrade pip
 	$(PIP) install -e ".[dev]"

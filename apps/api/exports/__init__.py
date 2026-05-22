@@ -21,6 +21,8 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from weasyprint import HTML
 
+from apps.api.exports.math_render import katex_static_dir
+
 _TEMPLATES_DIR = Path(__file__).parent / "templates"
 
 _env = Environment(
@@ -48,7 +50,10 @@ def render_variant_set_pdf(payload: dict) -> bytes:
         }
     """
     template = _env.get_template("variant_set.html")
-    html = template.render(**payload)
+    katex_dir = katex_static_dir()
+    html = template.render(**payload, katex_stylesheet=katex_dir is not None)
+    if katex_dir:
+        return HTML(string=html, base_url=str(katex_dir) + "/").write_pdf()
     return HTML(string=html).write_pdf()
 
 

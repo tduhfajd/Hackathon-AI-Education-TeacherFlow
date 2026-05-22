@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <title>{{ title }}</title>
+  {% if katex_stylesheet %}
+  <link rel="stylesheet" href="katex.min.css">
+  {% endif %}
   <style>
     @page {
       size: A4;
@@ -127,6 +130,22 @@
       padding: 1mm 2mm;
       background: #f3f4f6;
       border-radius: 1mm;
+    }
+
+    .math-inline {
+      display: inline;
+      margin: 0 0.5mm;
+      vertical-align: baseline;
+    }
+
+    .math-block {
+      display: block;
+      margin: 3mm 0;
+      text-align: center;
+    }
+
+    .content .katex-display {
+      margin: 3mm 0;
     }
 
     .diagram {

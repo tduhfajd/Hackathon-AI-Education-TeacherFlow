@@ -84,3 +84,16 @@
   border-radius: 0.25rem;
   margin: 0.25rem 0;
 }
+
+.ProseMirror [data-type="inline-math"],
+.ProseMirror .math-inline {
+  display: inline;
+  margin: 0 0.1em;
+}
+
+.ProseMirror [data-type="block-math"],
+.ProseMirror .math-block {
+  display: block;
+  margin: 0.75rem 0;
+  text-align: center;
+}

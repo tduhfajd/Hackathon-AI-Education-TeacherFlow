@@ -12,6 +12,7 @@ import { TableRow } from "@tiptap/extension-table-row";
 import { TableCell } from "@tiptap/extension-table-cell";
 import { TableHeader } from "@tiptap/extension-table-header";
 import Typography from "@tiptap/extension-typography";
+import Mathematics from "@tiptap/extension-mathematics";
 
 import { EditorToolbar } from "./EditorToolbar";
 import { EditorBubbleMenu } from "./EditorBubbleMenu";
@@ -68,6 +69,12 @@ export function RichTextEditor({
       TableHeader,
       TableCell,
       Typography,
+      Mathematics.configure({
+        katexOptions: {
+          throwOnError: false,
+          strict: "ignore",
+        },
+      }),
     ],
     content: initialEditorContent(value, valueHtml),
     editable,
