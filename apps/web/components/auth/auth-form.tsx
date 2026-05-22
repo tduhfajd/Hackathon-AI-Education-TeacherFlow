@@ -93,7 +93,7 @@ export function AuthForm({ mode }: AuthFormProps) {
               id="password"
               type="password"
               required
-              minLength={8}
+              {...(mode === "signup" ? { minLength: 8 } : {})}
               autoComplete={
                 mode === "login" ? "current-password" : "new-password"
               }
