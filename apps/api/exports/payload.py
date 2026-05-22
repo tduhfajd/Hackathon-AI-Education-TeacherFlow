@@ -7,7 +7,13 @@ from typing import Literal
 from apps.api.db.models import Task, VariantSet
 from apps.api.exports.difficulty_label import difficulty_delta_label
 from apps.api.exports.html_sanitize import sanitize_html
+from apps.api.exports.math_render import render_math_in_html
 from apps.api.exports.text_format import format_plain_text_to_html
+
+
+def _export_content_html(content: str, content_html: str | None) -> str:
+    raw = content_html if content_html else format_plain_text_to_html(content)
+    return sanitize_html(render_math_in_html(raw))
 
 ExportLayout = Literal["handout", "compact"]
 
@@ -17,11 +23,7 @@ def _variant_export_rows(vs: VariantSet) -> list[dict]:
         {
             "idx": v.idx + 1,
             "content": v.content,
-            "content_html": (
-                sanitize_html(v.content_html)
-                if v.content_html
-                else format_plain_text_to_html(v.content)
-            ),
+            "content_html": _export_content_html(v.content, v.content_html),
             "answer": v.answer or "",
             "difficulty_label": difficulty_delta_label(v.judge_results_json),
         }

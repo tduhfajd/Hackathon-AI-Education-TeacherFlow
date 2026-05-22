@@ -1,0 +1,7 @@
+{
+  "name": "teacherflow-katex-assets",
+  "private": true,
+  "dependencies": {
+    "katex": "^0.16.22"
+  }
+}
