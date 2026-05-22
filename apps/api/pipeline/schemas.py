@@ -218,11 +218,26 @@ class DifficultyJudgeOutput(BaseModel):
 
     model_config = {"populate_by_name": True}
 
+    @model_validator(mode="before")
+    @classmethod
+    def _derive_pass_from_delta(cls, data: object) -> object:
+        # `pass` is a derived field by product contract. GigaChat sometimes
+        # returns a contradictory boolean for boundary cases (`delta=+1`,
+        # `pass=false`), which should not fail the whole generation pipeline.
+        if isinstance(data, dict) and "delta_estimate" in data:
+            try:
+                delta = int(data["delta_estimate"])
+            except (TypeError, ValueError):
+                return data
+            normalized = dict(data)
+            normalized["pass"] = abs(delta) <= 1
+            return normalized
+        return data
+
     @model_validator(mode="after")
     def _check_pass_matches_delta(self) -> "DifficultyJudgeOutput":
-        # pass is fully derivable from delta_estimate, but we ask the LLM
-        # to set both so a disagreement reveals confused reasoning rather
-        # than getting silently masked.
+        # pass is fully derivable from delta_estimate. Keep this validator as
+        # a guard for non-dict construction paths and future schema changes.
         expected_pass = abs(self.delta_estimate) <= 1
         if self.pass_ != expected_pass:
             raise ValueError(

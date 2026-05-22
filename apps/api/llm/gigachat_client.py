@@ -44,7 +44,7 @@ from pydantic import BaseModel, ValidationError
 
 from apps.api.config import get_settings
 from apps.api.llm.base import LLMError, render_messages
-from apps.api.llm.json_utils import extract_json_object, strip_trailing_commas
+from apps.api.llm.json_utils import extract_json_object, normalize_json_like
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -226,7 +226,7 @@ class GigaChatClient:
         try:
             return json.loads(extracted)
         except json.JSONDecodeError:
-            scrubbed = strip_trailing_commas(extracted)
+            scrubbed = normalize_json_like(extracted)
             try:
                 return json.loads(scrubbed)
             except json.JSONDecodeError as exc:
