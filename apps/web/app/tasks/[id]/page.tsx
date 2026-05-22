@@ -488,12 +488,12 @@ function GenerationResult({
       ) : null}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {exportReady ? (
-          <Button variant="outline" size="sm" asChild className="gap-2">
-            <Link href={`/tasks/${taskId}/present`} target="_blank">
+          <Link href={`/tasks/${taskId}/present`} target="_blank">
+            <Button variant="outline" size="sm" className="gap-2">
               <ProductIcon name="layout-grid" size="sm" />
               На экран
-            </Link>
-          </Button>
+            </Button>
+          </Link>
         ) : null}
         <ExportDownloadMenu
           variantSetId={variantSet.id}
