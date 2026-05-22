@@ -115,6 +115,7 @@ class VariantSetResponse(BaseModel):
     policy_name: str
     policy_version: str
     profile: dict | None
+    quality_mode: Literal["fast", "full"] = "full"
     variants: list[VariantResponse]
     latest_job: LatestJobResponse | None
 
@@ -182,6 +183,10 @@ async def _variant_set_response(
     variant_set: VariantSet,
 ) -> VariantSetResponse:
     latest = await _latest_job(session, variant_set.id)
+    params = variant_set.params_json or {}
+    qm = params.get("quality_mode", "full")
+    if qm not in ("fast", "full"):
+        qm = "full"
     return VariantSetResponse(
         id=variant_set.id,
         task_id=variant_set.task_id,
@@ -191,6 +196,7 @@ async def _variant_set_response(
         policy_name=variant_set.policy_name,
         policy_version=variant_set.policy_version,
         profile=variant_set.analyzed_profile_json,
+        quality_mode=qm,
         variants=sorted(
             [VariantResponse.model_validate(v) for v in variant_set.variants],
             key=lambda v: v.idx,
