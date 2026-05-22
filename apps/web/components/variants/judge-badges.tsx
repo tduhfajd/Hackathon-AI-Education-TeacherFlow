@@ -2,7 +2,9 @@
 
 import * as React from "react";
 
+import { ProductIcon } from "@/components/icons/product-icon";
 import { Badge } from "@/components/ui/badge";
+import { JUDGE_ICONS } from "@/lib/icon-semantics";
 import { formatAxisTooltip } from "@/lib/judge-axis-labels";
 import type {
   VariantJudgeResults,
@@ -47,6 +49,7 @@ export function JudgeBadges({ judges }: Props) {
           judges.structural.reasoning,
         )}
       >
+        <ProductIcon name={JUDGE_ICONS.structural} size="xs" />
         Структура {judges.structural.score}/10
       </Badge>
       <Badge
@@ -57,6 +60,7 @@ export function JudgeBadges({ judges }: Props) {
           judges.difficulty.reasoning,
         )}
       >
+        <ProductIcon name={JUDGE_ICONS.difficulty} size="xs" />
         Сложность {deltaSign}
         {judges.difficulty.delta_estimate}
       </Badge>
@@ -68,6 +72,7 @@ export function JudgeBadges({ judges }: Props) {
           judges.semantic.reasoning,
         )}
       >
+        <ProductIcon name={JUDGE_ICONS.semantic} size="xs" />
         Уникальность {judges.semantic.score}/10
       </Badge>
     </div>

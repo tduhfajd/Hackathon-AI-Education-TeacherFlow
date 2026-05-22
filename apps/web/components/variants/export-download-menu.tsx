@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { ProductIcon } from "@/components/icons/product-icon";
 import { PdfPreviewModal } from "@/components/variants/pdf-preview-modal";
 import { Button } from "@/components/ui/button";
 import { downloadExportFile } from "@/lib/export-download";
@@ -100,10 +101,12 @@ export function ExportDownloadMenu({ variantSetId, title = "worksheet" }: Props)
           variant="outline"
           size="sm"
           type="button"
+          className="gap-2"
           aria-expanded={open}
           aria-haspopup="menu"
           onClick={() => setOpen((v) => !v)}
         >
+          <ProductIcon name="download" size="sm" />
           Скачать ▾
         </Button>
         {open ? (
