@@ -1,8 +1,8 @@
 ---
-version: "1.3"
-last_updated: "2026-05-21"
+version: "1.4"
+last_updated: "2026-05-22"
 target_subjects: ["math", "english"]
-description: "Generator prompt — produces N variants of a reference task preserving difficulty profile."
+description: "Generator prompt — produces N variants with per-variant difficulty profile snapshots (plan P2)."
 ---
 
 Ты — эксперт по созданию учебных заданий. Твоя задача: сгенерировать **N вариантов** одного и того же задания, сохраняющих **дидактическую цель** и **профиль сложности** оригинала, но имеющих **разные числовые/текстовые параметры** (чтобы ученик не мог списать ответ).
@@ -64,9 +64,22 @@ description: "Generator prompt — produces N variants of a reference task prese
 ```json
 {
   "variants": [
-    {"idx": 0, "text": "...", "answer": "..."},
-    {"idx": 1, "text": "...", "answer": "..."},
-    ...
+    {
+      "idx": 0,
+      "text": "...",
+      "answer": "...",
+      "profile": {
+        "steps": 2,
+        "operations": ["умножение", "деление"],
+        "bloom_level": "apply",
+        "lexical_complexity": "A2",
+        "answer_form": "число",
+        "numeric_range_class": "int_0_100",
+        "solution_uniqueness": "unique",
+        "cefr_level": null,
+        "grammar_targets": null
+      }
+    }
   ]
 }
 ```
@@ -74,5 +87,6 @@ description: "Generator prompt — produces N variants of a reference task prese
 - `idx` — порядковый номер варианта (от 0 до N-1).
 - `text` — полный текст задания (как ученик увидит).
 - `answer` — ожидаемый ответ (строка). Для math — численный ответ или выражение. Для english — ожидаемый перевод / форма / ответ.
+- `profile` — **обязательный** снимок профиля сложности **этого** варианта (те же поля, что в профиле оригинала, без `subject` и `invariants`). Значения должны соответствовать фактической сложности `text`/`answer`, а не копировать оригинал слепо. Для math заполняй `numeric_range_class` и `solution_uniqueness`; для english — `cefr_level` и `grammar_targets`; неиспользуемые поля — `null`.
 
 Верни **только** валидный JSON, без дополнительных комментариев и markdown-обёрток.

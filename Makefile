@@ -69,9 +69,15 @@ test-fast: ## Pre-commit safety net: only `@pytest.mark.fast` tests; must finish
 	$(PYTEST) -q -m fast
 
 .PHONY: goldset
-goldset: ## Methodology gate (LIVE): LLM_BACKEND=gigachat GIGACHAT_ASYNC=1, pass-rate ≥80%
+# Sber OAuth TLS on macOS needs the Russian trusted root (see infra/certs/).
+GIGACHAT_CA_DEFAULT := $(abspath $(CURDIR)/infra/certs/russian_trusted_root_ca.crt)
+
+goldset: ## Methodology gate (LIVE): gigachat + TF_ALLOW_LIVE_LLM=1, pass-rate ≥80%
 	@if [ -f tests/goldset.py ] && [ -f tests/antipattern.py ]; then \
-		LLM_BACKEND=gigachat GIGACHAT_ASYNC=1 $(PYTEST) -q tests/goldset.py tests/antipattern.py; \
+		_ca_bundle="$${GIGACHAT_CA_BUNDLE:-$(GIGACHAT_CA_DEFAULT)}"; \
+		TF_ALLOW_LIVE_LLM=1 LLM_BACKEND=gigachat GIGACHAT_ASYNC=1 \
+		GIGACHAT_CA_BUNDLE="$$_ca_bundle" \
+		$(PYTEST) -q tests/goldset.py tests/antipattern.py; \
 	else \
 		echo "goldset gate not wired yet — Day 1 PR #5 / Day 3 work."; \
 		exit 1; \
@@ -107,6 +113,10 @@ goldset-fake: ## DEPRECATED — alias of goldset-smoke (kept for muscle memory)
 .PHONY: eval-prompt
 eval-prompt: ## Inner-loop: one prompt × one fixture. Vars: PROMPT=analyzer FIXTURE=m01
 	$(PYTHON) scripts/eval_prompt.py --prompt $(PROMPT) --fixture $(FIXTURE)
+
+.PHONY: benchmark-pipeline
+benchmark-pipeline: ## Wall-clock + LLM metrics on goldset YAMLs (LLM_BACKEND=fake default)
+	@LLM_BACKEND=$${LLM_BACKEND:-fake} $(PYTHON) scripts/benchmark_pipeline.py $(ARGS)
 
 
 ## ------------------------------------------------------------------ ##

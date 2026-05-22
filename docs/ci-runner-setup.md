@@ -131,13 +131,15 @@ sudo systemctl restart gitlab-runner
 
 | Key | Value | Type | Flags |
 |---|---|---|---|
-| `GIGACHAT_AUTH_KEY` | `Y2xpZW50X2lkOmNsaWVudF9zZWNyZXQ=` (base64 из Sber Studio) | Variable | **Protected** ✅ **Masked** ✅ |
-| `GIGACHAT_SCOPE` | `GIGACHAT_API_B2B` | Variable | Protected |
+| `GIGACHAT_AUTH_KEY` | `Y2xpZW50X2lkOmNsaWVudF9zZWNyZXQ=` (base64 из Sber Studio) | Variable | **Masked** ✅ |
+| `GIGACHAT_SCOPE` | `GIGACHAT_API_B2B` | Variable | по желанию Protected |
 
 Зачем флаги:
 
-- **Protected**: переменная отдаётся только заданиям на protected-веток (`main`). Защищает от случайной утечки через MR из feature-ветки.
+- **Protected** (опционально): переменная отдаётся **только** заданиям на protected-ветках (`main`). MR из feature-ветки **не получит** ключ → CI прогонит `goldset-smoke` (fake), а не live gate. Live gate на `main` после merge — обязателен.
 - **Masked**: GitLab вычеркнет значение из job-логов, если оно случайно попадёт в stdout.
+
+Чтобы live goldset gate работал **на каждом MR** (как в `CLAUDE.md`), снимите галочку **Protect variable** у `GIGACHAT_AUTH_KEY`. Иначе ключ доступен только pipeline на `main`.
 
 ⚠️ **Не коммить эти значения в `.env`**. Локально `.env` собираешь из `.env.example`, где они пустые.
 
@@ -194,14 +196,21 @@ day0-smoke:
     - pip install --quiet -e ".[dev]"
     - python -m compileall apps scripts
     - python scripts/eval_prompt.py --prompt analyzer --fixture m01
+    - pytest -q -m fast
     - |
+      # Live gate when GIGACHAT_AUTH_KEY is in the job env; MR without Protected
+      # key falls back to goldset-smoke. See root .gitlab-ci.yml.
       if [ -f tests/goldset.py ] && [ -f tests/antipattern.py ]; then
-        LLM_BACKEND=gigachat pytest tests/goldset.py tests/antipattern.py -q
+        if [ -n "${GIGACHAT_AUTH_KEY:-}" ]; then
+          TF_ALLOW_LIVE_LLM=1 LLM_BACKEND=gigachat GIGACHAT_CA_BUNDLE=infra/certs/russian_trusted_root_ca.crt \
+            pytest tests/goldset.py tests/antipattern.py -q
+        else
+          LLM_BACKEND=fake pytest tests/goldset.py tests/antipattern.py -q
+        fi
       else
         echo "Day 1 goldset gate is not wired yet; smoke checks passed."
       fi
-  # GIGACHAT_AUTH_KEY, GIGACHAT_SCOPE подтягиваются
-  # из Project Variables — protected-ветки/MR их получат автоматически.
+  # GIGACHAT_AUTH_KEY из Project Variables. Protected = только main, не feature MR.
 ```
 
 Что важно:

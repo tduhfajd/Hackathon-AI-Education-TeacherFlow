@@ -160,13 +160,18 @@ async def patch_task(
     task = await load_owned_task(session, task_id, user.id)
     if body.title is not None:
         task.title = body.title
+    text_changed = False
     if body.original_text_html is not None:
         clean = sanitize_html(body.original_text_html)
         task.original_text_html = clean
         task.original_text = html_to_plain_text(clean)
+        text_changed = True
     elif body.original_text is not None:
         task.original_text = body.original_text
         task.original_text_html = None
+        text_changed = True
+    if text_changed:
+        task.analyzed_json = None
     await session.commit()
     await session.refresh(task)
     return TaskResponse.model_validate(task)

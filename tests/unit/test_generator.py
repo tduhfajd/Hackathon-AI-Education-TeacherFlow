@@ -177,6 +177,10 @@ def test_generate_fake_backend_loads_fixture() -> None:
     assert out.variants[0].answer == "32"
     assert out.variants[1].answer == "21"
     assert out.variants[2].answer == "35"
+    for v in out.variants:
+        assert v.profile is not None
+        assert v.profile.steps == 2
+        assert v.profile.bloom_level == "apply"
 
 
 def test_generate_recorded_backend_replays_cassette() -> None:

@@ -20,6 +20,7 @@
 | Understand the plan / Day-by-day roadmap | `instructions-and-cases/plan.md` |
 | Understand the case / customer requirements | `instructions-and-cases/task.md`, `instructions-and-cases/Требования.md` |
 | Methodology — difficulty profile, judges, voting | `docs/difficulty-methodology.md` |
+| Pipeline speed / hybrid AIG plan (hackathon) | `docs/pipeline-speed-optimization-plan.md` |
 | Product research — barriers, variation strategies | `docs/research.md` |
 | UI design system (tokens, do/don't) | `DESIGN.md` |
 | Day 0 deliverables / dev-loop overview | `docs/day-0-proof-kit.md` |

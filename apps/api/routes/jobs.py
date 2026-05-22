@@ -38,6 +38,8 @@ class GenerationJobResponse(BaseModel):
     started_at: datetime | None
     finished_at: datetime | None
     llm_wallclock_ms: int
+    llm_calls_total: int = 0
+    llm_calls_skipped: int = 0
 
     model_config = {"from_attributes": True}
 

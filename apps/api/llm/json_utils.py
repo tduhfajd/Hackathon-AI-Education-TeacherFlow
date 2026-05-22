@@ -8,6 +8,75 @@ first balanced `{...}` block and normalize the common almost-JSON shapes before
 
 from __future__ import annotations
 
+import re
+
+
+def strip_markdown_json_fence(content: str) -> str:
+    """Remove optional ```json / ``` wrappers around an LLM payload."""
+    s = content.strip()
+    if not s.startswith("```"):
+        return s
+    lines = s.splitlines()
+    if lines and lines[0].lstrip().startswith("```"):
+        lines = lines[1:]
+    while lines and not lines[-1].strip():
+        lines.pop()
+    if lines and lines[-1].strip() == "```":
+        lines = lines[:-1]
+    return "\n".join(lines).strip()
+
+
+def insert_missing_commas_between_properties(s: str) -> str:
+    """Insert commas when the model omits them between JSON object entries.
+
+    GigaChat sometimes returns::
+
+        "text": "…"
+        "answer": "in"
+
+    which is invalid JSON but easy to repair when the gap is outside strings.
+    """
+    out: list[str] = []
+    in_string = False
+    escape = False
+    string_open_i = 0
+    i = 0
+    while i < len(s):
+        c = s[i]
+        if escape:
+            out.append(c)
+            escape = False
+            i += 1
+            continue
+        if c == "\\" and in_string:
+            out.append(c)
+            escape = True
+            i += 1
+            continue
+        if c == '"':
+            if in_string:
+                j = string_open_i - 1
+                while j >= 0 and s[j] in " \t\n\r":
+                    j -= 1
+                is_value = j >= 0 and s[j] == ":"
+                out.append(c)
+                if is_value:
+                    k = i + 1
+                    while k < len(s) and s[k] in " \t\n\r":
+                        k += 1
+                    if k < len(s) and s[k] == '"':
+                        out.append(",")
+                in_string = False
+            else:
+                in_string = True
+                string_open_i = i
+                out.append(c)
+            i += 1
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
 
 def extract_json_object(content: str) -> str:
     """Return the first balanced top-level JSON object found in `content`.
@@ -15,7 +84,7 @@ def extract_json_object(content: str) -> str:
     Falls back to `content.strip()` if no balanced object is found; the
     subsequent `json.loads` then surfaces a clean parse error.
     """
-    s = content.strip()
+    s = strip_markdown_json_fence(content)
     start = s.find("{")
     if start == -1:
         return s
@@ -158,6 +227,52 @@ def escape_control_chars_in_strings(s: str) -> str:
     return "".join(out)
 
 
+def strip_latex_json_noise(s: str) -> str:
+    """Unwrap LaTeX ``\\text{...}`` wrappers GigaChat sometimes emits around JSON keys."""
+    s = re.sub(r"\\text\{([^}]*)\}", r"\1", s)
+    s = s.replace("\\_", "_")
+    s = re.sub(r"\$\$?", "", s)
+    # ``:\ 2`` / ``:\ false`` left over after \\text{} removal.
+    s = re.sub(r"\\\s+", " ", s)
+    return s
+
+
+def strip_line_comments(s: str) -> str:
+    """Remove ``//`` line comments outside JSON strings.
+
+    Batch judges on GigaChat sometimes annotate fields with ``// …`` which is
+    invalid JSON but easy to strip when we are outside quoted strings.
+    """
+    out: list[str] = []
+    in_string = False
+    escape = False
+    i = 0
+    while i < len(s):
+        c = s[i]
+        if escape:
+            out.append(c)
+            escape = False
+            i += 1
+            continue
+        if c == "\\" and in_string:
+            out.append(c)
+            escape = True
+            i += 1
+            continue
+        if c == '"':
+            in_string = not in_string
+            out.append(c)
+            i += 1
+            continue
+        if not in_string and c == "/" and i + 1 < len(s) and s[i + 1] == "/":
+            while i < len(s) and s[i] not in "\n\r":
+                i += 1
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
 def normalize_unicode_spaces(s: str) -> str:
     """Replace non-standard Unicode spaces with regular ASCII spaces.
 
@@ -175,8 +290,10 @@ def normalize_unicode_spaces(s: str) -> str:
 
 def normalize_json_like(s: str) -> str:
     """Apply safe normalizations for common LLM JSON response mistakes."""
+    s = strip_latex_json_noise(s)
+    s = strip_line_comments(s)
+    s = normalize_unicode_spaces(s)
+    s = insert_missing_commas_between_properties(s)
     return strip_plus_signs_from_numbers(
-        strip_trailing_commas(
-            escape_control_chars_in_strings(normalize_unicode_spaces(s))
-        )
+        strip_trailing_commas(escape_control_chars_in_strings(s))
     )

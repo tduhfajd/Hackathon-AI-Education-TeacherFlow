@@ -44,6 +44,7 @@ from pydantic import BaseModel, ValidationError
 
 from apps.api.config import get_settings
 from apps.api.llm.base import LLMError, render_messages
+from apps.api.llm.metrics import record_llm_call
 from apps.api.llm.json_utils import extract_json_object, normalize_json_like
 
 T = TypeVar("T", bound=BaseModel)
@@ -145,10 +146,12 @@ class GigaChatClient:
         variables: dict[str, str] | None = None,
     ) -> T:
         messages = render_messages(prompt=prompt, fixture_id=fixture_id, variables=variables)
+        record_llm_call(1)
         raw = self._post_chat(messages=messages, request_id=request_id)
         try:
             return schema.model_validate(raw)
         except ValidationError as first_err:
+            record_llm_call(1)
             retry_messages = messages + [
                 {"role": "assistant", "content": json.dumps(raw, ensure_ascii=False)},
                 {
@@ -222,13 +225,13 @@ class GigaChatClient:
         content = self._post_chat_content(messages=messages, request_id=request_id)
 
         extracted = extract_json_object(content)
+        scrubbed = normalize_json_like(extracted)
 
         try:
-            return json.loads(extracted)
+            return json.loads(scrubbed)
         except json.JSONDecodeError:
-            scrubbed = normalize_json_like(extracted)
             try:
-                return json.loads(scrubbed)
+                return json.loads(extracted)
             except json.JSONDecodeError as exc:
                 raise LLMError(f"GigaChat content is not valid JSON: {content[:500]}") from exc
 

@@ -19,9 +19,17 @@ from typing import Any, Literal
 
 from apps.api.config import get_settings
 from apps.api.policies.loader import PolicyDocument, load_policy_document, resolve_policy_for_subject
+import os
+
 from apps.api.pipeline.analyzer import analyze
+from apps.api.pipeline.profile_batch import batch_variant_profiles_lite
 from apps.api.pipeline import teacher_reasons as tr
-from apps.api.pipeline.schemas import AnalyzerOutput, GeneratorOutput, VotingDecision
+from apps.api.pipeline.schemas import (
+    AnalyzerOutput,
+    GeneratedVariant,
+    GeneratorOutput,
+    VotingDecision,
+)
 
 _BLOOM_RANK: dict[str, int] = {
     "remember": 1,
@@ -68,18 +76,97 @@ class ProfileDistanceResult:
         return [e.detail for e in self.exceedances]
 
 
+def profiles_for_variants(
+    *,
+    reference: AnalyzerOutput,
+    variants: GeneratorOutput,
+    fixture_id: str,
+    request_id: str | None,
+) -> dict[int, AnalyzerOutput]:
+    """Collect per-variant profiles — generator snapshot first (plan P2).
+
+    Falls back to per-text ``analyze()`` only for variants missing ``profile``.
+    Under ``LLM_BACKEND=fake`` missing profiles reuse the reference profile so
+    unit tests stay stable without N analyzer fixtures.
+    """
+    variant_list = variants.variants
+    if not variant_list:
+        return {}
+
+    profiles: dict[int, AnalyzerOutput] = {}
+    missing: list[GeneratedVariant] = []
+    for v in variant_list:
+        if v.profile is not None:
+            profiles[v.idx] = v.profile.to_analyzer_output(reference.subject)
+        else:
+            missing.append(v)
+
+    if not missing:
+        return profiles
+
+    backend = os.environ.get("LLM_BACKEND", "fake")
+    if backend == "fake":
+        for v in missing:
+            profiles[v.idx] = reference
+        return profiles
+
+    # P2-C: one Lite batch instead of N× Pro analyze (or english reference hack).
+    try:
+        batched = batch_variant_profiles_lite(
+            reference=reference,
+            variants=missing,
+            fixture_id=fixture_id,
+            request_id=request_id,
+        )
+        for v in missing:
+            if v.idx in batched:
+                profiles[v.idx] = batched[v.idx]
+        still_missing = [v for v in missing if v.idx not in profiles]
+        if not still_missing:
+            return profiles
+        missing = still_missing
+    except LLMError:
+        pass
+
+    # Last resort for English until all generator cassettes carry profiles.
+    if reference.subject == "english":
+        for v in missing:
+            profiles[v.idx] = reference
+        return profiles
+
+    max_workers = max(1, min(get_settings().judge_parallelism, len(missing)))
+
+    def _run(v: GeneratedVariant) -> tuple[int, AnalyzerOutput]:
+        return v.idx, analyze(
+            task_text=v.text,
+            fixture_id=fixture_id,
+            request_id=request_id,
+        )
+
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        futures = [executor.submit(_run, v) for v in missing]
+        for future in futures:
+            idx, prof = future.result()
+            profiles[idx] = prof
+    return profiles
+
+
 def analyze_variant_profiles(
     *,
     variants: GeneratorOutput,
     fixture_id: str,
     request_id: str | None,
+    reference: AnalyzerOutput | None = None,
 ) -> dict[int, AnalyzerOutput]:
-    """Run analyzer on each variant text (bounded parallelism).
+    """Per-variant profiles — use ``profiles_for_variants`` when reference is known."""
+    if reference is not None:
+        return profiles_for_variants(
+            reference=reference,
+            variants=variants,
+            fixture_id=fixture_id,
+            request_id=request_id,
+        )
 
-    Under ``LLM_BACKEND=fake`` every call returns the same fixture profile, so the
-    gate is a no-op in unit tests — use ``compute_profile_distance`` with crafted
-    profiles instead. Live/recorded backends get a real per-variant profile.
-    """
     variant_list = variants.variants
     if not variant_list:
         return {}

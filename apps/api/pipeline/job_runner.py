@@ -43,7 +43,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.config import get_settings
-from apps.api.db.models import GenerationJob, Variant, VariantSet
+from apps.api.db.models import GenerationJob, Task, Variant, VariantSet
 from apps.api.policies import resolve_policy_for_subject
 from apps.api.db.session import _async_session_factory
 from apps.api.llm.base import LLMError
@@ -242,21 +242,25 @@ async def _persist_success(
     # semantic verdict is included on every variant for easier UI
     # rendering (avoids a JOIN to a hypothetical set-level table) — it's
     # tiny (a couple of fields) so the duplication cost is negligible.
+    sources = result.judge_sources
     for v in result.variants.variants:
         decision = result.decisions[v.idx]
+        judge_payload: dict = {
+            "structural": result.structural_results[v.idx].model_dump(by_alias=True),
+            "difficulty": result.difficulty_results[v.idx].model_dump(by_alias=True),
+            "semantic": result.semantic_result.model_dump(by_alias=True),
+            "decision": decision.decision,
+            "pass_count": decision.pass_count,
+            "reasons": decision.reasons,
+        }
+        if sources is not None:
+            judge_payload["judge_sources"] = sources.for_variant(v.idx)
         variant_row = Variant(
             variant_set_id=variant_set_id,
             idx=v.idx,
             content=v.text,
             answer=v.answer,
-            judge_results_json={
-                "structural": result.structural_results[v.idx].model_dump(by_alias=True),
-                "difficulty": result.difficulty_results[v.idx].model_dump(by_alias=True),
-                "semantic": result.semantic_result.model_dump(by_alias=True),
-                "decision": decision.decision,
-                "pass_count": decision.pass_count,
-                "reasons": decision.reasons,
-            },
+            judge_results_json=judge_payload,
         )
         session.add(variant_row)
 
@@ -267,6 +271,8 @@ async def _persist_success(
             status="ok",
             finished_at=_now(),
             llm_wallclock_ms=elapsed_ms,
+            llm_calls_total=result.llm_calls_total,
+            llm_calls_skipped=result.llm_calls_skipped,
         )
     )
     await session.commit()
@@ -276,11 +282,14 @@ async def run_job(
     *,
     variant_set_id: int,
     job_id: int,
+    task_id: int,
     task_text: str,
     expected_answer: str,
     n_variants: int,
     fixture_id: str,
     request_id: str | None = None,
+    cached_profile: dict | None = None,
+    quality_mode: str = "full",
 ) -> None:
     """Worker body — runs once per spawned asyncio.Task.
 
@@ -310,6 +319,8 @@ async def run_job(
                         fixture_id=fixture_id,
                         request_id=request_id,
                         variation_types=variation_types,
+                        cached_profile=cached_profile,
+                        quality_mode=quality_mode,  # type: ignore[arg-type]
                         on_step=on_step,
                     ),
                     timeout=WALLCLOCK_SECONDS,
@@ -345,6 +356,12 @@ async def run_job(
             return
 
         elapsed_ms = int((time.monotonic() - started) * 1000)
+        if not result.analyze_cache_hit:
+            await session.execute(
+                update(Task)
+                .where(Task.id == task_id)
+                .values(analyzed_json=result.profile.model_dump())
+            )
         await _mark_step(job_id, "save")
         await _persist_success(session, variant_set_id, job_id, result, elapsed_ms)
 

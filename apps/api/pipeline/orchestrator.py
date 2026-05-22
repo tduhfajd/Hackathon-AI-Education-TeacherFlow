@@ -1,42 +1,37 @@
-"""Pipeline orchestrator — analyzer → generator → 3 judges → voting → repair.
+"""Pipeline orchestrator — analyzer → generator → judges → voting → repair.
 
-Day 3 PR #16. Wires the full end-to-end generation pipeline. Plan §1.4 +
-§4. This is the inner-loop entry point for `make goldset` and for the
-spike notebook; the HTTP layer (Day 4+) wraps this in an asyncio.Task.
+Wires the full end-to-end generation pipeline with speed optimizations
+(see ``docs/pipeline-speed-optimization-plan.md``):
 
-Pipeline phases:
-  1. Analyzer       — extract difficulty profile + invariants from reference
-  2. Generator      — produce N variants of the reference task
-  3. Three judges   — structural (per variant) + difficulty (per variant)
-                      + semantic (set-level)
-  4. Voting         — combine judge verdicts per variant
-  5. Repair loop    — for variants flagged `repair`, regen up to MAX_RETRIES
-                      times with judge feedback in the prompt
-  6. Final assembly — return list of (variant, decision) pairs
-
-Retry budget is per-variant_set (4 total), not per-variant (would explode
-at N=10). See CLAUDE.md §5.
-
-Repair re-runs the generator with ``repair_notes`` from failed judge/profile
-checks. Retries also absorb LLM nondeterminism when feedback alone is not enough.
+- P1-A: cached reference profile on ``tasks.analyzed_json``
+- P1-B: surgical repair via ``generate_single`` per failed idx
+- P1-C: deterministic cheap gates + conditional LLM judges
+- P2: per-variant profiles from generator output (no N× analyze)
+- P4-A: template path for numbers-only fraction tasks
+- P4-C: ``quality_mode`` fast (gates only) vs full
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from typing import Literal
 
-from apps.api.config import get_settings
-from apps.api.policies import resolve_policy_for_subject
-from apps.api.pipeline.analyzer import analyze
+from apps.api.llm.metrics import get_llm_metrics, reset_llm_metrics
+from apps.api.pipeline.analyzer import analyze, analyze_reference
 from apps.api.pipeline.profile_distance import (
-    analyze_variant_profiles,
     apply_profile_distance_gate,
     compute_profile_distance,
     policy_document_for_subject,
+    profiles_for_variants,
 )
 from apps.api.pipeline.generator import format_repair_notes, generate, generate_single
+from apps.api.pipeline.judge_runner import (
+    JudgeSources,
+    QualityMode,
+    run_judges,
+    run_judges_incremental,
+)
 from apps.api.pipeline.judges import (
     difficulty_judge,
     semantic_judge,
@@ -51,9 +46,10 @@ from apps.api.pipeline.schemas import (
     StructuralJudgeOutput,
     VotingDecision,
 )
+from apps.api.pipeline.template_numbers import try_template_generate
 from apps.api.pipeline.voting import vote_on_variant
+from apps.api.policies import resolve_policy_for_subject
 
-# Per CLAUDE.md §5: 4 retries per variant_set total (NOT per variant).
 MAX_REPAIR_RETRIES = 4
 
 StepCallback = Callable[[str], None]
@@ -70,10 +66,14 @@ class PipelineResult:
     difficulty_results: list[DifficultyJudgeOutput]
     semantic_result: SemanticJudgeOutput
     repair_attempts: int
+    llm_calls_total: int = 0
+    llm_calls_skipped: int = 0
+    analyze_cache_hit: bool = False
+    generation_path: Literal["llm", "template_numbers"] = "llm"
+    judge_sources: JudgeSources | None = None
 
     @property
     def pass_rate(self) -> float:
-        """Fraction of variants with decision in {keep, warn}."""
         if not self.decisions:
             return 0.0
         accepted = sum(1 for d in self.decisions if d.decision in ("keep", "warn"))
@@ -88,57 +88,97 @@ def run_pipeline(
     fixture_id: str,
     request_id: str | None = None,
     variation_types: list[str] | None = None,
+    cached_profile: dict | None = None,
+    quality_mode: QualityMode = "full",
     on_step: StepCallback | None = None,
 ) -> PipelineResult:
-    """Run the full analyzer → generator → judges → voting pipeline.
-
-    `fixture_id` selects the goldset entry whose fake/recorded cassettes
-    are replayed when LLM_BACKEND is fake or recorded. For gigachat
-    gigachat, fixture_id only affects cassette key naming.
-
-    If any variant is flagged `repair`, the orchestrator re-runs the generator
-    with ``repair_notes`` built from judge and profile-distance reasons.
-    """
+    """Run analyzer → generator → judges → voting with optional cache and fast mode."""
     def _step(name: str) -> None:
         if on_step is not None:
             on_step(name)
 
+    reset_llm_metrics()
+
     _step("analyze")
-    profile = analyze(
-        task_text=task_text, fixture_id=fixture_id, request_id=request_id
+    profile, cache_hit = analyze_reference(
+        task_text=task_text,
+        fixture_id=fixture_id,
+        cached_profile=cached_profile,
+        request_id=request_id,
     )
 
     _step("generate")
-    variants = generate(
+    generation_path: Literal["llm", "template_numbers"] = "llm"
+    variants = try_template_generate(
         task_text=task_text,
-        expected_answer=expected_answer,
         profile=profile,
         n_variants=n_variants,
-        fixture_id=fixture_id,
-        request_id=request_id,
         variation_types=variation_types,
     )
-
-    repair_attempts = 0
-    while True:
-        _step("judge")
-        structural_results, difficulty_results, semantic_result = _judge_all(
+    if variants is None:
+        variants = generate(
+            task_text=task_text,
+            expected_answer=expected_answer,
             profile=profile,
-            reference_text=task_text,
-            variants=variants,
+            n_variants=n_variants,
             fixture_id=fixture_id,
             request_id=request_id,
+            variation_types=variation_types,
         )
+    else:
+        generation_path = "template_numbers"
+
+    repair_attempts = 0
+    structural_results: list[StructuralJudgeOutput] | None = None
+    difficulty_results: list[DifficultyJudgeOutput] | None = None
+    semantic_result: SemanticJudgeOutput | None = None
+    judge_sources: JudgeSources | None = None
+    last_changed_idxs: set[int] | None = None
+
+    while True:
+        _step("judge")
+        policy_doc = policy_document_for_subject(profile.subject)
+        if structural_results is None:
+            structural_results, difficulty_results, semantic_result, _gates, judge_sources = (
+                run_judges(
+                    profile=profile,
+                    reference_text=task_text,
+                    variants=variants,
+                    fixture_id=fixture_id,
+                    request_id=request_id,
+                    policy=policy_doc,
+                    quality_mode=quality_mode,
+                )
+            )
+        else:
+            assert last_changed_idxs is not None
+            assert difficulty_results is not None
+            assert semantic_result is not None
+            structural_results, difficulty_results, semantic_result, _gates, judge_sources = (
+                run_judges_incremental(
+                    profile=profile,
+                    reference_text=task_text,
+                    variants=variants,
+                    fixture_id=fixture_id,
+                    request_id=request_id,
+                    policy=policy_doc,
+                    quality_mode=quality_mode,
+                    changed_idxs=last_changed_idxs,
+                    prior_structural=structural_results,
+                    prior_difficulty=difficulty_results,
+                    prior_sources=judge_sources,
+                )
+            )
 
         is_repair_attempt = repair_attempts >= MAX_REPAIR_RETRIES
         _step("profile_check")
-        variant_profiles = analyze_variant_profiles(
+        variant_profiles = profiles_for_variants(
+            reference=profile,
             variants=variants,
             fixture_id=fixture_id,
             request_id=request_id,
         )
-        policy_doc = policy_document_for_subject(profile.subject)
-        decisions = []
+        decisions: list[VotingDecision] = []
         for v in variants.variants:
             distance = compute_profile_distance(
                 reference=profile,
@@ -166,17 +206,19 @@ def run_pipeline(
 
         repair_attempts += 1
         _step("repair")
-        variants = generate(
+        variants, last_changed_idxs = _surgical_repair(
             task_text=task_text,
             expected_answer=expected_answer,
             profile=profile,
-            n_variants=n_variants,
+            variants=variants,
+            decisions=decisions,
+            semantic_result=semantic_result,
             fixture_id=fixture_id,
             request_id=request_id,
-            repair_notes=format_repair_notes(decisions, variants),
             variation_types=variation_types,
         )
 
+    metrics = get_llm_metrics()
     return PipelineResult(
         profile=profile,
         variants=variants,
@@ -185,84 +227,93 @@ def run_pipeline(
         difficulty_results=difficulty_results,
         semantic_result=semantic_result,
         repair_attempts=repair_attempts,
+        llm_calls_total=metrics.calls_total,
+        llm_calls_skipped=metrics.calls_skipped,
+        analyze_cache_hit=cache_hit,
+        generation_path=generation_path,
+        judge_sources=judge_sources,
     )
 
 
-def _judge_all(
+def _semantic_repair_cluster(
+    semantic_result: SemanticJudgeOutput,
+    repair_idxs: set[int],
+) -> set[int]:
+    """Expand repair set to every variant in a semantic pair that touches a repair idx."""
+    cluster = set(repair_idxs)
+    for pair in semantic_result.trivial_copies + semantic_result.duplicate_pairs:
+        ids = set(pair)
+        if ids & repair_idxs:
+            cluster |= ids
+    for collision in semantic_result.answer_collisions:
+        ids = set(collision.ids)
+        if ids & repair_idxs:
+            cluster |= ids
+    return cluster
+
+
+def _surgical_repair(
     *,
+    task_text: str,
+    expected_answer: str,
     profile: AnalyzerOutput,
-    reference_text: str,
     variants: GeneratorOutput,
+    decisions: list[VotingDecision],
+    semantic_result: SemanticJudgeOutput,
     fixture_id: str,
     request_id: str | None,
-) -> tuple[
-    list[StructuralJudgeOutput],
-    list[DifficultyJudgeOutput],
-    SemanticJudgeOutput,
-]:
-    """Run all three judges with bounded parallelism.
+    variation_types: list[str] | None,
+) -> tuple[GeneratorOutput, set[int]]:
+    """Regenerate variants flagged ``repair`` (plan P1-B).
 
-    Structural and difficulty checks are independent per variant. Running
-    them serially makes N=7 perform 15 judge calls one-by-one; bounded fan-out
-    keeps latency tolerable without stampeding GigaChat.
+    When semantic reports trivial copies or near-duplicates across a pair,
+    regenerate the full variant set so new texts are mutually consistent.
+    Per-variant ``generate_single`` cannot break a pairwise collision alone.
+
+    Returns ``(variants, changed_idxs)`` for incremental re-judge.
     """
-    variant_list = variants.variants
-    policy = resolve_policy_for_subject(profile.subject)
-    max_idx = max((v.idx for v in variant_list), default=-1)
-    structural_results: list[StructuralJudgeOutput | None] = [None] * (max_idx + 1)
-    difficulty_results: list[DifficultyJudgeOutput | None] = [None] * (max_idx + 1)
-    max_workers = max(1, min(get_settings().judge_parallelism, len(variant_list) * 2 + 1))
+    repair_idxs = {d.variant_idx for d in decisions if d.decision == "repair"}
+    if not repair_idxs:
+        return variants, set()
 
-    with ThreadPoolExecutor(max_workers=max_workers) as executor:
-        structural_futures = {
-            v.idx: executor.submit(
-                structural_judge,
-                analyzer_output=profile,
-                variant_text=v.text,
-                fixture_id=fixture_id,
-                variant_idx=v.idx,
-                request_id=request_id,
-            )
-            for v in variant_list
-        }
-        difficulty_futures = {
-            v.idx: executor.submit(
-                difficulty_judge,
-                reference_text=reference_text,
-                variant_text=v.text,
-                reference_profile=profile,
-                fixture_id=fixture_id,
-                variant_idx=v.idx,
-                request_id=request_id,
-                policy=policy,
-            )
-            for v in variant_list
-        }
-        semantic_future = executor.submit(
-            semantic_judge,
-            reference_text=reference_text,
-            variants=variants,
+    repair_decisions = [d for d in decisions if d.decision == "repair"]
+    notes = format_repair_notes(repair_decisions, variants)
+    cluster = _semantic_repair_cluster(semantic_result, repair_idxs)
+    set_level_uniqueness = bool(
+        semantic_result.trivial_copies or semantic_result.duplicate_pairs
+    )
+    if len(cluster) >= 2 and set_level_uniqueness:
+        out = generate(
+            task_text=task_text,
+            expected_answer=expected_answer,
+            profile=profile,
+            n_variants=len(variants.variants),
             fixture_id=fixture_id,
             request_id=request_id,
+            repair_notes=notes,
+            variation_types=variation_types,
+        )
+        return out, {v.idx for v in out.variants}
+
+    by_idx = {v.idx: v for v in variants.variants}
+    for idx in sorted(repair_idxs):
+        by_idx[idx] = generate_single(
+            task_text=task_text,
+            expected_answer=expected_answer,
+            profile=profile,
+            variant_idx=idx,
+            fixture_id=fixture_id,
+            request_id=request_id,
+            repair_notes=notes,
+            variation_types=variation_types,
         )
 
-        for idx, future in structural_futures.items():
-            structural_results[idx] = future.result()
-        for idx, future in difficulty_futures.items():
-            difficulty_results[idx] = future.result()
-        semantic_result = semantic_future.result()
-
-    structural = [r for r in structural_results if r is not None]
-    difficulty = [r for r in difficulty_results if r is not None]
-    if len(structural) != len(variant_list) or len(difficulty) != len(variant_list):
-        raise RuntimeError("judge result count mismatch")
-    return structural, difficulty, semantic_result
+    ordered = [by_idx[i] for i in sorted(by_idx)]
+    return GeneratorOutput(variants=ordered), set(repair_idxs)
 
 
 @dataclass
 class SingleRegenerateResult:
-    """Output of run_single_regenerate: one new variant + its verdicts."""
-
     variant: GeneratedVariant
     structural: StructuralJudgeOutput
     difficulty: DifficultyJudgeOutput
@@ -281,13 +332,7 @@ def run_single_regenerate(
     request_id: str | None = None,
     on_step: StepCallback | None = None,
 ) -> SingleRegenerateResult:
-    """Regenerate one variant and re-run judges on it.
-
-    `all_variants` is the full current set (needed for the semantic judge
-    which checks answer collisions across variants). The variant at
-    `target_idx` is replaced with the newly generated one before the
-    semantic judge runs.
-    """
+    """Regenerate one variant and re-run judges on the updated set."""
     def _step(name: str) -> None:
         if on_step is not None:
             on_step(name)
@@ -302,6 +347,12 @@ def run_single_regenerate(
         request_id=request_id,
     )
 
+    updated_variants = [
+        new_variant if v.idx == target_idx else v
+        for v in all_variants.variants
+    ]
+    synthetic_set = GeneratorOutput(variants=updated_variants)
+
     _step("judge")
     struct = structural_judge(
         analyzer_output=profile,
@@ -310,7 +361,6 @@ def run_single_regenerate(
         variant_idx=target_idx,
         request_id=request_id,
     )
-
     diff = difficulty_judge(
         reference_text=task_text,
         variant_text=new_variant.text,
@@ -320,14 +370,6 @@ def run_single_regenerate(
         request_id=request_id,
         policy=resolve_policy_for_subject(profile.subject),
     )
-
-    # Rebuild the full set with the regenerated variant for the semantic judge.
-    updated_variants = [
-        new_variant if v.idx == target_idx else v
-        for v in all_variants.variants
-    ]
-    synthetic_set = GeneratorOutput(variants=updated_variants)
-
     sem = semantic_judge(
         reference_text=task_text,
         variants=synthetic_set,
@@ -336,11 +378,14 @@ def run_single_regenerate(
     )
 
     _step("profile_check")
-    variant_profile = analyze(
-        task_text=new_variant.text,
-        fixture_id=fixture_id,
-        request_id=request_id,
-    )
+    if new_variant.profile is not None:
+        variant_profile = new_variant.profile.to_analyzer_output(profile.subject)
+    else:
+        variant_profile = analyze(
+            task_text=new_variant.text,
+            fixture_id=fixture_id,
+            request_id=request_id,
+        )
     distance = compute_profile_distance(
         reference=profile,
         variant=variant_profile,

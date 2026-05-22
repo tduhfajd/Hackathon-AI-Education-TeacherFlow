@@ -281,6 +281,8 @@ export interface LatestJob {
   started_at: string | null;
   finished_at: string | null;
   llm_wallclock_ms: number;
+  llm_calls_total?: number;
+  llm_calls_skipped?: number;
 }
 
 export interface VariantSet {
@@ -335,6 +337,8 @@ export interface GenerationJob {
   started_at: string | null;
   finished_at: string | null;
   llm_wallclock_ms: number;
+  llm_calls_total?: number;
+  llm_calls_skipped?: number;
 }
 
 export interface RegenerateResponse {

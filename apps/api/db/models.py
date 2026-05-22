@@ -197,6 +197,7 @@ class GenerationJob(Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     llm_calls_total: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    llm_calls_skipped: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     llm_tokens_total: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     llm_wallclock_ms: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
 

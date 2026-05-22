@@ -109,12 +109,49 @@ class AnalyzerOutput(BaseModel):
         return self
 
 
+class VariantProfileSnapshot(BaseModel):
+    """Per-variant difficulty axes returned by the generator (plan P2).
+
+    Subset of AnalyzerOutput — used for deterministic profile-distance without
+    N separate analyzer LLM calls.
+    """
+
+    steps: int = Field(..., ge=1, le=20)
+    operations: list[str] = Field(..., min_length=1, max_length=10)
+    bloom_level: Literal["remember", "understand", "apply", "analyze", "evaluate", "create"]
+    lexical_complexity: Literal["A1", "A2", "B1", "B2", "C1"]
+    answer_form: Literal["число", "выражение", "список", "текст", "выбор"]
+    numeric_range_class: (
+        Literal["int_0_10", "int_0_100", "int_100_1000", "fractions", "decimals", "negative", "mixed"]
+        | None
+    ) = None
+    solution_uniqueness: Literal["unique", "multiple", "parametric"] | None = None
+    cefr_level: Literal["A1", "A2", "B1", "B2", "C1"] | None = None
+    grammar_targets: list[str] | None = None
+
+    def to_analyzer_output(self, subject: Literal["math", "english", "unknown"]) -> "AnalyzerOutput":
+        return AnalyzerOutput(
+            subject=subject,
+            steps=self.steps,
+            operations=self.operations,
+            bloom_level=self.bloom_level,
+            lexical_complexity=self.lexical_complexity,
+            answer_form=self.answer_form,
+            invariants=["(from generator profile snapshot)"],
+            numeric_range_class=self.numeric_range_class,
+            solution_uniqueness=self.solution_uniqueness,
+            cefr_level=self.cefr_level,
+            grammar_targets=self.grammar_targets,
+        )
+
+
 class GeneratedVariant(BaseModel):
     """One variant in a GeneratorOutput.variants list."""
 
     idx: int = Field(..., ge=0, le=9, description="0-indexed; plan caps N at 10.")
     text: str = Field(..., min_length=1)
     answer: str = Field(..., min_length=1)
+    profile: VariantProfileSnapshot | None = None
 
 
 class GeneratorOutput(BaseModel):
@@ -148,6 +185,19 @@ class SingleGeneratorOutput(BaseModel):
     """Generator output for regenerate-single: exactly one variant."""
 
     variants: list[GeneratedVariant] = Field(..., min_length=1, max_length=1)
+
+
+class ProfileBatchEntry(BaseModel):
+    """One variant profile from profile_batch_lite (plan P2-C)."""
+
+    idx: int = Field(..., ge=0, le=9)
+    profile: VariantProfileSnapshot
+
+
+class ProfileBatchLiteOutput(BaseModel):
+    """Lite batch profile extraction for variants missing generator snapshots."""
+
+    profiles: list[ProfileBatchEntry] = Field(..., min_length=1, max_length=10)
 
 
 class VariantRefinementOutput(BaseModel):
@@ -194,6 +244,25 @@ class StructuralJudgeOutput(BaseModel):
             raise ValueError(
                 "pass=false but missing_invariants is empty — must list what failed"
             )
+        return self
+
+
+class StructuralBatchVerdict(StructuralJudgeOutput):
+    """Per-variant structural verdict inside a batch response (plan P3-A)."""
+
+    idx: int = Field(..., ge=0, le=9)
+
+
+class StructuralBatchOutput(BaseModel):
+    """StructuralJudge batch output — one LLM call for all variants."""
+
+    verdicts: list[StructuralBatchVerdict] = Field(..., min_length=1, max_length=10)
+
+    @model_validator(mode="after")
+    def _check_indices(self) -> "StructuralBatchOutput":
+        idxs = [v.idx for v in self.verdicts]
+        if len(set(idxs)) != len(idxs):
+            raise ValueError(f"duplicate idx in structural batch: {idxs}")
         return self
 
 
@@ -245,6 +314,25 @@ class DifficultyJudgeOutput(BaseModel):
                 f"(expected pass={expected_pass} since abs(delta) "
                 f"{'<=' if expected_pass else '>'} 1)"
             )
+        return self
+
+
+class DifficultyBatchVerdict(DifficultyJudgeOutput):
+    """Per-variant difficulty verdict inside a batch response (plan P3-A)."""
+
+    idx: int = Field(..., ge=0, le=9)
+
+
+class DifficultyBatchOutput(BaseModel):
+    """DifficultyJudge batch output — one LLM call for all variants."""
+
+    verdicts: list[DifficultyBatchVerdict] = Field(..., min_length=1, max_length=10)
+
+    @model_validator(mode="after")
+    def _check_indices(self) -> "DifficultyBatchOutput":
+        idxs = [v.idx for v in self.verdicts]
+        if len(set(idxs)) != len(idxs):
+            raise ValueError(f"duplicate idx in difficulty batch: {idxs}")
         return self
 
 
