@@ -121,6 +121,45 @@ def strip_plus_signs_from_numbers(s: str) -> str:
     return "".join(out)
 
 
+def escape_control_chars_in_strings(s: str) -> str:
+    """Escape raw control characters that LLMs sometimes place in strings.
+
+    JSON permits whitespace between tokens, but inside a string newlines, tabs
+    and other control characters must be escaped. UI error banners often render
+    these as harmless spaces or line wraps, so they are hard to spot.
+    """
+    out: list[str] = []
+    in_string = False
+    escape = False
+    for c in s:
+        if escape:
+            out.append(c)
+            escape = False
+            continue
+        if c == "\\" and in_string:
+            out.append(c)
+            escape = True
+            continue
+        if c == '"':
+            in_string = not in_string
+            out.append(c)
+            continue
+        if in_string and ord(c) < 0x20:
+            if c == "\n":
+                out.append("\\n")
+            elif c == "\r":
+                out.append("\\r")
+            elif c == "\t":
+                out.append("\\t")
+            else:
+                out.append(" ")
+            continue
+        out.append(c)
+    return "".join(out)
+
+
 def normalize_json_like(s: str) -> str:
     """Apply safe normalizations for common LLM JSON response mistakes."""
-    return strip_plus_signs_from_numbers(strip_trailing_commas(s))
+    return strip_plus_signs_from_numbers(
+        strip_trailing_commas(escape_control_chars_in_strings(s))
+    )

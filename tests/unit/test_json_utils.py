@@ -40,3 +40,11 @@ def test_normalize_json_like_strips_plus_signed_numbers() -> None:
         "items": [2, -3],
         "reasoning": "delta=+1",
     }
+
+
+@pytest.mark.fast
+def test_normalize_json_like_escapes_raw_newlines_inside_strings() -> None:
+    content = '{"delta_estimate": 2, "pass": false, "reasoning": "line one\nline two"}'
+    scrubbed = normalize_json_like(extract_json_object(content))
+    data = json.loads(scrubbed)
+    assert data["reasoning"] == "line one\nline two"
