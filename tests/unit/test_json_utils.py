@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from apps.api.llm.json_utils import extract_json_object, strip_trailing_commas
+from apps.api.llm.json_utils import extract_json_object, normalize_json_like
 
 
 @pytest.mark.fast
@@ -25,6 +25,18 @@ from apps.api.llm.json_utils import extract_json_object, strip_trailing_commas
 )
 def test_extract_json_object_parses_llm_shapes(content: str) -> None:
     extracted = extract_json_object(content)
-    scrubbed = strip_trailing_commas(extracted)
+    scrubbed = normalize_json_like(extracted)
     data = json.loads(scrubbed)
     assert data["answer"] == "ok"
+
+
+@pytest.mark.fast
+def test_normalize_json_like_strips_plus_signed_numbers() -> None:
+    content = '```json\n{"delta_estimate": +1, "items": [+2, -3], "reasoning": "delta=+1"}\n```'
+    scrubbed = normalize_json_like(extract_json_object(content))
+    data = json.loads(scrubbed)
+    assert data == {
+        "delta_estimate": 1,
+        "items": [2, -3],
+        "reasoning": "delta=+1",
+    }

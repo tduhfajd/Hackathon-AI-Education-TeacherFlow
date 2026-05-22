@@ -55,21 +55,31 @@ def test_difficulty_judge_output_pass_consistent_with_delta_two() -> None:
 
 
 @pytest.mark.fast
-def test_difficulty_judge_output_rejects_pass_delta_mismatch_positive() -> None:
-    """pass=true with delta=+2 is a contradiction."""
-    with pytest.raises(ValidationError, match="contradicts delta_estimate"):
-        DifficultyJudgeOutput(
-            delta_estimate=2, pass_=True, score=5, reasoning="Заметно сложнее."
-        )
+def test_difficulty_judge_output_derives_pass_from_delta_positive() -> None:
+    """pass=true with delta=+2 is normalized to pass=false."""
+    out = DifficultyJudgeOutput.model_validate(
+        {
+            "delta_estimate": 2,
+            "pass": True,
+            "score": 5,
+            "reasoning": "Заметно сложнее.",
+        }
+    )
+    assert out.pass_ is False
 
 
 @pytest.mark.fast
-def test_difficulty_judge_output_rejects_pass_delta_mismatch_negative() -> None:
-    """pass=false with delta=0 is a contradiction."""
-    with pytest.raises(ValidationError, match="contradicts delta_estimate"):
-        DifficultyJudgeOutput(
-            delta_estimate=0, pass_=False, score=2, reasoning="Не подходит."
-        )
+def test_difficulty_judge_output_derives_pass_from_boundary_delta() -> None:
+    """pass=false with delta=+1 is normalized to pass=true."""
+    out = DifficultyJudgeOutput.model_validate(
+        {
+            "delta_estimate": 1,
+            "pass": False,
+            "score": 8,
+            "reasoning": "Немного сложнее.",
+        }
+    )
+    assert out.pass_ is True
 
 
 @pytest.mark.fast

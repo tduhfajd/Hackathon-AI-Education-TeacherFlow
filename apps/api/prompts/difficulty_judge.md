@@ -42,6 +42,8 @@ description: "DifficultyJudge prompt — compares a generated variant to the ref
    - `+2` — заметно сложнее
    - `+3` — намного сложнее (добавлены шаги, изменён Bloom-уровень в сторону analyze/evaluate)
 
+   В JSON используй числа без плюса: `1`, `2`, `3`, а не `+1`, `+2`, `+3`.
+
 2. **pass** (boolean) — `true`, если `abs(delta_estimate) ≤ 1` (вариант сопоставим по сложности); `false` иначе.
 
 3. **score** (int, 0-10) — оценка качества соответствия по сложности:

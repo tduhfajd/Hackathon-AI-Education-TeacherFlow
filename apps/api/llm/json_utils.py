@@ -1,8 +1,9 @@
 """JSON extraction helpers for LLM chat responses.
 
-Models sometimes wrap JSON in markdown fences or append commentary after the
-object. These helpers extract the first balanced `{...}` block and normalize
-trailing commas before `json.loads`.
+Models sometimes wrap JSON in markdown fences, append commentary after the
+object, or emit JavaScript-like numeric signs (`+1`). These helpers extract the
+first balanced `{...}` block and normalize the common almost-JSON shapes before
+`json.loads`.
 """
 
 from __future__ import annotations
@@ -70,3 +71,56 @@ def strip_trailing_commas(s: str) -> str:
                 continue
         out.append(c)
     return "".join(out)
+
+
+def strip_plus_signs_from_numbers(s: str) -> str:
+    """Turn JSON-adjacent `+1` numeric literals into valid JSON `1`.
+
+    JSON allows negative numeric literals but not an explicit plus sign. LLMs
+    often copy rubric notation such as `+1` into fields like `delta_estimate`.
+    This normalizer only touches plus signs outside strings when they appear
+    where a JSON value can start: after `:`, `,`, `[` or `{`.
+    """
+    out: list[str] = []
+    in_string = False
+    escape = False
+    last_significant = ""
+    i = 0
+    while i < len(s):
+        c = s[i]
+        if escape:
+            out.append(c)
+            escape = False
+            i += 1
+            continue
+        if c == "\\" and in_string:
+            out.append(c)
+            escape = True
+            i += 1
+            continue
+        if c == '"':
+            in_string = not in_string
+            out.append(c)
+            i += 1
+            continue
+        if in_string:
+            out.append(c)
+            i += 1
+            continue
+
+        if c == "+" and last_significant in {":", ",", "[", "{"}:
+            j = i + 1
+            if j < len(s) and (s[j].isdigit() or s[j] == "."):
+                i += 1
+                continue
+
+        out.append(c)
+        if c not in " \t\n\r":
+            last_significant = c
+        i += 1
+    return "".join(out)
+
+
+def normalize_json_like(s: str) -> str:
+    """Apply safe normalizations for common LLM JSON response mistakes."""
+    return strip_plus_signs_from_numbers(strip_trailing_commas(s))
