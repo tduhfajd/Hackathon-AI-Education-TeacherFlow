@@ -20,8 +20,24 @@ const CONFIG = {
     "h3",
     "blockquote",
     "a",
+    "table",
+    "thead",
+    "tbody",
+    "tr",
+    "th",
+    "td",
+    "img",
   ],
-  ALLOWED_ATTR: ["href", "title", "rel", "target"],
+  ALLOWED_ATTR: [
+    "href",
+    "title",
+    "rel",
+    "target",
+    "src",
+    "alt",
+    "colspan",
+    "rowspan",
+  ],
 };
 
 export function sanitizeHtml(html: string): string {

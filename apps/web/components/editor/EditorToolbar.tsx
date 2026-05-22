@@ -27,7 +27,64 @@ function ToolbarButton({ onClick, active, title, children }: ToolbarButtonProps)
   );
 }
 
+function promptHttpsUrl(label: string): string | null {
+  const raw = window.prompt(label);
+  if (raw === null) return null;
+  const url = raw.trim();
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      window.alert("Нужна ссылка http:// или https://");
+      return null;
+    }
+    return url;
+  } catch {
+    window.alert("Некорректная ссылка.");
+    return null;
+  }
+}
+
 export function EditorToolbar({ editor }: { editor: Editor }) {
+  const setLink = () => {
+    const previous = editor.getAttributes("link").href as string | undefined;
+    const raw = window.prompt(
+      previous
+        ? `Ссылка (сейчас: ${previous}). Пусто — убрать:`
+        : "Адрес ссылки (https://…):",
+    );
+    if (raw === null) return;
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      editor.chain().focus().extendMarkRange("link").unsetLink().run();
+      return;
+    }
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        window.alert("Нужна ссылка http:// или https://");
+        return;
+      }
+    } catch {
+      window.alert("Некорректная ссылка.");
+      return;
+    }
+    editor.chain().focus().extendMarkRange("link").setLink({ href: trimmed }).run();
+  };
+
+  const insertImage = () => {
+    const url = promptHttpsUrl("Адрес картинки (https://…):");
+    if (!url) return;
+    const alt =
+      window.prompt("Подпись к рисунку (для экспорта и ИИ, необязательно):") ??
+      "";
+    editor
+      .chain()
+      .focus()
+      .setImage({ src: url, alt: alt.trim() || undefined })
+      .run();
+  };
+
   return (
     <div className="flex flex-wrap items-center gap-0.5 border-b px-2 py-1.5">
       <ToolbarButton
@@ -75,6 +132,20 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
       >
         H2
       </ToolbarButton>
+      <ToolbarButton
+        onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
+        active={editor.isActive("heading", { level: 3 })}
+        title="Заголовок 3"
+      >
+        H3
+      </ToolbarButton>
+      <ToolbarButton
+        onClick={() => editor.chain().focus().toggleStrike().run()}
+        active={editor.isActive("strike")}
+        title="Зачёркнутый"
+      >
+        <span className="line-through">S</span>
+      </ToolbarButton>
 
       <div className="mx-1 h-4 w-px bg-border" />
 
@@ -108,6 +179,49 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
         title="Код"
       >
         `
+      </ToolbarButton>
+
+      <div className="mx-1 h-4 w-px bg-border" />
+
+      <ToolbarButton
+        onClick={setLink}
+        active={editor.isActive("link")}
+        title="Ссылка"
+      >
+        Ссыл
+      </ToolbarButton>
+      <ToolbarButton
+        onClick={() =>
+          editor
+            .chain()
+            .focus()
+            .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+            .run()
+        }
+        title="Вставить таблицу 3×3"
+      >
+        Таб
+      </ToolbarButton>
+      <ToolbarButton
+        onClick={() => editor.chain().focus().addRowAfter().run()}
+        title="Добавить строку в таблице"
+      >
+        +↵
+      </ToolbarButton>
+      <ToolbarButton
+        onClick={() => editor.chain().focus().addColumnAfter().run()}
+        title="Добавить столбец в таблице"
+      >
+        +|
+      </ToolbarButton>
+      <ToolbarButton
+        onClick={() => editor.chain().focus().deleteTable().run()}
+        title="Удалить таблицу"
+      >
+        ⊟
+      </ToolbarButton>
+      <ToolbarButton onClick={insertImage} title="Картинка по ссылке (https)">
+        Рис
       </ToolbarButton>
 
       <div className="flex-1" />

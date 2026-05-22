@@ -26,8 +26,20 @@ _ALLOWED_TAGS = [
     "h3",
     "blockquote",
     "a",
+    "table",
+    "thead",
+    "tbody",
+    "tr",
+    "th",
+    "td",
+    "img",
 ]
-_ALLOWED_ATTRS = {"a": ["href", "title", "rel", "target"]}
+_ALLOWED_ATTRS = {
+    "a": ["href", "title", "rel", "target"],
+    "img": ["src", "alt", "title"],
+    "th": ["colspan", "rowspan"],
+    "td": ["colspan", "rowspan"],
+}
 
 
 def sanitize_html(html: str) -> str:
@@ -36,6 +48,7 @@ def sanitize_html(html: str) -> str:
         html.strip(),
         tags=_ALLOWED_TAGS,
         attributes=_ALLOWED_ATTRS,
+        protocols=["http", "https"],
         strip=True,
     )
     return cleaned or "<p></p>"
@@ -51,7 +64,15 @@ def html_to_plain_text(html: str) -> str:
     """Best-effort plain text for LLM prompts and DOCX line export."""
     if not html.strip():
         return ""
-    s = re.sub(r"<br\s*/?>", "\n", html, flags=re.IGNORECASE)
+    s = re.sub(
+        r'<img[^>]*alt=["\']([^"\']*)["\'][^>]*>',
+        lambda m: f"\n[Изображение: {m.group(1)}]\n" if m.group(1).strip() else "\n[Изображение]\n",
+        html,
+        flags=re.IGNORECASE,
+    )
+    s = re.sub(r"<img[^>]*>", "\n[Изображение]\n", s, flags=re.IGNORECASE)
+    s = re.sub(r"</t[dh]>", "\t", s, flags=re.IGNORECASE)
+    s = re.sub(r"<br\s*/?>", "\n", s, flags=re.IGNORECASE)
     s = _BLOCK_BREAK.sub("\n", s)
     s = re.sub(r"<[^>]+>", "", s)
     s = unescape(s)

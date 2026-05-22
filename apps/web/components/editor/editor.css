@@ -57,3 +57,30 @@
   font-weight: 600;
   margin-bottom: 0.3rem;
 }
+
+.ProseMirror table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.5rem 0;
+  font-size: 0.875rem;
+}
+
+.ProseMirror th,
+.ProseMirror td {
+  border: 1px solid hsl(var(--border));
+  padding: 0.35rem 0.5rem;
+  vertical-align: top;
+  min-width: 3rem;
+}
+
+.ProseMirror th {
+  background: hsl(var(--muted) / 0.5);
+  font-weight: 600;
+}
+
+.ProseMirror img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.25rem;
+  margin: 0.25rem 0;
+}
