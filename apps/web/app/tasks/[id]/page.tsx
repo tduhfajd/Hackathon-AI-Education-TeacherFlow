@@ -16,6 +16,7 @@ import { EditableTaskTitle } from "@/components/tasks/editable-task-title";
 import { ExportDownloadMenu } from "@/components/variants/export-download-menu";
 import { VariantCard } from "@/components/variants/variant-card";
 import { VariantDiffView } from "@/components/variants/variant-diff-view";
+import { GenerationProgressRail } from "@/components/variants/generation-status";
 import { TrustStrip } from "@/components/variants/trust-strip";
 import { VerdictHeader } from "@/components/variants/verdict-header";
 import { useGenerationFlow } from "@/components/variants/use-generation-flow";
@@ -318,46 +319,21 @@ function GenerationStatus({
       </p>
     );
   }
-  if (state.kind === "starting") {
+  if (state.kind === "starting" || state.kind === "polling") {
     return (
-      <div className="flex items-center gap-3 rounded-md bg-muted/40 px-4 py-3 text-sm">
-        <ProductIcon
-          name="loader"
-          size="sm"
-          className="animate-spin text-primary"
-        />
-        <span>Запускаем генерацию…</span>
-      </div>
-    );
-  }
-  if (state.kind === "polling") {
-    return (
-      <div className="space-y-2 rounded-md bg-muted/40 px-4 py-3 text-sm">
-        <div className="flex items-center gap-3">
-          <ProductIcon
-            name="loader"
-            size="sm"
-            className="animate-spin text-primary"
-          />
-          <span className="font-medium">
-            {state.currentStep ?? `Генерация: ${state.job?.status ?? "queued"}`}
-          </span>
-        </div>
-        {state.completedSteps.length > 0 && (
-          <ul className="space-y-1 pl-5 text-xs text-muted-foreground">
-            {state.completedSteps.map((step) => (
-              <li key={step} className="flex items-center gap-2">
-                <ProductIcon
-                  name="circle-check"
-                  size="xs"
-                  className="text-emerald-600"
-                />
-                <span>{step}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      <GenerationProgressRail
+        currentStepKey={
+          state.kind === "polling" ? state.currentStepKey : "analyze"
+        }
+        currentStep={
+          state.kind === "polling"
+            ? state.currentStep
+            : "Запускаем генерацию…"
+        }
+        completedStepKeys={
+          state.kind === "polling" ? state.completedStepKeys : []
+        }
+      />
     );
   }
   return null;
