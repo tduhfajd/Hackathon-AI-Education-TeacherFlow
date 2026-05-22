@@ -8,7 +8,10 @@ import { TaskContentView } from "@/components/tasks/task-content-view";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { JudgeBadges } from "@/components/variants/judge-badges";
-import { variantNeedsAttention } from "@/lib/variant-attention";
+import {
+  formatFailingAxesSummary,
+  variantNeedsAttention,
+} from "@/lib/variant-attention";
 import { RefineModal } from "@/components/variants/refine-modal";
 import { downloadExportFile } from "@/lib/export-download";
 import { variantSets, type VariantPayload } from "@/lib/api-client";
@@ -43,6 +46,8 @@ export function VariantCard({
 
   const judges = variant.judge_results_json;
   const needsAttention = variantNeedsAttention(judges);
+  const attentionSummary =
+    judges && needsAttention ? formatFailingAxesSummary(judges) : null;
 
   React.useEffect(() => {
     setEditContent(variant.content);
@@ -225,6 +230,11 @@ export function VariantCard({
 
         {judges && (
           <div className="space-y-3 border-t pt-3">
+            {attentionSummary ? (
+              <p className="text-sm font-medium text-amber-900">
+                {attentionSummary}
+              </p>
+            ) : null}
             <JudgeBadges judges={judges} />
 
             {judges.reasons.length > 0 && (

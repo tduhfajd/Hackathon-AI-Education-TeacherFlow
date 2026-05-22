@@ -37,3 +37,26 @@ export function formatAttentionHint(
   const list = nums.map((n) => `№${n}`).join(", ");
   return `Карточки ${list} ниже с жёлтой рамкой. ${badges}`;
 }
+
+/** One-line scan summary of axes that failed (FINDING-004 / design-review). */
+export function formatFailingAxesSummary(
+  judges: VariantJudgeResults,
+): string | null {
+  const parts: string[] = [];
+  if (!judges.structural.pass) {
+    parts.push(`структура ${judges.structural.score}/10`);
+  }
+  if (!judges.difficulty.pass) {
+    const d = judges.difficulty.delta_estimate;
+    const sign = d > 0 ? "+" : d < 0 ? "" : "±";
+    parts.push(`сложность ${sign}${d}`);
+  }
+  if (!judges.semantic.pass) {
+    parts.push(`уникальность ${judges.semantic.score}/10`);
+  }
+  if (parts.length > 0) {
+    return `Почему: ${parts.join(", ")}`;
+  }
+  const firstReason = judges.reasons.find((r) => r.trim());
+  return firstReason ?? null;
+}
