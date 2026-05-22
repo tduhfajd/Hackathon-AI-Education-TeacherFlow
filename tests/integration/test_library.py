@@ -109,3 +109,39 @@ async def test_library_pin_orders_pinned_first(client: AsyncClient) -> None:
     items = list_r.json()
     assert items[0]["id"] == task_b
     assert items[0]["pinned"] is True
+
+
+async def test_library_filter_subject_and_tag(client: AsyncClient) -> None:
+    token = await _signup(client, "filt@example.com")
+    headers = await _auth(token)
+
+    await client.post(
+        "/tasks",
+        headers=headers,
+        json={
+            "title": "Дроби",
+            "subject": "math",
+            "original_text": "a",
+            "tags": ["дроби", "5 класс"],
+        },
+    )
+    await client.post(
+        "/tasks",
+        headers=headers,
+        json={
+            "title": "Reading",
+            "subject": "english",
+            "original_text": "b",
+            "tags": ["A2"],
+        },
+    )
+
+    math_r = await client.get("/library?subject=math", headers=headers)
+    assert math_r.status_code == 200
+    assert len(math_r.json()) == 1
+    assert math_r.json()[0]["subject"] == "math"
+
+    tag_r = await client.get("/library?tag=дроби", headers=headers)
+    assert tag_r.status_code == 200
+    assert len(tag_r.json()) == 1
+    assert "дроби" in tag_r.json()[0]["tags"]

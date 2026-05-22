@@ -359,3 +359,29 @@ def test_image_mime_types_in_supported() -> None:
     from apps.api.pipeline.parser import SUPPORTED_MIME_TYPES
     assert SUPPORTED_MIME_TYPES["image/jpeg"] == "img"
     assert SUPPORTED_MIME_TYPES["image/png"] == "img"
+
+
+PPTX_MIME = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+
+
+def _make_pptx(text: str) -> bytes:
+    from pptx import Presentation
+    from pptx.util import Inches
+
+    prs = Presentation()
+    slide = prs.slides.add_slide(prs.slide_layouts[6])
+    box = slide.shapes.add_textbox(Inches(0.5), Inches(0.5), Inches(4), Inches(1))
+    box.text_frame.text = text
+    buf = BytesIO()
+    prs.save(buf)
+    return buf.getvalue()
+
+
+@pytest.mark.fast
+def test_parse_pptx_extracts_slide_text() -> None:
+    pytest.importorskip("pptx")
+    data = _make_pptx("Задача на дроби")
+    doc = parse(data, PPTX_MIME)
+    assert doc.source_type == "pptx"
+    assert "дроби" in doc.text
+    assert doc.page_count == 1

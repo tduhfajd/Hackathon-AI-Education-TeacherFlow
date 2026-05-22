@@ -37,6 +37,7 @@ from apps.api.pipeline.judges import (
     semantic_judge,
     structural_judge,
 )
+from apps.api.pipeline.semantic_preferences import apply_semantic_preferences
 from apps.api.pipeline.schemas import (
     AnalyzerOutput,
     DifficultyJudgeOutput,
@@ -89,8 +90,11 @@ def run_pipeline(
     fixture_id: str,
     request_id: str | None = None,
     variation_types: list[str] | None = None,
+    locked_fragments: list[str] | None = None,
+    number_range: dict | None = None,
     cached_profile: dict | None = None,
     quality_mode: QualityMode = "full",
+    require_unique_answers: bool = True,
     on_step: StepCallback | None = None,
     on_variants_draft: VariantsDraftCallback | None = None,
 ) -> PipelineResult:
@@ -126,6 +130,8 @@ def run_pipeline(
             fixture_id=fixture_id,
             request_id=request_id,
             variation_types=variation_types,
+            locked_fragments=locked_fragments,
+            number_range=number_range,
         )
     else:
         generation_path = "template_numbers"
@@ -156,6 +162,10 @@ def run_pipeline(
                     quality_mode=quality_mode,
                 )
             )
+            semantic_result = apply_semantic_preferences(
+                semantic_result,
+                require_unique_answers=require_unique_answers,
+            )
         else:
             assert last_changed_idxs is not None
             assert difficulty_results is not None
@@ -174,6 +184,10 @@ def run_pipeline(
                     prior_difficulty=difficulty_results,
                     prior_sources=judge_sources,
                 )
+            )
+            semantic_result = apply_semantic_preferences(
+                semantic_result,
+                require_unique_answers=require_unique_answers,
             )
 
         is_repair_attempt = repair_attempts >= MAX_REPAIR_RETRIES
@@ -222,6 +236,8 @@ def run_pipeline(
             fixture_id=fixture_id,
             request_id=request_id,
             variation_types=variation_types,
+            locked_fragments=locked_fragments,
+            number_range=number_range,
         )
 
     metrics = get_llm_metrics()
@@ -269,6 +285,8 @@ def _surgical_repair(
     fixture_id: str,
     request_id: str | None,
     variation_types: list[str] | None,
+    locked_fragments: list[str] | None = None,
+    number_range: dict | None = None,
 ) -> tuple[GeneratorOutput, set[int]]:
     """Regenerate variants flagged ``repair`` (plan P1-B).
 
@@ -298,6 +316,8 @@ def _surgical_repair(
             request_id=request_id,
             repair_notes=notes,
             variation_types=variation_types,
+            locked_fragments=locked_fragments,
+            number_range=number_range,
         )
         return out, {v.idx for v in out.variants}
 
@@ -312,6 +332,8 @@ def _surgical_repair(
             request_id=request_id,
             repair_notes=notes,
             variation_types=variation_types,
+            locked_fragments=locked_fragments,
+            number_range=number_range,
         )
 
     ordered = [by_idx[i] for i in sorted(by_idx)]
@@ -336,6 +358,9 @@ def run_single_regenerate(
     target_idx: int,
     fixture_id: str,
     request_id: str | None = None,
+    variation_types: list[str] | None = None,
+    locked_fragments: list[str] | None = None,
+    number_range: dict | None = None,
     on_step: StepCallback | None = None,
 ) -> SingleRegenerateResult:
     """Regenerate one variant and re-run judges on the updated set."""
@@ -351,6 +376,9 @@ def run_single_regenerate(
         variant_idx=target_idx,
         fixture_id=fixture_id,
         request_id=request_id,
+        variation_types=variation_types,
+        locked_fragments=locked_fragments,
+        number_range=number_range,
     )
 
     updated_variants = [

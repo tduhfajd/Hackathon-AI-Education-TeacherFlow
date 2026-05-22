@@ -206,7 +206,7 @@ async def test_run_job_happy_path_persists_variants(
     monkeypatch.setattr(job_runner, "run_pipeline", fake_pipeline)
 
     await job_runner.run_job(
-        variant_set_id=vs_id, job_id=job_id, task_id=task_id,
+        variant_set_id=vs_id, job_id=job_id, task_id=task_id, user_id=1,
         task_text="x", expected_answer="", n_variants=3,
         fixture_id="m01", request_id="req-1",
     )
@@ -243,7 +243,7 @@ async def test_run_job_llm_error_marks_failed(
     monkeypatch.setattr(job_runner, "run_pipeline", fake_pipeline)
 
     await job_runner.run_job(
-        variant_set_id=vs_id, job_id=job_id, task_id=task_id,
+        variant_set_id=vs_id, job_id=job_id, task_id=task_id, user_id=1,
         task_text="x", expected_answer="", n_variants=3,
         fixture_id="m01", request_id="req-2",
     )
@@ -323,7 +323,7 @@ async def test_run_job_missing_cassette_surfaces_actionable_error(
     monkeypatch.setattr(job_runner, "run_pipeline", fake_pipeline)
 
     await job_runner.run_job(
-        variant_set_id=vs_id, job_id=job_id, task_id=task_id,
+        variant_set_id=vs_id, job_id=job_id, task_id=task_id, user_id=1,
         task_text="реши уравнение 2x+5=15", expected_answer="x=5",
         n_variants=3, fixture_id="user-99999", request_id=f"req-{scenario_id}",
     )
@@ -364,7 +364,7 @@ async def test_run_job_timeout_marks_failed(
     monkeypatch.setattr(job_runner, "run_pipeline", slow_pipeline)
 
     await job_runner.run_job(
-        variant_set_id=vs_id, job_id=job_id, task_id=task_id,
+        variant_set_id=vs_id, job_id=job_id, task_id=task_id, user_id=1,
         task_text="x", expected_answer="", n_variants=3,
         fixture_id="m01", request_id="req-3",
     )
@@ -395,7 +395,7 @@ async def test_run_job_partial_when_needs_review(
     monkeypatch.setattr(job_runner, "run_pipeline", lambda **_: result)
 
     await job_runner.run_job(
-        variant_set_id=vs_id, job_id=job_id, task_id=task_id,
+        variant_set_id=vs_id, job_id=job_id, task_id=task_id, user_id=1,
         task_text="x", expected_answer="", n_variants=3,
         fixture_id="m01",
     )

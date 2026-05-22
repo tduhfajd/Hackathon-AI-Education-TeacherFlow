@@ -33,6 +33,7 @@ SUPPORTED_MIME_TYPES: dict[str, str] = {
     "text/plain": "text",
     "application/pdf": "pdf",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
     "image/jpeg": "img",
     "image/png": "img",
 }
@@ -61,7 +62,7 @@ class ParsedDoc(BaseModel):
     """
 
     text: str = Field(..., description="Normalized text, ready for analyzer.")
-    source_type: str = Field(..., description="One of: text, pdf, docx, img.")
+    source_type: str = Field(..., description="One of: text, pdf, docx, pptx, img.")
     char_count: int = Field(..., ge=0)
     page_count: int | None = Field(
         None, description="Page count for PDFs; None for txt/docx (no inherent paging)."
@@ -100,6 +101,26 @@ def _parse_pdf(data: bytes) -> tuple[str, int | None]:
     # extract_text() can return None for image-only pages; treat as empty.
     text = "\n\n".join((p.extract_text() or "") for p in pages)
     return text, len(pages)
+
+
+def _parse_pptx(data: bytes) -> tuple[str, int | None]:
+    import zipfile
+
+    from pptx import Presentation
+    from pptx.exc import PackageNotFoundError
+
+    try:
+        prs = Presentation(io.BytesIO(data))
+    except (PackageNotFoundError, zipfile.BadZipFile, OSError, ValueError) as exc:
+        raise ParserError(f"corrupt PPTX: {exc}") from exc
+
+    chunks: list[str] = []
+    for slide in prs.slides:
+        for shape in slide.shapes:
+            text = getattr(shape, "text", None)
+            if text and text.strip():
+                chunks.append(text.strip())
+    return "\n\n".join(chunks), len(prs.slides)
 
 
 def _parse_docx(data: bytes) -> tuple[str, int | None]:
@@ -212,6 +233,7 @@ _DISPATCH = {
     "text/plain": _parse_txt,
     "application/pdf": _parse_pdf,
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document": _parse_docx,
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": _parse_pptx,
     "image/jpeg": _parse_jpeg,
     "image/png": _parse_png,
 }

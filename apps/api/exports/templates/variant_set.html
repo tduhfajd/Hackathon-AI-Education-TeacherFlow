@@ -96,6 +96,18 @@
       margin-bottom: 5mm;
     }
 
+    .difficulty-badge {
+      display: inline-block;
+      margin-left: 4mm;
+      padding: 0.5mm 2.5mm;
+      border-radius: 2mm;
+      font-size: 9pt;
+      font-weight: normal;
+      background: #dbeafe;
+      color: #1e3a5f;
+      vertical-align: middle;
+    }
+
     .content ol.task-items {
       margin: 0;
       padding-left: 7mm;
@@ -165,7 +177,12 @@
         </div>
         <div class="row">
           <span>Дата: <span class="line" style="min-width: 30mm">&nbsp;</span></span>
-          <span><strong>Вариант {{ v.idx }}</strong></span>
+          <span>
+            <strong>Вариант {{ v.idx }}</strong>
+            {% if v.difficulty_label %}
+            <span class="difficulty-badge" title="Отклонение сложности от эталона">{{ v.difficulty_label }}</span>
+            {% endif %}
+          </span>
         </div>
       </div>
       <div class="variant-header">Задания</div>
@@ -180,7 +197,12 @@
     <main>
       {% for v in variants %}
       <section class="variant variant-compact">
-        <div class="variant-header">Вариант {{ v.idx }}</div>
+        <div class="variant-header">
+          Вариант {{ v.idx }}
+          {% if v.difficulty_label %}
+          <span class="difficulty-badge" title="Отклонение сложности от эталона">{{ v.difficulty_label }}</span>
+          {% endif %}
+        </div>
         <div class="content">{{ v.content_html | safe }}</div>
       </section>
       {% endfor %}

@@ -268,6 +268,9 @@ async def _persist_success(
     job_id: int,
     result: PipelineResult,
     elapsed_ms: int,
+    *,
+    user_id: int,
+    task_id: int,
 ) -> None:
     """Write profile + variants + verdicts; mark job ok and set set.status.
 
@@ -331,6 +334,22 @@ async def _persist_success(
             llm_calls_skipped=result.llm_calls_skipped,
         )
     )
+    from apps.api.db.events import record_modification_event
+
+    keep_count = sum(1 for d in result.decisions if d.decision in ("keep", "warn"))
+    await record_modification_event(
+        session,
+        user_id=user_id,
+        event_type="generation_completed",
+        task_id=task_id,
+        variant_set_id=variant_set_id,
+        detail={
+            "status": set_status,
+            "n_variants": len(result.variants.variants),
+            "keep_rate": round(keep_count / max(len(result.decisions), 1), 3),
+            "llm_calls_total": result.llm_calls_total,
+        },
+    )
     await session.commit()
 
 
@@ -339,6 +358,7 @@ async def run_job(
     variant_set_id: int,
     job_id: int,
     task_id: int,
+    user_id: int,
     task_text: str,
     expected_answer: str,
     n_variants: int,
@@ -359,9 +379,11 @@ async def run_job(
         vs_row = (await session.execute(
             select(VariantSet).where(VariantSet.id == variant_set_id)
         )).scalar_one()
-        variation_types = normalize_variation_types(
-            (vs_row.params_json or {}).get("variation_types")
-        )
+        params = vs_row.params_json or {}
+        variation_types = normalize_variation_types(params.get("variation_types"))
+        require_unique_answers = bool(params.get("require_unique_answers", True))
+        locked_fragments = params.get("locked_fragments") or []
+        number_range = params.get("number_range")
         on_step = _make_step_callback(job_id)
         on_variants_draft = _make_draft_callback(variant_set_id, job_id)
         started = time.monotonic()
@@ -376,6 +398,9 @@ async def run_job(
                         fixture_id=fixture_id,
                         request_id=request_id,
                         variation_types=variation_types,
+                        locked_fragments=locked_fragments,
+                        number_range=number_range,
+                        require_unique_answers=require_unique_answers,
                         cached_profile=cached_profile,
                         quality_mode=quality_mode,  # type: ignore[arg-type]
                         on_step=on_step,
@@ -421,7 +446,15 @@ async def run_job(
                 .values(analyzed_json=result.profile.model_dump())
             )
         await _mark_step(job_id, "save")
-        await _persist_success(session, variant_set_id, job_id, result, elapsed_ms)
+        await _persist_success(
+            session,
+            variant_set_id,
+            job_id,
+            result,
+            elapsed_ms,
+            user_id=user_id,
+            task_id=task_id,
+        )
 
 
 def spawn_job(app: FastAPI, **kwargs) -> asyncio.Task:
@@ -519,6 +552,7 @@ async def run_regenerate_job(
             ]
         )
 
+        regen_params = vs_row.params_json or {}
         on_step = _make_step_callback(job_id)
         started = time.monotonic()
         try:
@@ -533,6 +567,11 @@ async def run_regenerate_job(
                         target_idx=target_idx,
                         fixture_id=fixture_id,
                         request_id=request_id,
+                        variation_types=normalize_variation_types(
+                            regen_params.get("variation_types")
+                        ),
+                        locked_fragments=regen_params.get("locked_fragments") or [],
+                        number_range=regen_params.get("number_range"),
                         on_step=on_step,
                     ),
                     timeout=WALLCLOCK_SECONDS,

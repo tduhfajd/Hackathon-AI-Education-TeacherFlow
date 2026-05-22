@@ -24,4 +24,19 @@ export const VARIATION_STRATEGIES: Record<VariationType, VariationStrategyMeta> 
     hint: "Перефразировать формулировку, сохранить смысл и термины",
     icon: "replace",
   },
+  order: {
+    label: "Порядок условий",
+    hint: "Те же смысловые блоки, другая последовательность в тексте",
+    icon: "layout-grid",
+  },
+  units_names: {
+    label: "Имена и единицы",
+    hint: "Другие имена, предметы, единицы измерения — структура та же",
+    icon: "user-round",
+  },
+  step_reorder: {
+    label: "Порядок шагов",
+    hint: "Переупорядочить шаги в формулировке без новых действий",
+    icon: "git-compare",
+  },
 };

@@ -3,10 +3,7 @@
 import * as React from "react";
 
 import { ProductIcon } from "@/components/icons/product-icon";
-import {
-  DEFAULT_VARIATION_TYPES,
-  type VariationType,
-} from "@/lib/api-client";
+import { ALL_VARIATION_TYPES, type VariationType } from "@/lib/api-client";
 import { VARIATION_STRATEGIES } from "@/lib/variation-strategies";
 import { cn } from "@/lib/utils";
 
@@ -42,7 +39,7 @@ export function VariationStrategyPicker({ value, onChange, disabled }: Props) {
         role="group"
         aria-label="Стратегии вариации"
       >
-        {DEFAULT_VARIATION_TYPES.map((type) => {
+        {ALL_VARIATION_TYPES.map((type) => {
           const meta = VARIATION_STRATEGIES[type];
           const selected = value.includes(type);
           return (

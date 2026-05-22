@@ -34,7 +34,11 @@ def render_variant_set_docx(payload: dict) -> bytes:
                 "Фамилия, имя: _________________________   "
                 "Класс: _________   Дата: __________"
             )
-        doc.add_heading(f"Вариант {variant['idx']}", level=1)
+        header = f"Вариант {variant['idx']}"
+        diff_label = variant.get("difficulty_label")
+        if diff_label:
+            header = f"{header} ({diff_label})"
+        doc.add_heading(header, level=1)
         for line in variant["content"].splitlines():
             stripped = line.strip()
             if stripped:

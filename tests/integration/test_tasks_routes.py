@@ -298,6 +298,49 @@ async def test_delete_task_returns_204(client: AsyncClient) -> None:
     assert r2.status_code == 404
 
 
+async def test_analyze_task_returns_profile_and_caches(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("LLM_BACKEND", "fake")
+    token = await _signup(client, "analyze@example.com")
+    cr = await client.post(
+        "/tasks",
+        headers=await _auth(token),
+        json={
+            "title": "Дроби",
+            "subject": "math",
+            "original_text": "Найдите 3/8 от числа 56.",
+        },
+    )
+    task_id = cr.json()["id"]
+
+    r = await client.post(
+        f"/tasks/{task_id}/analyze",
+        headers=await _auth(token),
+        json={"fixture_id": "m01"},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["cache_hit"] is False
+    profile = body["analyzed_profile"]
+    assert profile["subject"] == "math"
+    assert profile["invariants"]
+    assert body["analyzed_profile"]["steps"] >= 1
+
+    r2 = await client.get(f"/tasks/{task_id}", headers=await _auth(token))
+    assert r2.status_code == 200
+    assert r2.json()["analyzed_profile"] is not None
+    assert r2.json()["analyzed_profile"]["subject"] == "math"
+
+    r3 = await client.post(
+        f"/tasks/{task_id}/analyze",
+        headers=await _auth(token),
+        json={"fixture_id": "m01"},
+    )
+    assert r3.status_code == 200
+    assert r3.json()["cache_hit"] is True
+
+
 async def test_delete_task_cross_user_404(client: AsyncClient) -> None:
     t1 = await _signup(client, "downer@example.com")
     t2 = await _signup(client, "dstranger@example.com")

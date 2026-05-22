@@ -116,7 +116,7 @@ export const auth = {
 };
 
 export type Subject = "math" | "english";
-export type SourceType = "text" | "pdf" | "docx" | "img";
+export type SourceType = "text" | "pdf" | "docx" | "pptx" | "img";
 
 export interface Task {
   id: number;
@@ -128,6 +128,13 @@ export interface Task {
   tags: string[];
   pinned: boolean;
   created_at: string;
+  /** Cached AnalyzerOutput from POST /tasks/{id}/analyze or last generation. */
+  analyzed_profile?: Record<string, unknown> | null;
+}
+
+export interface AnalyzeTaskResponse {
+  analyzed_profile: Record<string, unknown>;
+  cache_hit: boolean;
 }
 
 export interface CreateTaskRequest {
@@ -148,10 +155,14 @@ export interface PatchTaskRequest {
 export const tasks = {
   list: () => apiGet<Task[]>("/tasks"),
   get: (id: number) => apiGet<Task>(`/tasks/${id}`),
+  analyze: (id: number, body?: { fixture_id?: string }) =>
+    apiPost<AnalyzeTaskResponse>(`/tasks/${id}/analyze`, body ?? {}),
   create: (body: CreateTaskRequest) => apiPost<Task>("/tasks", body),
   update: (id: number, body: PatchTaskRequest) =>
     apiPatch<Task>(`/tasks/${id}`, body),
   delete: (id: number) => apiDelete<void>(`/tasks/${id}`),
+  modificationEvents: (id: number, limit = 50) =>
+    apiGet<ModificationEvent[]>(`/tasks/${id}/modification_events?limit=${limit}`),
   upload: async (file: File, title: string, subject: Subject): Promise<Task> => {
     const form = new FormData();
     form.append("file", file);
@@ -312,13 +323,34 @@ export interface VariantSet {
   latest_job: LatestJob | null;
 }
 
-export type VariationType = "numbers" | "context" | "synonyms";
+export type VariationType =
+  | "numbers"
+  | "context"
+  | "synonyms"
+  | "order"
+  | "units_names"
+  | "step_reorder";
 
 export const DEFAULT_VARIATION_TYPES: VariationType[] = [
   "numbers",
   "context",
   "synonyms",
 ];
+
+export const ALL_VARIATION_TYPES: VariationType[] = [
+  ...DEFAULT_VARIATION_TYPES,
+  "order",
+  "units_names",
+  "step_reorder",
+];
+
+export type NumberRangeKind = "int" | "decimal" | "fraction";
+
+export interface NumberRangeParams {
+  kind?: NumberRangeKind;
+  min?: number;
+  max?: number;
+}
 
 export type QualityMode = "fast" | "full";
 
@@ -330,6 +362,10 @@ export interface CreateVariantSetRequest {
   /** Preferred: top-level field merged into params_json on the server. */
   variation_types?: VariationType[];
   quality_mode?: QualityMode;
+  /** When false, answer collisions do not trigger semantic repair (§3.3.4). */
+  require_unique_answers?: boolean;
+  locked_fragments?: string[];
+  number_range?: NumberRangeParams | null;
   params?: Record<string, unknown>;
 }
 
@@ -361,6 +397,29 @@ export interface RegenerateResponse {
   status: "queued";
 }
 
+export interface ModificationEvent {
+  id: number;
+  event_type: string;
+  task_id: number | null;
+  variant_set_id: number | null;
+  variant_id: number | null;
+  detail: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface StatsSummary {
+  tasks_count: number;
+  variant_sets_count: number;
+  generations_completed: number;
+  exports_count: number;
+  avg_keep_rate: number | null;
+  total_llm_calls: number;
+}
+
+export const stats = {
+  summary: () => apiGet<StatsSummary>("/stats/summary"),
+};
+
 export const variantSets = {
   create: (body: CreateVariantSetRequest) =>
     apiPost<CreateVariantSetResponse>("/variant_sets", body),
@@ -370,6 +429,11 @@ export const variantSets = {
   regenerate: (variantSetId: number, variantIdx: number) =>
     apiPost<RegenerateResponse>(
       `/variant_sets/${variantSetId}/variants/${variantIdx}/regenerate`
+    ),
+  rollback: (variantSetId: number, variantIdx: number, eventId: number) =>
+    apiPost<VariantPayload>(
+      `/variant_sets/${variantSetId}/variants/${variantIdx}/rollback`,
+      { event_id: eventId }
     ),
   patchContent: (
     variantSetId: number,
@@ -454,10 +518,20 @@ export const share = {
   getPublic: (slug: string) => apiGet<PublicShare>(`/share/${slug}`),
 };
 
+export interface LibraryListParams {
+  q?: string;
+  subject?: string;
+  tag?: string;
+}
+
 export const library = {
-  list: (q?: string) => {
-    const qs = q ? `?q=${encodeURIComponent(q)}` : "";
-    return apiGet<Task[]>(`/library${qs}`);
+  list: (params?: LibraryListParams) => {
+    const search = new URLSearchParams();
+    if (params?.q?.trim()) search.set("q", params.q.trim());
+    if (params?.subject?.trim()) search.set("subject", params.subject.trim());
+    if (params?.tag?.trim()) search.set("tag", params.tag.trim());
+    const qs = search.toString();
+    return apiGet<Task[]>(`/library${qs ? `?${qs}` : ""}`);
   },
   setPinned: (taskId: number, pinned: boolean) =>
     apiPatch<Task>(`/library/${taskId}/pin`, { pinned }),

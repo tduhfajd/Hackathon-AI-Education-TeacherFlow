@@ -26,8 +26,22 @@ def _fake_set() -> tuple[Task, VariantSet]:
         status="ok",
     )
     vs.variants = [
-        Variant(variant_set_id=10, idx=0, content="A1"),
-        Variant(variant_set_id=10, idx=1, content="B2"),
+        Variant(
+            variant_set_id=10,
+            idx=0,
+            content="A1",
+            judge_results_json={
+                "difficulty": {"delta_estimate": 0, "pass": True},
+            },
+        ),
+        Variant(
+            variant_set_id=10,
+            idx=1,
+            content="B2",
+            judge_results_json={
+                "difficulty": {"delta_estimate": 1, "pass": True},
+            },
+        ),
     ]
     return task, vs
 
@@ -50,3 +64,11 @@ def test_answers_only_keeps_all_variants_for_answer_block() -> None:
     )
     assert payload["answers_only"] is True
     assert len(payload["variants"]) == 2
+
+
+@pytest.mark.fast
+def test_export_payload_includes_difficulty_label() -> None:
+    task, vs = _fake_set()
+    payload = build_variant_set_export_payload(task, vs)
+    assert payload["variants"][0]["difficulty_label"] == "Δ 0"
+    assert payload["variants"][1]["difficulty_label"] == "Δ +1"

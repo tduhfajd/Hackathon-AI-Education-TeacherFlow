@@ -1,8 +1,8 @@
 ---
-version: "1.4"
-last_updated: "2026-05-22"
+version: "1.5"
+last_updated: "2026-05-21"
 target_subjects: ["math", "english"]
-description: "Generator prompt — produces N variants with per-variant difficulty profile snapshots (plan P2)."
+description: "Generator prompt — N variants, per-variant profiles, locked fragments, number range."
 ---
 
 Ты — эксперт по созданию учебных заданий. Твоя задача: сгенерировать **N вариантов** одного и того же задания, сохраняющих **дидактическую цель** и **профиль сложности** оригинала, но имеющих **разные числовые/текстовые параметры** (чтобы ученик не мог списать ответ).
@@ -23,6 +23,12 @@ description: "Generator prompt — produces N variants with per-variant difficul
 
 **Стратегии вариации (выбор учителя):**
 {variation_types}
+
+**Зафиксированные фрагменты условия (нельзя менять):**
+{locked_fragments}
+
+**Диапазон чисел (если задан учителем):**
+{number_range}
 
 **Обратная связь от проверки (repair):**
 ```

@@ -30,6 +30,8 @@ async def list_library(
     user: Annotated[User, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_session)],
     q: Annotated[str | None, Query(max_length=200)] = None,
+    subject: Annotated[str | None, Query(max_length=50)] = None,
+    tag: Annotated[str | None, Query(max_length=100)] = None,
 ) -> list[TaskResponse]:
     stmt = (
         select(Task)
@@ -38,10 +40,20 @@ async def list_library(
     )
     result = await session.execute(stmt)
     tasks = list(result.scalars().all())
+    if subject and subject.strip():
+        subj = subject.strip().lower()
+        tasks = [t for t in tasks if t.subject == subj]
+    if tag and tag.strip():
+        needle = tag.strip().casefold()
+        tasks = [
+            t
+            for t in tasks
+            if any(needle in tg.casefold() for tg in (t.tags or []))
+        ]
     if q and q.strip():
         needle = q.strip().casefold()
         tasks = [t for t in tasks if needle in t.title.casefold()]
-    return [TaskResponse.model_validate(t) for t in tasks]
+    return [TaskResponse.from_task(t) for t in tasks]
 
 
 @router.patch("/{task_id}/pin", response_model=TaskResponse)
@@ -55,4 +67,4 @@ async def set_task_pinned(
     task.pinned = body.pinned
     await session.commit()
     await session.refresh(task)
-    return TaskResponse.model_validate(task)
+    return TaskResponse.from_task(task)

@@ -25,7 +25,18 @@ from fastapi.middleware.cors import CORSMiddleware
 from apps.api.config import get_settings
 from apps.api.middleware import RequestIDMiddleware
 from apps.api.ratelimit import RateLimitMiddleware
-from apps.api.routes import auth, exports, health, jobs, library, media, share, tasks, variants
+from apps.api.routes import (
+    auth,
+    exports,
+    health,
+    jobs,
+    library,
+    media,
+    share,
+    stats,
+    tasks,
+    variants,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -82,6 +93,7 @@ def create_app() -> FastAPI:
     app.include_router(share.router)
     app.include_router(library.router)
     app.include_router(media.router)
+    app.include_router(stats.router)
 
     return app
 

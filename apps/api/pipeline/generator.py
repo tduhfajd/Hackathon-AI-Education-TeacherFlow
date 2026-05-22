@@ -22,6 +22,12 @@ from pathlib import Path
 from apps.api.llm.base import LLMError
 from apps.api.llm.gigachat_client import GigaChatClient
 from apps.api.llm.recorded_client import RecordedLLMClient
+from apps.api.pipeline.generation_params import (
+    format_locked_fragments_for_prompt,
+    format_number_range_for_prompt,
+    normalize_locked_fragments,
+    normalize_number_range,
+)
 from apps.api.pipeline.variation_types import (
     format_variation_types_for_prompt,
     normalize_variation_types,
@@ -83,8 +89,12 @@ def _generator_variables(
     n_variants: int,
     repair_notes: str | None,
     variation_types: list[str] | None,
+    locked_fragments: list[str] | None = None,
+    number_range: dict | None = None,
 ) -> dict[str, str]:
     types = normalize_variation_types(variation_types)
+    fragments = normalize_locked_fragments(locked_fragments)
+    nr = normalize_number_range(number_range)
     return {
         "task_text": task_text,
         "expected_answer": expected_answer,
@@ -92,6 +102,8 @@ def _generator_variables(
         "n_variants": str(n_variants),
         "repair_notes": repair_notes if repair_notes is not None else _NO_REPAIR_NOTES,
         "variation_types": format_variation_types_for_prompt(types),
+        "locked_fragments": format_locked_fragments_for_prompt(fragments),
+        "number_range": format_number_range_for_prompt(nr),
     }
 
 
@@ -105,6 +117,8 @@ def generate(
     request_id: str | None = None,
     repair_notes: str | None = None,
     variation_types: list[str] | None = None,
+    locked_fragments: list[str] | None = None,
+    number_range: dict | None = None,
 ) -> GeneratorOutput:
     """Generate `n_variants` variants of `task_text` preserving `profile`.
 
@@ -158,6 +172,8 @@ def generate(
                 n_variants=n_variants,
                 repair_notes=repair_notes,
                 variation_types=variation_types,
+                locked_fragments=locked_fragments,
+                number_range=number_range,
             ),
         )
 
@@ -186,6 +202,8 @@ def generate_single(
     request_id: str | None = None,
     repair_notes: str | None = None,
     variation_types: list[str] | None = None,
+    locked_fragments: list[str] | None = None,
+    number_range: dict | None = None,
 ) -> GeneratedVariant:
     """Generate exactly one replacement variant at `variant_idx`.
 
@@ -233,6 +251,8 @@ def generate_single(
                 n_variants=1,
                 repair_notes=repair_notes,
                 variation_types=variation_types,
+                locked_fragments=locked_fragments,
+                number_range=number_range,
             ),
         )
         v = out.variants[0]

@@ -30,8 +30,14 @@ from apps.api.db.session import get_session
 from apps.api.ratelimit import enforce_generate_limit
 from apps.api.policies import resolve_policy_for_subject
 from apps.api.pipeline.idempotency import compute_idempotency_key
+from apps.api.db.events import record_modification_event
+from apps.api.pipeline.generation_params import (
+    normalize_locked_fragments,
+    normalize_number_range,
+)
 from apps.api.pipeline.variation_types import (
     DEFAULT_VARIATION_TYPES,
+    VALID_VARIATION_TYPES,
     VariationType,
     normalize_variation_types,
 )
@@ -46,6 +52,12 @@ router = APIRouter(prefix="/variant_sets", tags=["variants"])
 
 # --- Schemas ---------------------------------------------------------------
 
+class NumberRangeParams(BaseModel):
+    min: float | None = None
+    max: float | None = None
+    kind: Literal["int", "decimal", "fraction"] = "int"
+
+
 class CreateVariantSetRequest(BaseModel):
     task_id: int
     n_variants: int = Field(ge=2, le=10)
@@ -54,6 +66,9 @@ class CreateVariantSetRequest(BaseModel):
     params: dict[str, Any] = Field(default_factory=dict)
     variation_types: list[VariationType] | None = None
     quality_mode: Literal["fast", "full"] = "full"
+    require_unique_answers: bool = True
+    locked_fragments: list[str] = Field(default_factory=list, max_length=20)
+    number_range: NumberRangeParams | None = None
 
     @field_validator("variation_types")
     @classmethod
@@ -62,13 +77,18 @@ class CreateVariantSetRequest(BaseModel):
     ) -> list[VariationType] | None:
         if value is None:
             return None
-        invalid = [t for t in value if t not in DEFAULT_VARIATION_TYPES]
+        invalid = [t for t in value if t not in VALID_VARIATION_TYPES]
         if invalid:
             raise ValueError(
                 f"invalid variation_types: {invalid}; "
-                f"allowed: {sorted(DEFAULT_VARIATION_TYPES)}"
+                f"allowed: {sorted(VALID_VARIATION_TYPES)}"
             )
         return value
+
+    @field_validator("locked_fragments")
+    @classmethod
+    def _validate_locked_fragments(cls, value: list[str]) -> list[str]:
+        return normalize_locked_fragments(value)
 
 
 class CreateVariantSetResponse(BaseModel):
@@ -143,6 +163,10 @@ class RefineVariantRequest(BaseModel):
     instruction: str = Field(min_length=1, max_length=500)
 
 
+class RollbackVariantRequest(BaseModel):
+    event_id: int = Field(ge=1)
+
+
 # --- Helpers ---------------------------------------------------------------
 
 def _canonical_params(body: CreateVariantSetRequest) -> dict[str, Any]:
@@ -158,14 +182,27 @@ def _canonical_params(body: CreateVariantSetRequest) -> dict[str, Any]:
     quality_mode = body.quality_mode
     if quality_mode not in ("fast", "full"):
         quality_mode = "full"
-    return {
+    require_unique = body.params.get("require_unique_answers", body.require_unique_answers)
+    if not isinstance(require_unique, bool):
+        require_unique = body.require_unique_answers
+    locked = normalize_locked_fragments(
+        body.locked_fragments or body.params.get("locked_fragments")
+    )
+    nr_raw = body.number_range.model_dump() if body.number_range else body.params.get("number_range")
+    number_range = normalize_number_range(nr_raw)
+    out: dict[str, Any] = {
         **body.params,
         "n_variants": body.n_variants,
         "fixture_id": body.fixture_id,
         "expected_answer": body.expected_answer,
         "variation_types": variation_types,
         "quality_mode": quality_mode,
+        "require_unique_answers": require_unique,
+        "locked_fragments": locked,
     }
+    if number_range is not None:
+        out["number_range"] = number_range
+    return out
 
 
 async def _latest_job(session: AsyncSession, variant_set_id: int) -> GenerationJob | None:
@@ -247,6 +284,7 @@ async def create_variant_set(
                 variant_set_id=existing.id,
                 job_id=job.id,
                 task_id=task.id,
+                user_id=user.id,
                 task_text=task.original_text,
                 expected_answer=body.expected_answer,
                 n_variants=body.n_variants,
@@ -313,6 +351,7 @@ async def create_variant_set(
                 variant_set_id=existing.id,
                 job_id=job.id,
                 task_id=task.id,
+                user_id=user.id,
                 task_text=task.original_text,
                 expected_answer=body.expected_answer,
                 n_variants=body.n_variants,
@@ -348,6 +387,7 @@ async def create_variant_set(
         variant_set_id=vs.id,
         job_id=job.id,
         task_id=task.id,
+        user_id=user.id,
         task_text=task.original_text,
         expected_answer=body.expected_answer,
         n_variants=body.n_variants,
@@ -469,6 +509,15 @@ async def regenerate_variant(
 
     job = GenerationJob(variant_set_id=vs.id, status="queued", step="regenerate")
     session.add(job)
+    await record_modification_event(
+        session,
+        user_id=user.id,
+        event_type="variant_regenerated",
+        task_id=vs.task_id,
+        variant_set_id=variant_set_id,
+        variant_id=variant_row.id,
+        detail={"variant_idx": variant_idx},
+    )
     await session.commit()
 
     request_id = getattr(request.state, "request_id", None)
@@ -519,6 +568,11 @@ async def patch_variant_content(
     if variant_row is None:
         raise HTTPException(status_code=404, detail="variant not found")
 
+    before = {
+        "content": variant_row.content,
+        "content_html": variant_row.content_html,
+        "answer": variant_row.answer,
+    }
     if body.content_html is not None:
         clean = sanitize_html(body.content_html)
         variant_row.content_html = clean
@@ -529,6 +583,83 @@ async def patch_variant_content(
     if body.answer is not None:
         variant_row.answer = body.answer
     variant_row.is_locked_by_user = True
+    await record_modification_event(
+        session,
+        user_id=user.id,
+        event_type="variant_edited",
+        task_id=vs.task_id,
+        variant_set_id=variant_set_id,
+        variant_id=variant_row.id,
+        detail={"variant_idx": variant_idx, "before": before},
+    )
+    await session.commit()
+    await session.refresh(variant_row)
+    return VariantResponse.model_validate(variant_row)
+
+
+@router.post(
+    "/{variant_set_id}/variants/{variant_idx}/rollback",
+    response_model=VariantResponse,
+)
+async def rollback_variant(
+    variant_set_id: int,
+    variant_idx: int,
+    body: RollbackVariantRequest,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> VariantResponse:
+    """Restore variant text from a prior ``variant_edited`` event snapshot."""
+    from apps.api.db.models import ModificationEvent
+
+    vs = (await session.execute(
+        select(VariantSet)
+        .where(VariantSet.id == variant_set_id)
+        .options(selectinload(VariantSet.variants))
+    )).scalar_one_or_none()
+    if vs is None:
+        raise HTTPException(status_code=404, detail="variant_set not found")
+
+    await load_owned_task(session, vs.task_id, user.id)
+
+    variant_row = next((v for v in vs.variants if v.idx == variant_idx), None)
+    if variant_row is None:
+        raise HTTPException(status_code=404, detail="variant not found")
+
+    event = await session.get(ModificationEvent, body.event_id)
+    if (
+        event is None
+        or event.user_id != user.id
+        or event.event_type != "variant_edited"
+        or event.variant_id != variant_row.id
+    ):
+        raise HTTPException(status_code=404, detail="rollback event not found")
+
+    detail = event.detail_json or {}
+    before = detail.get("before")
+    if not isinstance(before, dict):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="event has no restorable snapshot",
+        )
+
+    variant_row.content = str(before.get("content", variant_row.content))
+    variant_row.content_html = before.get("content_html")
+    if before.get("answer") is not None:
+        variant_row.answer = str(before["answer"])
+    variant_row.is_locked_by_user = True
+
+    await record_modification_event(
+        session,
+        user_id=user.id,
+        event_type="variant_edited",
+        task_id=vs.task_id,
+        variant_set_id=variant_set_id,
+        variant_id=variant_row.id,
+        detail={
+            "variant_idx": variant_idx,
+            "rollback_from_event_id": body.event_id,
+        },
+    )
     await session.commit()
     await session.refresh(variant_row)
     return VariantResponse.model_validate(variant_row)
