@@ -71,6 +71,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    volumes:
+      - media_uploads:/app/data/media
     command: /app/infra/docker-entrypoint.prod.sh
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)\""]
@@ -123,3 +125,4 @@ networks:
 
 volumes:
   postgres_data:
+  media_uploads:

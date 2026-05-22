@@ -125,7 +125,7 @@ class RegenerateResponse(BaseModel):
 
 class PatchVariantContentRequest(BaseModel):
     content: str | None = Field(default=None, min_length=1, max_length=10_000)
-    content_html: str | None = Field(default=None, min_length=1, max_length=50_000)
+    content_html: str | None = Field(default=None, min_length=1, max_length=200_000)
     answer: str | None = Field(default=None, max_length=500)
 
     @model_validator(mode="after")

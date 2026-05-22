@@ -182,6 +182,42 @@ export const tasks = {
   },
 };
 
+export interface MediaUploadResponse {
+  url: string;
+  media_id: string;
+  content_type: string;
+}
+
+export const media = {
+  uploadImage: async (file: File): Promise<MediaUploadResponse> => {
+    const form = new FormData();
+    form.append("file", file);
+    const token = getToken();
+    const res = await fetch(`${BASE}/media/upload`, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: form,
+    });
+    if (!res.ok) {
+      let parsed: unknown;
+      try {
+        parsed = await res.json();
+      } catch {
+        parsed = await res.text();
+      }
+      const detail =
+        typeof parsed === "object" && parsed !== null && "detail" in parsed
+          ? String((parsed as { detail: unknown }).detail)
+          : `HTTP ${res.status}`;
+      throw new ApiError(res.status, parsed, detail);
+    }
+    return res.json() as Promise<MediaUploadResponse>;
+  },
+};
+
 // --- Variant sets + generation jobs ---------------------------------------
 
 export type VariantSetStatus =

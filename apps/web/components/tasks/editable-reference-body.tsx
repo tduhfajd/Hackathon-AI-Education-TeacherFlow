@@ -65,6 +65,7 @@ export function EditableReferenceBody({ task, onUpdated }: Props) {
           onChangeHtml={scheduleSave}
           minHeight="200px"
           showToolbar
+          enableImageUpload
           autoFocus
         />
         <div className="flex items-center justify-between text-xs text-muted-foreground">
