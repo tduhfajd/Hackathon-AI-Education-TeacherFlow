@@ -5,8 +5,10 @@ import * as React from "react";
 import { RichTextEditor } from "@/components/editor";
 import { HtmlContentView } from "@/components/tasks/html-content-view";
 import { TaskContentView } from "@/components/tasks/task-content-view";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { JudgeBadges } from "@/components/variants/judge-badges";
+import { variantNeedsAttention } from "@/lib/variant-attention";
 import { RefineModal } from "@/components/variants/refine-modal";
 import { downloadExportFile } from "@/lib/export-download";
 import { variantSets, type VariantPayload } from "@/lib/api-client";
@@ -40,6 +42,7 @@ export function VariantCard({
   const lastSavedHtml = React.useRef(variant.content_html ?? "");
 
   const judges = variant.judge_results_json;
+  const needsAttention = variantNeedsAttention(judges);
 
   React.useEffect(() => {
     setEditContent(variant.content);
@@ -94,10 +97,23 @@ export function VariantCard({
 
   return (
     <>
-      <article className="flex flex-col gap-3 rounded-lg border bg-card p-5">
+      <article
+        id={`variant-${variant.idx + 1}`}
+        data-needs-attention={needsAttention ? "true" : undefined}
+        className={
+          needsAttention
+            ? "flex flex-col gap-3 rounded-lg border-2 border-amber-400 bg-amber-50/40 p-5 shadow-sm ring-1 ring-amber-200/80"
+            : "flex flex-col gap-3 rounded-lg border bg-card p-5"
+        }
+      >
         <header className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-muted-foreground">
-            Вариант #{variant.idx + 1}
+          <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-muted-foreground">
+            <span>Вариант #{variant.idx + 1}</span>
+            {needsAttention ? (
+              <Badge tone="warn" className="font-normal">
+                Требует внимания
+              </Badge>
+            ) : null}
             {variant.is_locked_by_user ? (
               <span className="ml-2 font-normal text-xs text-amber-700">
                 (отредактировано)

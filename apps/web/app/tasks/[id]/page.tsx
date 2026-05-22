@@ -441,7 +441,7 @@ function GenerationResult({
           referenceText={referenceText}
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div id="variant-cards" className="grid gap-4 md:grid-cols-2">
           {variantSet.variants.map((v) => (
             <VariantCard
               key={v.idx}
