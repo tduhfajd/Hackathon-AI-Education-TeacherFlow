@@ -6,6 +6,11 @@ import Placeholder from "@tiptap/extension-placeholder";
 import Highlight from "@tiptap/extension-highlight";
 import Underline from "@tiptap/extension-underline";
 import Link from "@tiptap/extension-link";
+import Image from "@tiptap/extension-image";
+import { Table } from "@tiptap/extension-table";
+import { TableRow } from "@tiptap/extension-table-row";
+import { TableCell } from "@tiptap/extension-table-cell";
+import { TableHeader } from "@tiptap/extension-table-header";
 import Typography from "@tiptap/extension-typography";
 
 import { EditorToolbar } from "./EditorToolbar";
@@ -54,6 +59,11 @@ export function RichTextEditor({
       Highlight.configure({ multicolor: false }),
       Underline,
       Link.configure({ openOnClick: false }),
+      Image.configure({ inline: true, allowBase64: false }),
+      Table.configure({ resizable: false }),
+      TableRow,
+      TableHeader,
+      TableCell,
       Typography,
     ],
     content: initialEditorContent(value, valueHtml),
@@ -77,7 +87,14 @@ export function RichTextEditor({
   return (
     <div className={`rounded-md border bg-background ${className ?? ""}`}>
       {showToolbar && editable && <EditorToolbar editor={editor} />}
-      {editable && <EditorBubbleMenu editor={editor} />}
+      {showToolbar && editable && (
+        <p className="border-b px-2 py-1 text-[11px] leading-snug text-muted-foreground">
+          Скан/PDF с картинками — вкладка «Загрузить файл». В редакторе: таблица,
+          ссылка, рисунок по https-ссылке.
+        </p>
+      )}
+      {/* Bubble menu only when there is no fixed toolbar — avoids duplicate B/I panel on select */}
+      {editable && !showToolbar && <EditorBubbleMenu editor={editor} />}
       <div className="px-2 py-1">
         <EditorContent editor={editor} />
       </div>

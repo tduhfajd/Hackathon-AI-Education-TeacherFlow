@@ -26,3 +26,24 @@ def test_html_to_plain_text_paragraph_breaks() -> None:
     plain = html_to_plain_text(html)
     assert "Line A" in plain
     assert "Line B" in plain
+
+
+@pytest.mark.fast
+def test_sanitize_allows_table_and_https_image() -> None:
+    raw = (
+        '<table><tr><th>A</th><td>1</td></tr></table>'
+        '<img src="https://example.com/x.png" alt="схема">'
+        '<img src="javascript:alert(1)">'
+    )
+    clean = sanitize_html(raw)
+    assert "<table>" in clean
+    assert "https://example.com/x.png" in clean
+    assert "javascript:" not in clean
+
+
+@pytest.mark.fast
+def test_html_to_plain_text_table_cells() -> None:
+    html = "<table><tr><td>Условие</td><td>Ответ</td></tr></table>"
+    plain = html_to_plain_text(html)
+    assert "Условие" in plain
+    assert "Ответ" in plain
