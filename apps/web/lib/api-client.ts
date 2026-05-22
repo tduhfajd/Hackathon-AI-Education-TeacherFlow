@@ -263,6 +263,12 @@ export interface VariantJudgeResults {
   decision: VotingDecision | "pending";
   pass_count?: number;
   reasons?: string[];
+  /** Per-axis source when persisted (llm vs deterministic). */
+  judge_sources?: {
+    structural?: string;
+    difficulty?: string;
+    semantic?: string;
+  };
 }
 
 export interface VariantPayload {
@@ -300,6 +306,8 @@ export interface VariantSet {
   policy_name: string;
   policy_version: string;
   profile: Record<string, unknown> | null;
+  /** From params_json at generation time (P4-C). */
+  quality_mode?: QualityMode;
   variants: VariantPayload[];
   latest_job: LatestJob | null;
 }

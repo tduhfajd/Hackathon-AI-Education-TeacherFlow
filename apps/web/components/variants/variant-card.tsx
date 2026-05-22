@@ -26,6 +26,7 @@ interface Props {
   isRegenerating?: boolean;
   /** True while judges run after progressive draft (P4-B). */
   isJudging?: boolean;
+  fastMode?: boolean;
 }
 
 export function VariantCard({
@@ -36,6 +37,7 @@ export function VariantCard({
   onUpdated,
   isRegenerating,
   isJudging = false,
+  fastMode = false,
 }: Props) {
   const [expanded, setExpanded] = React.useState(false);
   const [isEditing, setIsEditing] = React.useState(false);
@@ -250,7 +252,7 @@ export function VariantCard({
                 {attentionSummary}
               </p>
             ) : null}
-            <JudgeBadges judges={judges} />
+            <JudgeBadges judges={judges} fastMode={fastMode} />
 
             {detailReasons.length > 0 && (
               <details

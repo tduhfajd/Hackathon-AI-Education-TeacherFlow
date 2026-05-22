@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { ProductIcon } from "@/components/icons/product-icon";
 import type { VariantSet } from "@/lib/api-client";
+import { isFastQualityMode, variantSetQualityMode } from "@/lib/quality-mode";
 import { formatAttentionHint } from "@/lib/variant-attention";
 
 /**
@@ -12,11 +13,12 @@ import { formatAttentionHint } from "@/lib/variant-attention";
  */
 
 interface Props {
-  variantSet: Pick<VariantSet, "variants">;
+  variantSet: Pick<VariantSet, "variants" | "quality_mode">;
 }
 
 export function VerdictHeader({ variantSet }: Props) {
   const total = variantSet.variants.length;
+  const fast = isFastQualityMode(variantSetQualityMode(variantSet));
   const keep = variantSet.variants.filter(
     (v) => v.judge_results_json?.decision === "keep",
   ).length;
@@ -29,6 +31,7 @@ export function VerdictHeader({ variantSet }: Props) {
         role="status"
         data-testid="verdict-header"
         data-verdict="ready"
+        data-quality-mode={fast ? "fast" : "full"}
         className="flex items-start gap-3 rounded-lg border border-[hsl(var(--verdict-pass)/0.3)] bg-[hsl(var(--verdict-pass-bg))] px-4 py-3 text-sm"
       >
         <ProductIcon
@@ -38,11 +41,23 @@ export function VerdictHeader({ variantSet }: Props) {
         />
         <div>
           <p className="font-semibold text-[hsl(var(--verdict-pass))]">
-            Готово к раздаче
+            {fast ? "Черновик готов" : "Готово к раздаче"}
           </p>
           <p className="mt-0.5 text-xs text-foreground/80">
-            Все {total} {pluralVariants(total)} прошли консенсус 3 судей
-            (keep). Можно экспортировать PDF или раздать ссылкой.
+            {fast ? (
+              <>
+                Все {total} {pluralVariants(total)} прошли быстрые
+                детерминированные проверки (без LLM-судей). Можно смотреть и
+                скачать черновик; для контрольной работы перегенерируйте в
+                режиме «Полный».
+              </>
+            ) : (
+              <>
+                Все {total} {pluralVariants(total)} прошли консенсус 3
+                LLM-судей (keep). Можно экспортировать PDF или раздать
+                ссылкой.
+              </>
+            )}
           </p>
         </div>
       </div>
@@ -54,6 +69,7 @@ export function VerdictHeader({ variantSet }: Props) {
       role="status"
       data-testid="verdict-header"
       data-verdict="needs_attention"
+      data-quality-mode={fast ? "fast" : "full"}
       className="flex items-start gap-3 rounded-lg border border-[hsl(var(--surface-attention-border)/0.45)] bg-[hsl(var(--surface-attention))] px-4 py-3 text-sm"
     >
       <ProductIcon
@@ -67,7 +83,8 @@ export function VerdictHeader({ variantSet }: Props) {
         </p>
         <p className="mt-0.5 text-xs text-foreground/80">
           {needsAttention} из {total} {pluralVariants(total)} требуют
-          внимания.{" "}
+          внимания
+          {fast ? " по быстрым проверкам" : ""}.{" "}
           <a
             href="#variant-cards"
             className="font-medium text-primary underline underline-offset-2 hover:text-primary/90"
