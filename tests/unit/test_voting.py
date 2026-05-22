@@ -88,7 +88,7 @@ def test_vote_two_pass_warns() -> None:
     )
     assert decision.decision == "warn"
     assert decision.pass_count == 2
-    assert any("difficulty" in r for r in decision.reasons)
+    assert any("Сложность" in r for r in decision.reasons)
 
 
 @pytest.mark.fast
@@ -101,8 +101,8 @@ def test_vote_one_pass_repairs() -> None:
     )
     assert decision.decision == "repair"
     assert decision.pass_count == 1
-    assert any("structural" in r for r in decision.reasons)
-    assert any("difficulty" in r for r in decision.reasons)
+    assert any("Структура" in r for r in decision.reasons)
+    assert any("Сложность" in r for r in decision.reasons)
 
 
 @pytest.mark.fast
@@ -152,7 +152,7 @@ def test_vote_semantic_fail_on_other_variant_still_counts_against_this_one() -> 
     assert decision.pass_count == 2
     assert decision.decision == "warn"
     # Not implicated → no semantic reason added for this variant.
-    assert not any("semantic" in r for r in decision.reasons)
+    assert not any("Уникальность" in r for r in decision.reasons)
 
 
 @pytest.mark.fast
@@ -171,4 +171,4 @@ def test_vote_semantic_fail_implicated_attaches_reason() -> None:
         semantic=sem,
     )
     assert decision.pass_count == 2
-    assert any("semantic" in r for r in decision.reasons)
+    assert any("Уникальность" in r for r in decision.reasons)

@@ -8,9 +8,12 @@ interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 }
 
 const TONE_CLASSES: Record<Tone, string> = {
-  success: "bg-emerald-100 text-emerald-900 ring-emerald-200",
-  warn: "bg-amber-100 text-amber-900 ring-amber-200",
-  error: "bg-red-100 text-red-900 ring-red-200",
+  success:
+    "bg-[hsl(var(--verdict-pass-bg))] text-[hsl(var(--verdict-pass))] ring-[hsl(var(--verdict-pass)/0.25)]",
+  warn:
+    "bg-[hsl(var(--verdict-warn-bg))] text-[hsl(var(--verdict-warn))] ring-[hsl(var(--verdict-warn)/0.25)]",
+  error:
+    "bg-[hsl(var(--verdict-error-bg))] text-[hsl(var(--verdict-error))] ring-[hsl(var(--verdict-error)/0.25)]",
   neutral: "bg-secondary text-secondary-foreground ring-border",
 };
 

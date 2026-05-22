@@ -23,6 +23,7 @@ fail). Keeping voting LLM-only here makes it independently testable.
 
 from __future__ import annotations
 
+from apps.api.pipeline import teacher_reasons as tr
 from apps.api.pipeline.schemas import (
     DifficultyJudgeOutput,
     SemanticJudgeOutput,
@@ -51,17 +52,19 @@ def vote_on_variant(
     reasons: list[str] = []
 
     if not structural.pass_:
-        if structural.missing_invariants:
-            reasons.append(
-                f"structural: missing {len(structural.missing_invariants)} invariant(s) — "
-                f"{structural.reasoning}"
+        reasons.append(
+            tr.structural_reason(
+                missing_count=len(structural.missing_invariants),
+                reasoning=structural.reasoning,
             )
-        else:
-            reasons.append(f"structural: {structural.reasoning}")
+        )
 
     if not difficulty.pass_:
         reasons.append(
-            f"difficulty: delta={difficulty.delta_estimate} — {difficulty.reasoning}"
+            tr.difficulty_reason(
+                delta=difficulty.delta_estimate,
+                reasoning=difficulty.reasoning,
+            )
         )
 
     if not semantic.pass_:
@@ -73,7 +76,7 @@ def vote_on_variant(
             or any(variant_idx in pair for pair in semantic.trivial_copies)
         )
         if implicated:
-            reasons.append(f"semantic: {semantic.reasoning}")
+            reasons.append(tr.semantic_reason(reasoning=semantic.reasoning))
         # If the variant isn't implicated, semantic.pass_=False still
         # counts against pass_count above — that's intentional, because
         # a set-level failure means the orchestrator needs to act.

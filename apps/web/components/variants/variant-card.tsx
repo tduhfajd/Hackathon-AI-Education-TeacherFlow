@@ -12,6 +12,7 @@ import {
   formatFailingAxesSummary,
   variantNeedsAttention,
 } from "@/lib/variant-attention";
+import { humanizeVerdictReasons } from "@/lib/verdict-reasons";
 import { RefineModal } from "@/components/variants/refine-modal";
 import { downloadExportFile } from "@/lib/export-download";
 import { variantSets, type VariantPayload } from "@/lib/api-client";
@@ -48,6 +49,9 @@ export function VariantCard({
   const needsAttention = variantNeedsAttention(judges);
   const attentionSummary =
     judges && needsAttention ? formatFailingAxesSummary(judges) : null;
+  const detailReasons = judges
+    ? humanizeVerdictReasons(judges.reasons)
+    : [];
 
   React.useEffect(() => {
     setEditContent(variant.content);
@@ -107,7 +111,7 @@ export function VariantCard({
         data-needs-attention={needsAttention ? "true" : undefined}
         className={
           needsAttention
-            ? "flex flex-col gap-3 rounded-lg border-2 border-amber-400 bg-amber-50/40 p-5 shadow-sm ring-1 ring-amber-200/80"
+            ? "flex flex-col gap-3 rounded-lg border-2 border-[hsl(var(--surface-attention-border))] bg-[hsl(var(--surface-attention)/0.65)] p-5 shadow-sm ring-1 ring-[hsl(var(--surface-attention-border)/0.35)]"
             : "flex flex-col gap-3 rounded-lg border bg-card p-5"
         }
       >
@@ -237,7 +241,7 @@ export function VariantCard({
             ) : null}
             <JudgeBadges judges={judges} />
 
-            {judges.reasons.length > 0 && (
+            {detailReasons.length > 0 && (
               <details
                 open={expanded}
                 onToggle={(e) =>
@@ -245,10 +249,10 @@ export function VariantCard({
                 }
               >
                 <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
-                  {expanded ? "Свернуть детали" : "Подробнее о вердиктах"}
+                  {expanded ? "Свернуть" : "Что не так — подробнее"}
                 </summary>
-                <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted-foreground">
-                  {judges.reasons.map((reason, i) => (
+                <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-foreground/90">
+                  {detailReasons.map((reason, i) => (
                     <li key={i}>{reason}</li>
                   ))}
                 </ul>

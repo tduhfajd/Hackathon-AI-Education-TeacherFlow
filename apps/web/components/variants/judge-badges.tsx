@@ -15,10 +15,10 @@ const DECISION_COPY: Record<
   VotingDecision,
   { label: string; tone: "success" | "warn" | "error" | "neutral" }
 > = {
-  keep: { label: "Принять", tone: "success" },
-  warn: { label: "С оговоркой", tone: "warn" },
-  repair: { label: "Перегенерировать", tone: "error" },
-  needs_review: { label: "Требует проверки", tone: "error" },
+  keep: { label: "Можно принять", tone: "success" },
+  warn: { label: "Проверьте вручную", tone: "warn" },
+  repair: { label: "Лучше перегенерировать", tone: "error" },
+  needs_review: { label: "Нужна ваша проверка", tone: "error" },
 };
 
 interface Props {
@@ -30,17 +30,32 @@ export function JudgeBadges({ judges }: Props) {
   const structuralTone = judges.structural.pass ? "success" : "error";
   const difficultyTone = judges.difficulty.pass ? "success" : "warn";
   const semanticTone = judges.semantic.pass ? "success" : "warn";
-  const deltaSign =
-    judges.difficulty.delta_estimate > 0
-      ? "+"
-      : judges.difficulty.delta_estimate === 0
-      ? "±"
-      : "";
+  const d = judges.difficulty.delta_estimate;
+  const difficultyLabel = judges.difficulty.pass
+    ? `Сложность: как эталон (${d >= 0 ? "+" : ""}${d})`
+    : d > 0
+      ? `Сложность: +${d} к эталону`
+      : d < 0
+        ? `Сложность: проще на ${Math.abs(d)}`
+        : "Сложность: на грани";
+
+  const structuralLabel = judges.structural.pass
+    ? `Структура: ок (${judges.structural.score}/10)`
+    : `Структура: не совпадает (${judges.structural.score}/10)`;
+
+  const semanticLabel = judges.semantic.pass
+    ? `Уникальность: ок (${judges.semantic.score}/10)`
+    : `Уникальность: мало отличий (${judges.semantic.score}/10)`;
 
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Badge tone={decision.tone}>{decision.label}</Badge>
-      <Badge tone="neutral">{judges.pass_count} / 3 судей за</Badge>
+      <Badge
+        tone="neutral"
+        title="Сколько из трёх LLM-судей одобрили этот вариант (структура, сложность, уникальность)."
+      >
+        {judges.pass_count} из 3 судей одобрили
+      </Badge>
       <Badge
         tone={structuralTone}
         title={formatAxisTooltip(
@@ -50,7 +65,7 @@ export function JudgeBadges({ judges }: Props) {
         )}
       >
         <ProductIcon name={JUDGE_ICONS.structural} size="xs" />
-        Структура {judges.structural.score}/10
+        {structuralLabel}
       </Badge>
       <Badge
         tone={difficultyTone}
@@ -61,8 +76,7 @@ export function JudgeBadges({ judges }: Props) {
         )}
       >
         <ProductIcon name={JUDGE_ICONS.difficulty} size="xs" />
-        Сложность {deltaSign}
-        {judges.difficulty.delta_estimate}
+        {difficultyLabel}
       </Badge>
       <Badge
         tone={semanticTone}
@@ -73,7 +87,7 @@ export function JudgeBadges({ judges }: Props) {
         )}
       >
         <ProductIcon name={JUDGE_ICONS.semantic} size="xs" />
-        Уникальность {judges.semantic.score}/10
+        {semanticLabel}
       </Badge>
     </div>
   );

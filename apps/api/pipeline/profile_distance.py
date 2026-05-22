@@ -20,6 +20,7 @@ from typing import Any, Literal
 from apps.api.config import get_settings
 from apps.api.policies.loader import PolicyDocument, load_policy_document, resolve_policy_for_subject
 from apps.api.pipeline.analyzer import analyze
+from apps.api.pipeline import teacher_reasons as tr
 from apps.api.pipeline.schemas import AnalyzerOutput, GeneratorOutput, VotingDecision
 
 _BLOOM_RANK: dict[str, int] = {
@@ -64,7 +65,7 @@ class ProfileDistanceResult:
 
     @property
     def reasons(self) -> list[str]:
-        return [f"profile: {e.detail}" for e in self.exceedances]
+        return [e.detail for e in self.exceedances]
 
 
 def analyze_variant_profiles(
@@ -203,7 +204,12 @@ def _check_steps(
     return [
         AxisExceedance(
             axis="steps",
-            detail=f"steps delta={delta} (ref={reference.steps}, var={variant.steps}, max={limit})",
+            detail=tr.steps_exceedance(
+                ref_steps=reference.steps,
+                var_steps=variant.steps,
+                delta=delta,
+                limit=limit,
+            ),
             is_strict=False,
         )
     ]
@@ -223,9 +229,11 @@ def _check_operations(
     return [
         AxisExceedance(
             axis="operations",
-            detail=(
-                f"operations symmetric_delta={delta} "
-                f"(ref={sorted(ref_ops)}, var={sorted(var_ops)}, max={limit})"
+            detail=tr.operations_exceedance(
+                ref_ops=ref_ops,
+                var_ops=var_ops,
+                delta=delta,
+                limit=limit,
             ),
             is_strict=False,
         )
@@ -244,9 +252,9 @@ def _check_bloom(
     return [
         AxisExceedance(
             axis="bloom_level",
-            detail=(
-                f"bloom_level delta={delta} "
-                f"(ref={reference.bloom_level}, var={variant.bloom_level}, max={limit})"
+            detail=tr.bloom_exceedance(
+                ref=reference.bloom_level,
+                var=variant.bloom_level,
             ),
             is_strict=True,
         )
@@ -263,7 +271,10 @@ def _check_answer_form(
     return [
         AxisExceedance(
             axis="answer_form",
-            detail=f"answer_form mismatch (ref={reference.answer_form}, var={variant.answer_form})",
+            detail=tr.answer_form_exceedance(
+                ref=reference.answer_form,
+                var=variant.answer_form,
+            ),
             is_strict=True,
         )
     ]
@@ -281,9 +292,9 @@ def _check_lexical_cefr(
     return [
         AxisExceedance(
             axis="lexical_complexity",
-            detail=(
-                f"lexical_complexity CEFR delta={delta} "
-                f"(ref={reference.lexical_complexity}, var={variant.lexical_complexity}, max={limit})"
+            detail=tr.lexical_cefr_exceedance(
+                ref=reference.lexical_complexity,
+                var=variant.lexical_complexity,
             ),
             is_strict=False,
         )
@@ -306,7 +317,11 @@ def _check_math_fields(
             out.append(
                 AxisExceedance(
                     axis=field,
-                    detail=f"{field} mismatch (ref={ref_val}, var={var_val})",
+                    detail=tr.field_mismatch_exceedance(
+                        label=field,
+                        ref=str(ref_val),
+                        var=str(var_val),
+                    ),
                     is_strict=field in _STRICT_AXIS_NAMES,
                 )
             )
@@ -326,7 +341,10 @@ def _check_english_fields(
             out.append(
                 AxisExceedance(
                     axis="cefr_level",
-                    detail=f"cefr_level mismatch (ref={reference.cefr_level}, var={variant.cefr_level})",
+                    detail=tr.cefr_level_exceedance(
+                        ref=reference.cefr_level,
+                        var=variant.cefr_level,
+                    ),
                     is_strict=True,
                 )
             )
@@ -340,7 +358,7 @@ def _check_english_fields(
             out.append(
                 AxisExceedance(
                     axis="grammar_targets",
-                    detail=f"grammar_targets extra in variant: {sorted(extra)}",
+                    detail=tr.grammar_extra_exceedance(extra=extra),
                     is_strict=True,
                 )
             )
@@ -350,7 +368,7 @@ def _check_english_fields(
                 out.append(
                     AxisExceedance(
                         axis="grammar_targets",
-                        detail=f"grammar_targets symmetric_delta={sym}",
+                        detail=tr.grammar_drift_exceedance(sym=sym),
                         is_strict=True,
                     )
                 )
