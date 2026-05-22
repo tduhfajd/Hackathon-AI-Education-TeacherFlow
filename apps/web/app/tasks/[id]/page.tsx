@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 
 import { useAuthGuard } from "@/components/auth/use-auth-guard";
+import { AppPage, AppPageContainer } from "@/components/layout/app-page";
 import { ProductIcon } from "@/components/icons/product-icon";
 import { Button } from "@/components/ui/button";
 import { VARIATION_ICONS } from "@/lib/icon-semantics";
@@ -44,31 +45,35 @@ export default function TaskDetailPage() {
 
   if (authState.kind === "loading") {
     return (
-      <main className="flex min-h-screen items-center justify-center text-muted-foreground">
+      <AppPage className="flex items-center justify-center text-muted-foreground">
         Загрузка…
-      </main>
+      </AppPage>
     );
   }
   if (authState.kind === "unauthed") return null;
 
   if (!Number.isFinite(taskId)) {
     return (
-      <main className="container mx-auto max-w-4xl px-6 py-10">
-        <p className="text-sm text-destructive">Некорректный идентификатор.</p>
-      </main>
+      <AppPage>
+        <AppPageContainer wide>
+          <p className="text-sm text-destructive">Некорректный идентификатор.</p>
+        </AppPageContainer>
+      </AppPage>
     );
   }
 
   return (
-    <main className="container mx-auto max-w-5xl px-6 py-10">
-      <Link href="/dashboard">
-        <Button variant="ghost" size="sm" className="-ml-3 gap-2">
-          <ProductIcon name="arrow-left" size="sm" />
-          Назад к списку
-        </Button>
-      </Link>
-      <TaskDetailBody taskId={taskId} />
-    </main>
+    <AppPage>
+      <AppPageContainer wide>
+        <Link href="/dashboard">
+          <Button variant="ghost" size="sm" className="-ml-3 gap-2">
+            <ProductIcon name="arrow-left" size="sm" />
+            Назад к списку
+          </Button>
+        </Link>
+        <TaskDetailBody taskId={taskId} />
+      </AppPageContainer>
+    </AppPage>
   );
 }
 

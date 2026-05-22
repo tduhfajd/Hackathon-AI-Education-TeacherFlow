@@ -30,7 +30,7 @@ export function TaskList({ tasks }: Props) {
         <li key={task.id}>
           <Link
             href={`/tasks/${task.id}`}
-            className="flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-accent/50"
+            className="flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-muted/60"
           >
             <div className="min-w-0 flex-1">
               <p className="truncate font-medium">{task.title}</p>

@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 
+import { AppPage } from "@/components/layout/app-page";
 import { ApiError, auth, clearToken } from "@/lib/api-client";
 
 export default function HomePage() {
@@ -28,8 +29,8 @@ export default function HomePage() {
   }, [router]);
 
   return (
-    <main className="flex min-h-screen items-center justify-center text-muted-foreground">
+    <AppPage className="flex items-center justify-center text-muted-foreground">
       Загрузка…
-    </main>
+    </AppPage>
   );
 }

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { LogoutButton, useAuthGuard } from "@/components/auth/use-auth-guard";
+import { AppPage, AppPageContainer } from "@/components/layout/app-page";
 import {
   AppShellHeader,
   NavLinkButton,
@@ -17,25 +18,27 @@ export default function DashboardPage() {
 
   if (state.kind === "loading") {
     return (
-      <main className="flex min-h-screen items-center justify-center text-muted-foreground">
+      <AppPage className="flex items-center justify-center text-muted-foreground">
         Загрузка…
-      </main>
+      </AppPage>
     );
   }
   if (state.kind === "unauthed") return null;
 
   return (
-    <main className="container mx-auto max-w-4xl px-6 py-10">
-      <AppShellHeader
-        title="Рабочий стол"
-        subtitle={state.user.email}
-      >
-        <NavLinkButton href="/library" label="Библиотека" icon="library" />
-        <LogoutButton />
-      </AppShellHeader>
+    <AppPage>
+      <AppPageContainer>
+        <AppShellHeader
+          title="Рабочий стол"
+          subtitle={state.user.email}
+        >
+          <NavLinkButton href="/library" label="Библиотека" icon="library" />
+          <LogoutButton />
+        </AppShellHeader>
 
-      <DashboardBody />
-    </main>
+        <DashboardBody />
+      </AppPageContainer>
+    </AppPage>
   );
 }
 
