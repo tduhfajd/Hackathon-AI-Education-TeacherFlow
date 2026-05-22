@@ -23,9 +23,11 @@ const DECISION_COPY: Record<
 
 interface Props {
   judges: VariantJudgeResults;
+  /** When true, labels say «автопроверки», not «LLM-судьи». */
+  fastMode?: boolean;
 }
 
-export function JudgeBadges({ judges }: Props) {
+export function JudgeBadges({ judges, fastMode = false }: Props) {
   if (
     judges.draft ||
     judges.decision === "pending" ||
@@ -62,9 +64,14 @@ export function JudgeBadges({ judges }: Props) {
       <Badge tone={decision.tone}>{decision.label}</Badge>
       <Badge
         tone="neutral"
-        title="Сколько из трёх LLM-судей одобрили этот вариант (структура, сложность, уникальность)."
+        title={
+          fastMode
+            ? "Сколько из трёх автоматических проверок прошли (структура, сложность, уникальность) — без вызова LLM-судей."
+            : "Сколько из трёх LLM-судей одобрили этот вариант (структура, сложность, уникальность)."
+        }
       >
-        {judges.pass_count ?? 0} из 3 судей одобрили
+        {judges.pass_count ?? 0} из 3{" "}
+        {fastMode ? "автопроверок" : "судей"} одобрили
       </Badge>
       <Badge
         tone={structuralTone}

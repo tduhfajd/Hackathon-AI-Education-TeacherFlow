@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { Badge } from "@/components/ui/badge";
 import type { VariantSet } from "@/lib/api-client";
+import { isFastQualityMode, variantSetQualityMode } from "@/lib/quality-mode";
 
 /**
  * Trust strip — methodology visible above the variant grid (REVIEW §6.2).
@@ -20,15 +21,22 @@ const GOLDSET_TOOLTIP =
   "а не счётчик отдельных записей в dev-режиме.";
 
 interface Props {
-  variantSet: Pick<VariantSet, "policy_name" | "policy_version" | "variants" | "n_variants">;
+  variantSet: Pick<
+    VariantSet,
+    "policy_name" | "policy_version" | "variants" | "n_variants" | "quality_mode"
+  >;
 }
 
 export function TrustStrip({ variantSet }: Props) {
-  const judgesAgreePercent = computeJudgesAgreePercent(variantSet.variants);
+  const fast = isFastQualityMode(variantSetQualityMode(variantSet));
+  const judgesAgreePercent = fast
+    ? null
+    : computeJudgesAgreePercent(variantSet.variants);
 
   return (
     <div
       data-testid="trust-strip"
+      data-quality-mode={fast ? "fast" : "full"}
       className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-border bg-card px-3 py-2.5 text-xs shadow-none"
       aria-label="Подпись методологии"
     >
@@ -42,7 +50,14 @@ export function TrustStrip({ variantSet }: Props) {
       <Badge tone="neutral" title={GOLDSET_TOOLTIP}>
         эталонный набор: {GOLDSET_TOTAL} задач (CI)
       </Badge>
-      {judgesAgreePercent !== null ? (
+      {fast ? (
+        <Badge
+          tone="neutral"
+          title="Режим «Быстрый»: LLM-судьи (структура, сложность, уникальность) не вызывались — только детерминированные проверки и голосование по их результатам."
+        >
+          быстрый режим · без LLM-судей
+        </Badge>
+      ) : judgesAgreePercent !== null ? (
         <Badge
           tone={judgesAgreePercent >= 67 ? "success" : "warn"}
           title="Среднее по всем вариантам набора: доля судей (из трёх), которые одобрили вариант. 100% — все три судьи согласны на каждом варианте."

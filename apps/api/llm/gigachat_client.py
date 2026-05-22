@@ -33,11 +33,18 @@ until then `call()` raises `LLMError` with a "prompt file missing" pointer.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import threading
 import time
 import uuid
+from pathlib import Path
 from typing import Any, TypeVar
+
+logger = logging.getLogger(__name__)
+
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+_SYSTEM_CA_BUNDLE = Path("/etc/ssl/certs/ca-certificates.crt")
 
 import httpx
 from pydantic import BaseModel, ValidationError
@@ -86,6 +93,32 @@ def _reserve_chat_slot(min_interval_s: float) -> None:
         time.sleep(wait_s)
 
 
+def _resolve_ssl_verify(raw: str) -> bool | str:
+    """Map GIGACHAT_CA_BUNDLE to a path httpx can load.
+
+    Local dev often uses ``./infra/certs/...`` relative to the repo root.
+    Production images install the Russian CA into the system store instead
+    of copying ``infra/certs`` under ``/app``.
+    """
+    value = raw.strip()
+    if not value:
+        return True
+    path = Path(value)
+    if not path.is_absolute():
+        path = _REPO_ROOT / path
+    if path.is_file():
+        return str(path)
+    if _SYSTEM_CA_BUNDLE.is_file():
+        logger.warning(
+            "GIGACHAT_CA_BUNDLE %r not found; falling back to %s",
+            raw,
+            _SYSTEM_CA_BUNDLE,
+        )
+        return str(_SYSTEM_CA_BUNDLE)
+    logger.warning("GIGACHAT_CA_BUNDLE %r not found; using default SSL verify", raw)
+    return True
+
+
 def _retry_after_seconds(resp: httpx.Response, attempt: int) -> float:
     raw = resp.headers.get("retry-after")
     if raw:
@@ -124,7 +157,11 @@ class GigaChatClient:
         if async_mode is None:
             async_mode = os.environ.get("GIGACHAT_ASYNC", "0") == "1"
         self.async_mode = async_mode
-        self.ca_bundle = ca_bundle if ca_bundle is not None else os.environ.get("GIGACHAT_CA_BUNDLE", "")
+        if ca_bundle is not None and not isinstance(ca_bundle, str):
+            self.ca_bundle = ca_bundle
+        else:
+            raw_ca = ca_bundle if isinstance(ca_bundle, str) else os.environ.get("GIGACHAT_CA_BUNDLE", "")
+            self.ca_bundle = _resolve_ssl_verify(raw_ca)
         self.timeout_s = timeout_s if timeout_s is not None else settings.gigachat_timeout_s
         self.max_retries = max(0, settings.gigachat_max_retries)
         self.min_interval_s = max(0.0, settings.gigachat_min_interval_s)
@@ -172,7 +209,7 @@ class GigaChatClient:
                 ) from second_err
 
     def _http_client(self) -> httpx.Client:
-        verify: bool | str = self.ca_bundle if self.ca_bundle else True
+        verify: bool | str = self.ca_bundle if isinstance(self.ca_bundle, str) else True
         return httpx.Client(timeout=self.timeout_s, verify=verify)
 
     def _get_token(self) -> str:

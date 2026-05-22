@@ -31,6 +31,7 @@ import {
   type Task,
   type VariationType,
 } from "@/lib/api-client";
+import { isFastQualityMode, variantSetQualityMode } from "@/lib/quality-mode";
 
 // Day 5 (deprecated): fixture_id was hard-pinned per subject so the fake
 // backend returned deterministic variants. As of P0-1 (2026-05-21) the
@@ -357,6 +358,9 @@ function GenerationResult({
   if (variantSet === null) return null;
   const exportReady = state.kind === "ready";
 
+  const qualityMode = variantSetQualityMode(variantSet);
+  const fastMode = isFastQualityMode(qualityMode);
+
   if (variantSet.variants.length === 0) {
     return (
       <p className="rounded-md bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
@@ -460,6 +464,7 @@ function GenerationResult({
               onUpdated={() => onReload(variantSet.id)}
               isRegenerating={regeneratingIdx === v.idx}
               isJudging={!exportReady}
+              fastMode={fastMode}
             />
           ))}
         </div>
