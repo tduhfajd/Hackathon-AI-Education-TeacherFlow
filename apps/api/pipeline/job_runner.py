@@ -35,6 +35,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections.abc import Callable
 from datetime import datetime, timezone
 
 from fastapi import FastAPI
@@ -95,9 +96,31 @@ async def _mark_running(session: AsyncSession, job_id: int) -> None:
     await session.execute(
         update(GenerationJob)
         .where(GenerationJob.id == job_id)
-        .values(status="running", started_at=_now())
+        .values(status="running", started_at=_now(), step="analyze")
     )
     await session.commit()
+
+
+async def _mark_step(job_id: int, step: str) -> None:
+    """Persist pipeline phase for polling / SSE (own session — safe from worker thread)."""
+    factory = _async_session_factory()
+    async with factory() as session:
+        await session.execute(
+            update(GenerationJob)
+            .where(GenerationJob.id == job_id)
+            .values(step=step)
+        )
+        await session.commit()
+
+
+def _make_step_callback(job_id: int) -> Callable[[str], None]:
+    """Thread-safe hook: orchestrator runs in asyncio.to_thread."""
+    loop = asyncio.get_running_loop()
+
+    def on_step(step: str) -> None:
+        asyncio.run_coroutine_threadsafe(_mark_step(job_id, step), loop)
+
+    return on_step
 
 
 async def _mark_failed(
@@ -274,6 +297,7 @@ async def run_job(
         variation_types = normalize_variation_types(
             (vs_row.params_json or {}).get("variation_types")
         )
+        on_step = _make_step_callback(job_id)
         started = time.monotonic()
         try:
             async with _get_llm_semaphore():
@@ -286,6 +310,7 @@ async def run_job(
                         fixture_id=fixture_id,
                         request_id=request_id,
                         variation_types=variation_types,
+                        on_step=on_step,
                     ),
                     timeout=WALLCLOCK_SECONDS,
                 )
@@ -320,6 +345,7 @@ async def run_job(
             return
 
         elapsed_ms = int((time.monotonic() - started) * 1000)
+        await _mark_step(job_id, "save")
         await _persist_success(session, variant_set_id, job_id, result, elapsed_ms)
 
 
@@ -418,6 +444,7 @@ async def run_regenerate_job(
             ]
         )
 
+        on_step = _make_step_callback(job_id)
         started = time.monotonic()
         try:
             async with _get_llm_semaphore():
@@ -431,6 +458,7 @@ async def run_regenerate_job(
                         target_idx=target_idx,
                         fixture_id=fixture_id,
                         request_id=request_id,
+                        on_step=on_step,
                     ),
                     timeout=WALLCLOCK_SECONDS,
                 )

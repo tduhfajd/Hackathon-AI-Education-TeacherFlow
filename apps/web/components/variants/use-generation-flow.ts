@@ -11,6 +11,7 @@ import {
   type GenerationJob,
   type VariantSet,
 } from "@/lib/api-client";
+import { applyJobStep } from "@/lib/pipeline-steps";
 
 type FlowState =
   | { kind: "idle" }
@@ -20,7 +21,8 @@ type FlowState =
       variantSetId: number;
       jobId: number;
       job: GenerationJob | null;
-      completedSteps: string[];
+      completedStepKeys: string[];
+      currentStepKey: string | null;
       currentStep: string | null;
     }
   | { kind: "ready"; variantSet: VariantSet }
@@ -84,8 +86,9 @@ export function useGenerationFlow() {
         variantSetId: res.variant_set_id,
         jobId: res.job_id,
         job: null,
-        completedSteps: [],
-        currentStep: "Запускаем генерацию…",
+        completedStepKeys: [],
+        currentStepKey: "analyze",
+        currentStep: "Анализирую задание…",
       });
     } catch (err) {
       const msg =
@@ -129,8 +132,11 @@ export function useGenerationFlow() {
             finishFailed(job.error_detail || job.error_code || "unknown");
             return;
           }
+          const applied = applyJobStep(job.step);
           setState((prev) =>
-            prev.kind === "polling" ? { ...prev, job } : prev
+            prev.kind === "polling"
+              ? { ...prev, job, ...applied }
+              : prev
           );
         } catch (err) {
           if (cancelled) return;
@@ -146,22 +152,14 @@ export function useGenerationFlow() {
     };
 
     const unsubscribe = subscribeJobStream(jobId, {
-      onStep: (label) => {
+      onStep: (stepKey) => {
         if (cancelled) return;
+        const applied = applyJobStep(stepKey);
         setState((prev) => {
           if (prev.kind !== "polling") return prev;
-          const completed = [...prev.completedSteps];
-          if (
-            prev.currentStep &&
-            prev.currentStep !== label &&
-            !completed.includes(prev.currentStep)
-          ) {
-            completed.push(prev.currentStep);
-          }
           return {
             ...prev,
-            currentStep: label,
-            completedSteps: completed,
+            ...applied,
           };
         });
       },

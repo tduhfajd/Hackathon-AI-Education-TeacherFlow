@@ -22,6 +22,23 @@ from apps.api.pipeline.schemas import (
 
 
 @pytest.mark.fast
+def test_run_pipeline_reports_progress_steps(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LLM_BACKEND", "fake")
+    seen: list[str] = []
+    run_pipeline(
+        task_text="Найдите 3/4 от числа 60.",
+        expected_answer="45",
+        n_variants=3,
+        fixture_id="m01",
+        on_step=seen.append,
+    )
+    assert seen[0] == "analyze"
+    assert "generate" in seen
+    assert "judge" in seen
+    assert "profile_check" in seen
+
+
+@pytest.mark.fast
 def test_run_pipeline_m01_happy_path(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LLM_BACKEND", "fake")
     result = run_pipeline(

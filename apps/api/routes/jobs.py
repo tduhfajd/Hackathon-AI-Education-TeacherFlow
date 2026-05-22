@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.auth.dependencies import get_current_user
 from apps.api.db.models import GenerationJob, User, VariantSet
 from apps.api.db.session import _async_session_factory, get_session
+from apps.api.pipeline.progress import step_label
 from apps.api.routes.tasks import load_owned_task
 
 router = APIRouter(prefix="/generation_jobs", tags=["jobs"])
@@ -62,18 +63,6 @@ async def get_generation_job(
     return GenerationJobResponse.model_validate(job)
 
 
-_STEP_LABELS: dict[str, str] = {
-    "analyze": "Анализирую задание…",
-    "generate": "Генерирую варианты…",
-    "judge_structural": "Судья 1: структура…",
-    "judge_difficulty": "Судья 2: сложность…",
-    "judge_semantic": "Судья 3: уникальность…",
-    "repair": "Исправляю варианты…",
-    "save": "Сохраняю результат…",
-    "regenerate": "Перегенерация варианта…",
-}
-
-
 @router.get("/{job_id}/stream")
 async def stream_generation_job(
     job_id: int,
@@ -105,8 +94,7 @@ async def stream_generation_job(
 
                 if row.step and row.step != last_step:
                     last_step = row.step
-                    label = _STEP_LABELS.get(row.step, row.step)
-                    yield f"event: step\ndata: {json.dumps(label, ensure_ascii=False)}\n\n"
+                    yield f"event: step\ndata: {json.dumps(row.step, ensure_ascii=False)}\n\n"
 
                 if row.status != last_status:
                     last_status = row.status

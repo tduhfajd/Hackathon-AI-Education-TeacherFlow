@@ -23,6 +23,7 @@ checks. Retries also absorb LLM nondeterminism when feedback alone is not enough
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
@@ -55,6 +56,8 @@ from apps.api.pipeline.voting import vote_on_variant
 # Per CLAUDE.md §5: 4 retries per variant_set total (NOT per variant).
 MAX_REPAIR_RETRIES = 4
 
+StepCallback = Callable[[str], None]
+
 
 @dataclass
 class PipelineResult:
@@ -85,6 +88,7 @@ def run_pipeline(
     fixture_id: str,
     request_id: str | None = None,
     variation_types: list[str] | None = None,
+    on_step: StepCallback | None = None,
 ) -> PipelineResult:
     """Run the full analyzer → generator → judges → voting pipeline.
 
@@ -95,10 +99,16 @@ def run_pipeline(
     If any variant is flagged `repair`, the orchestrator re-runs the generator
     with ``repair_notes`` built from judge and profile-distance reasons.
     """
+    def _step(name: str) -> None:
+        if on_step is not None:
+            on_step(name)
+
+    _step("analyze")
     profile = analyze(
         task_text=task_text, fixture_id=fixture_id, request_id=request_id
     )
 
+    _step("generate")
     variants = generate(
         task_text=task_text,
         expected_answer=expected_answer,
@@ -111,6 +121,7 @@ def run_pipeline(
 
     repair_attempts = 0
     while True:
+        _step("judge")
         structural_results, difficulty_results, semantic_result = _judge_all(
             profile=profile,
             reference_text=task_text,
@@ -120,6 +131,7 @@ def run_pipeline(
         )
 
         is_repair_attempt = repair_attempts >= MAX_REPAIR_RETRIES
+        _step("profile_check")
         variant_profiles = analyze_variant_profiles(
             variants=variants,
             fixture_id=fixture_id,
@@ -153,6 +165,7 @@ def run_pipeline(
             break
 
         repair_attempts += 1
+        _step("repair")
         variants = generate(
             task_text=task_text,
             expected_answer=expected_answer,
@@ -266,6 +279,7 @@ def run_single_regenerate(
     target_idx: int,
     fixture_id: str,
     request_id: str | None = None,
+    on_step: StepCallback | None = None,
 ) -> SingleRegenerateResult:
     """Regenerate one variant and re-run judges on it.
 
@@ -274,6 +288,11 @@ def run_single_regenerate(
     `target_idx` is replaced with the newly generated one before the
     semantic judge runs.
     """
+    def _step(name: str) -> None:
+        if on_step is not None:
+            on_step(name)
+
+    _step("generate")
     new_variant = generate_single(
         task_text=task_text,
         expected_answer=expected_answer,
@@ -283,6 +302,7 @@ def run_single_regenerate(
         request_id=request_id,
     )
 
+    _step("judge")
     struct = structural_judge(
         analyzer_output=profile,
         variant_text=new_variant.text,
@@ -315,6 +335,7 @@ def run_single_regenerate(
         request_id=request_id,
     )
 
+    _step("profile_check")
     variant_profile = analyze(
         task_text=new_variant.text,
         fixture_id=fixture_id,
