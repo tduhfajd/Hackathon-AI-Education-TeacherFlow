@@ -19,9 +19,38 @@ day0-smoke:
     - pip install --quiet -e ".[dev]"
     - python -m compileall apps scripts
     - python scripts/eval_prompt.py --prompt analyzer --fixture m01
+    - pytest -q -m fast
     - |
-      if [ -f tests/goldset.py ] && [ -f tests/antipattern.py ]; then
-        TF_ALLOW_LIVE_LLM=1 LLM_BACKEND=gigachat pytest tests/goldset.py tests/antipattern.py -q
+      if [ ! -f tests/goldset.py ] || [ ! -f tests/antipattern.py ]; then
+        echo "goldset gate not wired yet — Day 1 PR #5 / Day 3 work."
+        exit 0
+      fi
+      _ca="${CI_PROJECT_DIR}/infra/certs/russian_trusted_root_ca.crt"
+      if [ -n "${GIGACHAT_AUTH_KEY:-}" ]; then
+        echo "Running LIVE goldset + antipattern gate (LLM_BACKEND=gigachat)."
+        TF_ALLOW_LIVE_LLM=1 LLM_BACKEND=gigachat GIGACHAT_ASYNC=1 \
+          GIGACHAT_CA_BUNDLE="$_ca" \
+          pytest tests/goldset.py tests/antipattern.py -q
+      elif [ "$CI_COMMIT_BRANCH" = "main" ]; then
+        echo ""
+        echo "ERROR: GIGACHAT_AUTH_KEY is not set on protected branch main."
+        echo "  GitLab → Settings → CI/CD → Variables → GIGACHAT_AUTH_KEY"
+        echo "  (base64 client_id:client_secret from Sber Studio)"
+        echo "  Protected variables only inject on protected branches; main must be protected."
+        echo "  See docs/ci-runner-setup.md"
+        echo ""
+        exit 1
       else
-        echo "Day 1 goldset gate is not wired yet; smoke checks passed."
+        echo ""
+        echo "WARN: GIGACHAT_AUTH_KEY is not available in this MR job."
+        echo "  Protected CI variables are NOT injected into merge-request pipelines"
+        echo "  from unprotected feature branches (by design)."
+        echo ""
+        echo "  Running goldset-smoke (LLM_BACKEND=fake) — wiring only, NOT quality gate."
+        echo "  Live gate (≥80% pass/reject) runs on main after merge when the key is present."
+        echo ""
+        echo "  To enforce live gate on every MR: add GIGACHAT_AUTH_KEY and UNCHECK"
+        echo "  'Protect variable' in GitLab CI/CD Variables (trade-off: key visible to MR jobs)."
+        echo ""
+        LLM_BACKEND=fake pytest tests/goldset.py tests/antipattern.py -q
       fi
