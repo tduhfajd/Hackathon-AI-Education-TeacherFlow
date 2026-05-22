@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 
-import type { Task } from "@/lib/api-client";
+import { ProductIcon } from "@/components/icons/product-icon";
+import type { Subject, Task } from "@/lib/api-client";
+import { SUBJECT_ICONS } from "@/lib/icon-semantics";
 
 interface Props {
   tasks: Task[];
@@ -37,7 +39,13 @@ export function TaskList({ tasks }: Props) {
               </p>
             </div>
             <div className="flex flex-col items-end gap-1 text-xs text-muted-foreground">
-              <span className="rounded-full bg-secondary px-2 py-0.5 text-secondary-foreground">
+              <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-secondary-foreground">
+                <ProductIcon
+                  name={
+                    SUBJECT_ICONS[task.subject as Subject] ?? "file-text"
+                  }
+                  size="xs"
+                />
                 {SUBJECT_LABEL[task.subject] ?? task.subject}
               </span>
               <time dateTime={task.created_at}>

@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 
+import { ProductIcon } from "@/components/icons/product-icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -115,18 +116,22 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
             type="button"
             variant={inputMode === "text" ? "default" : "outline"}
             size="sm"
+            className="gap-2"
             onClick={() => setInputMode("text")}
             disabled={submitting}
           >
+            <ProductIcon name="file-text" size="sm" />
             Текст
           </Button>
           <Button
             type="button"
             variant={inputMode === "file" ? "default" : "outline"}
             size="sm"
+            className="gap-2"
             onClick={() => setInputMode("file")}
             disabled={submitting}
           >
+            <ProductIcon name="upload" size="sm" />
             Файл / Фото
           </Button>
         </div>

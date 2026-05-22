@@ -8,6 +8,7 @@ import {
 } from "@/components/layout/app-shell-header";
 import { TaskCreateForm } from "@/components/tasks/task-create-form";
 import { TaskList } from "@/components/tasks/task-list";
+import { ProductIcon } from "@/components/icons/product-icon";
 import { Button } from "@/components/ui/button";
 import { ApiError, tasks as tasksApi, type Task } from "@/lib/api-client";
 
@@ -29,7 +30,7 @@ export default function DashboardPage() {
         title="Рабочий стол"
         subtitle={state.user.email}
       >
-        <NavLinkButton href="/library" label="Библиотека" />
+        <NavLinkButton href="/library" label="Библиотека" icon="library" />
         <LogoutButton />
       </AppShellHeader>
 
@@ -66,7 +67,10 @@ function DashboardBody() {
     <section className="mt-10 space-y-6">
       {!creating && (
         <div className="flex justify-end">
-          <Button onClick={() => setCreating(true)}>+ Новое задание</Button>
+          <Button onClick={() => setCreating(true)} className="gap-2">
+            <ProductIcon name="plus" size="sm" />
+            Новое задание
+          </Button>
         </div>
       )}
 

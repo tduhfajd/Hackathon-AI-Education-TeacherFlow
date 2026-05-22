@@ -4,6 +4,7 @@ import * as React from "react";
 
 import ReactDiffViewer, { DiffMethod } from "react-diff-viewer-continued";
 
+import { ProductIcon } from "@/components/icons/product-icon";
 import { JudgeBadges } from "@/components/variants/judge-badges";
 import type { VariantSet } from "@/lib/api-client";
 
@@ -55,13 +56,15 @@ export function VariantDiffView({ variantSet, referenceText }: Props) {
         {compare.judge_results_json && (
           <div className="flex flex-wrap gap-2">
             {compare.judge_results_json.difficulty.pass && (
-              <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-800">
-                ✓ Сложность сохранена
+              <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-800">
+                <ProductIcon name="scale" size="xs" />
+                Сложность сохранена
               </span>
             )}
             {compare.judge_results_json.semantic.pass && (
-              <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs text-blue-800">
-                ✓ Ответы уникальны
+              <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 text-xs text-blue-800">
+                <ProductIcon name="scan-search" size="xs" />
+                Ответы уникальны
               </span>
             )}
           </div>

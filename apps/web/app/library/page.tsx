@@ -36,7 +36,11 @@ export default function LibraryPage() {
         title="Библиотека"
         subtitle="Поиск по названию · закреплённые сверху"
       >
-        <NavLinkButton href="/dashboard" label="Рабочий стол" />
+        <NavLinkButton
+          href="/dashboard"
+          label="Рабочий стол"
+          icon="clipboard-list"
+        />
         <LogoutButton />
       </AppShellHeader>
 

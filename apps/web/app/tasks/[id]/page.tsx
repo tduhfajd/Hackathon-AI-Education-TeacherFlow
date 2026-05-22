@@ -5,7 +5,9 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 
 import { useAuthGuard } from "@/components/auth/use-auth-guard";
+import { ProductIcon } from "@/components/icons/product-icon";
 import { Button } from "@/components/ui/button";
+import { VARIATION_ICONS } from "@/lib/icon-semantics";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { DeleteTaskButton } from "@/components/tasks/delete-task-button";
@@ -59,8 +61,9 @@ export default function TaskDetailPage() {
   return (
     <main className="container mx-auto max-w-5xl px-6 py-10">
       <Link href="/dashboard">
-        <Button variant="ghost" size="sm" className="-ml-3">
-          ← Назад к списку
+        <Button variant="ghost" size="sm" className="-ml-3 gap-2">
+          <ProductIcon name="arrow-left" size="sm" />
+          Назад к списку
         </Button>
       </Link>
       <TaskDetailBody taskId={taskId} />
@@ -228,6 +231,11 @@ function GenerationSection({ task }: { task: Task }) {
                   checked={variationTypes.includes(type)}
                   onChange={() => toggleVariation(type)}
                 />
+                <ProductIcon
+                  name={VARIATION_ICONS[type]}
+                  size="sm"
+                  className="text-muted-foreground"
+                />
                 {VARIATION_LABELS[type]}
               </label>
             ))}
@@ -254,7 +262,9 @@ function GenerationSection({ task }: { task: Task }) {
             <Button
               onClick={onGenerate}
               disabled={state.kind === "starting" || state.kind === "polling"}
+              className="gap-2"
             >
+              <ProductIcon name="sparkles" size="sm" />
               {state.kind === "ready" ? "Сгенерировать ещё" : "Сгенерировать"}
             </Button>
           </div>
@@ -311,9 +321,10 @@ function GenerationStatus({
   if (state.kind === "starting") {
     return (
       <div className="flex items-center gap-3 rounded-md bg-muted/40 px-4 py-3 text-sm">
-        <span
-          aria-hidden
-          className="inline-block h-2 w-2 animate-pulse rounded-full bg-primary"
+        <ProductIcon
+          name="loader"
+          size="sm"
+          className="animate-spin text-primary"
         />
         <span>Запускаем генерацию…</span>
       </div>
@@ -323,9 +334,10 @@ function GenerationStatus({
     return (
       <div className="space-y-2 rounded-md bg-muted/40 px-4 py-3 text-sm">
         <div className="flex items-center gap-3">
-          <span
-            aria-hidden
-            className="inline-block h-2 w-2 animate-pulse rounded-full bg-primary"
+          <ProductIcon
+            name="loader"
+            size="sm"
+            className="animate-spin text-primary"
           />
           <span className="font-medium">
             {state.currentStep ?? `Генерация: ${state.job?.status ?? "queued"}`}
@@ -335,7 +347,11 @@ function GenerationStatus({
           <ul className="space-y-1 pl-5 text-xs text-muted-foreground">
             {state.completedSteps.map((step) => (
               <li key={step} className="flex items-center gap-2">
-                <span className="text-green-600">✓</span>
+                <ProductIcon
+                  name="circle-check"
+                  size="xs"
+                  className="text-emerald-600"
+                />
                 <span>{step}</span>
               </li>
             ))}
@@ -405,7 +421,9 @@ function GenerationResult({
           size="sm"
           onClick={handleShare}
           disabled={shareBusy}
+          className="gap-2"
         >
+          <ProductIcon name="share-2" size="sm" />
           {shareBusy ? "Создаём ссылку…" : "Поделиться"}
         </Button>
       </div>
@@ -424,15 +442,19 @@ function GenerationResult({
           <Button
             variant={viewMode === "cards" ? "default" : "outline"}
             size="sm"
+            className="gap-2"
             onClick={() => onViewModeChange("cards")}
           >
+            <ProductIcon name="layout-grid" size="sm" />
             Карточки
           </Button>
           <Button
             variant={viewMode === "diff" ? "default" : "outline"}
             size="sm"
+            className="gap-2"
             onClick={() => onViewModeChange("diff")}
           >
+            <ProductIcon name="git-compare" size="sm" />
             Эталон vs вариант
           </Button>
         </div>

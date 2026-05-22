@@ -2,7 +2,9 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { SiteLogo } from "@/components/brand/site-logo";
+import { ProductIcon } from "@/components/icons/product-icon";
 import { Button } from "@/components/ui/button";
+import type { ProductIconName } from "@/lib/product-icons";
 
 type AppShellHeaderProps = {
   title: string;
@@ -37,13 +39,16 @@ export function AppShellHeader({
 export function NavLinkButton({
   href,
   label,
+  icon,
 }: {
   href: string;
   label: string;
+  icon?: ProductIconName;
 }) {
   return (
     <Link href={href}>
-      <Button variant="ghost" size="sm">
+      <Button variant="ghost" size="sm" className="gap-2">
+        {icon ? <ProductIcon name={icon} size="sm" /> : null}
         {label}
       </Button>
     </Link>
