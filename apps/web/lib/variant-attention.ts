@@ -26,7 +26,7 @@ export function formatAttentionHint(
   const scroll =
     "Прокрутите к карточкам вариантов ниже — у тех, что требуют внимания, жёлтая рамка.";
   const badges =
-    "Внизу карточки: бейдж вердикта и оси (сложность, уникальность); наведите на бейдж или откройте «Подробнее о вердиктах». Можно «Перегенерировать».";
+    "На карточке — цветные бейджи: сколько судей одобрили и что не совпало (структура, сложность, уникальность). Наведите на бейдж или откройте «Что не так». При необходимости — «Перегенерировать».";
 
   if (nums.length === total) {
     return `${scroll} ${badges}`;
@@ -38,24 +38,25 @@ export function formatAttentionHint(
   return `Карточки ${list} ниже с жёлтой рамкой. ${badges}`;
 }
 
-/** One-line scan summary of axes that failed (FINDING-004 / design-review). */
+/** One-line scan summary of axes that failed (teacher-facing). */
 export function formatFailingAxesSummary(
   judges: VariantJudgeResults,
 ): string | null {
   const parts: string[] = [];
   if (!judges.structural.pass) {
-    parts.push(`структура ${judges.structural.score}/10`);
+    parts.push("структура не совпадает с эталоном");
   }
   if (!judges.difficulty.pass) {
     const d = judges.difficulty.delta_estimate;
-    const sign = d > 0 ? "+" : d < 0 ? "" : "±";
-    parts.push(`сложность ${sign}${d}`);
+    if (d > 0) parts.push(`сложнее эталона (+${d})`);
+    else if (d < 0) parts.push(`проще эталона (${d})`);
+    else parts.push("сложность на грани допуска");
   }
   if (!judges.semantic.pass) {
-    parts.push(`уникальность ${judges.semantic.score}/10`);
+    parts.push(`мало отличий от эталона (${judges.semantic.score}/10)`);
   }
   if (parts.length > 0) {
-    return `Почему: ${parts.join(", ")}`;
+    return `Почему отмечено: ${parts.join("; ")}`;
   }
   const firstReason = judges.reasons.find((r) => r.trim());
   return firstReason ?? null;

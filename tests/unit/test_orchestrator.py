@@ -143,7 +143,7 @@ def test_repair_loop_exhausts_retries_then_needs_review(
         notes = retry_call.get("repair_notes")
         assert isinstance(notes, str)
         assert "Вариант" in notes
-        assert "structural" in notes or "difficulty" in notes
+        assert "Структура" in notes or "Сложность" in notes
 
 
 @pytest.mark.fast
@@ -181,7 +181,11 @@ def test_profile_distance_forces_repair_when_judges_pass(
     )
     assert result.repair_attempts >= 1
     assert any(d.decision in ("repair", "needs_review") for d in result.decisions)
-    assert any("profile:" in r for d in result.decisions for r in d.reasons)
+    assert any(
+        "эталон" in r.lower() or "вариант" in r.lower()
+        for d in result.decisions
+        for r in d.reasons
+    )
 
 
 @pytest.mark.fast

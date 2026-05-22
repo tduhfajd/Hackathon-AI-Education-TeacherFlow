@@ -103,7 +103,7 @@ def test_apply_gate_forces_repair_over_three_judge_pass() -> None:
     assert voted.decision == "keep"
     gated = apply_profile_distance_gate(voted, distance, is_repair_attempt=False)
     assert gated.decision == "repair"
-    assert any("profile:" in r for r in gated.reasons)
+    assert any("мышлен" in r.lower() or "Bloom" in r for r in gated.reasons)
 
 
 @pytest.mark.fast
