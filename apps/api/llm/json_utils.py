@@ -158,8 +158,25 @@ def escape_control_chars_in_strings(s: str) -> str:
     return "".join(out)
 
 
+def normalize_unicode_spaces(s: str) -> str:
+    """Replace non-standard Unicode spaces with regular ASCII spaces.
+
+    JSON only recognizes ASCII space, tab, CR and LF as whitespace. GigaChat
+    occasionally emits NBSP-like spaces between object tokens, which look fine
+    in the UI but fail `json.loads`.
+    """
+    return (
+        s.replace("\u00a0", " ")
+        .replace("\u202f", " ")
+        .replace("\u2007", " ")
+        .replace("\ufeff", "")
+    )
+
+
 def normalize_json_like(s: str) -> str:
     """Apply safe normalizations for common LLM JSON response mistakes."""
     return strip_plus_signs_from_numbers(
-        strip_trailing_commas(escape_control_chars_in_strings(s))
+        strip_trailing_commas(
+            escape_control_chars_in_strings(normalize_unicode_spaces(s))
+        )
     )
