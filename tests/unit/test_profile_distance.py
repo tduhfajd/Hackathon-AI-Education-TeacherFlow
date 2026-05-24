@@ -4,14 +4,19 @@ from __future__ import annotations
 
 import pytest
 
+from apps.api.llm.base import LLMError
+from apps.api.pipeline import profile_distance as pd_mod
 from apps.api.pipeline.profile_distance import (
     apply_profile_distance_gate,
     compute_profile_distance,
     policy_document_for_subject,
+    profiles_for_variants,
 )
 from apps.api.pipeline.schemas import (
     AnalyzerOutput,
     DifficultyJudgeOutput,
+    GeneratedVariant,
+    GeneratorOutput,
     SemanticJudgeOutput,
     StructuralJudgeOutput,
     VotingDecision,
@@ -131,3 +136,42 @@ def test_english_policy_loads_cefr_threshold() -> None:
     doc = policy_document_for_subject("english")
     assert doc.policy_name == "english"
     assert "cefr_level" in doc.thresholds
+
+
+@pytest.mark.fast
+def test_profiles_for_variants_handles_batch_llm_error(monkeypatch) -> None:
+    """except LLMError must not raise NameError when batch profile call fails."""
+
+    def _boom(**_kwargs: object) -> dict[int, AnalyzerOutput]:
+        raise LLMError("gigachat 429")
+
+    monkeypatch.setattr(pd_mod, "batch_variant_profiles_lite", _boom)
+    monkeypatch.setenv("LLM_BACKEND", "gigachat")
+
+    ref = AnalyzerOutput.model_validate(
+        dict(
+            subject="english",
+            steps=2,
+            operations=["past_simple"],
+            bloom_level="apply",
+            lexical_complexity="A2",
+            answer_form="текст",
+            invariants=["grammar: past_simple"],
+            cefr_level="A2",
+            grammar_targets=["past_simple"],
+        )
+    )
+    variants = GeneratorOutput(
+        variants=[
+            GeneratedVariant(idx=0, text="Variant A text here.", answer="a"),
+            GeneratedVariant(idx=1, text="Variant B text here.", answer="b"),
+        ]
+    )
+    profiles = profiles_for_variants(
+        reference=ref,
+        variants=variants,
+        fixture_id="test",
+        request_id=None,
+    )
+    assert profiles[0] is ref
+    assert profiles[1] is ref
