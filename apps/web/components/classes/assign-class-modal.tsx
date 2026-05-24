@@ -191,7 +191,7 @@ export function AssignClassModal({
         {step === "class" ? (
           <>
             <p className="text-sm text-muted-foreground">
-              Выберите класс. Состав и псевдонимы настраиваются на странице{" "}
+              Выберите класс. Состав учеников настраивается на странице{" "}
               <Link href="/classes" className="underline">
                 Классы
               </Link>
@@ -203,7 +203,7 @@ export function AssignClassModal({
                 <Link href="/classes" className="font-medium underline">
                   Создайте класс
                 </Link>{" "}
-                с псевдонимами учеников.
+                и добавьте учеников.
               </p>
             ) : (
               <div className="space-y-2">

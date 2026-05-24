@@ -58,7 +58,6 @@ function ClassDetailBody({ classId }: { classId: number }) {
   const [importText, setImportText] = React.useState("");
   const [importPreview, setImportPreview] = React.useState<string[] | null>(null);
   const docxInputRef = React.useRef<HTMLInputElement>(null);
-  const [generateCount, setGenerateCount] = React.useState("20");
 
   const load = React.useCallback(async () => {
     setError(null);
@@ -115,26 +114,6 @@ function ClassDetailBody({ classId }: { classId: number }) {
       setError(
         err instanceof ApiError ? err.message : "Не удалось удалить класс."
       );
-      setBusy(false);
-    }
-  };
-
-  const handleGenerate = async () => {
-    const count = Number.parseInt(generateCount, 10);
-    if (!Number.isFinite(count) || count < 1 || count > 60) {
-      setError("Укажите число от 1 до 60");
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      setMembers(await classesApi.generateNames(classId, count));
-      setImportPreview(null);
-    } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : "Не удалось сгенерировать имена."
-      );
-    } finally {
       setBusy(false);
     }
   };
@@ -265,37 +244,6 @@ function ClassDetailBody({ classId }: { classId: number }) {
           </div>
         </section>
 
-        <section className="rounded-lg border border-amber-200/80 bg-amber-50/80 p-4 text-sm text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-100">
-          Рекомендуем псевдонимы вместо реальных ФИО. Так проще соблюдать
-          требования к персональным данным.
-        </section>
-
-        <section className="rounded-lg border border-border bg-card p-6 shadow-sm">
-          <h2 className="text-lg font-semibold">Сгенерировать псевдонимы</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Добавятся к текущему составу (не заменят его).
-          </p>
-          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-            <div>
-              <label className="text-sm font-medium" htmlFor="gen-count">
-                Сколько
-              </label>
-              <Input
-                id="gen-count"
-                type="number"
-                min={1}
-                max={60}
-                className="mt-1.5 w-28"
-                value={generateCount}
-                onChange={(e) => setGenerateCount(e.target.value)}
-              />
-            </div>
-            <Button onClick={() => void handleGenerate()} disabled={busy}>
-              Сгенерировать
-            </Button>
-          </div>
-        </section>
-
         <section className="rounded-lg border border-border bg-card p-6 shadow-sm">
           <h2 className="text-lg font-semibold">Вставить список</h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -303,7 +251,7 @@ function ClassDetailBody({ classId }: { classId: number }) {
           </p>
           <Textarea
             className="mt-4 min-h-[120px]"
-            placeholder={"Ученик 1\nУченик 2\n…"}
+            placeholder={"Иванов Иван\nПетрова Мария\n…"}
             value={importText}
             onChange={(e) => setImportText(e.target.value)}
           />
@@ -369,7 +317,7 @@ function ClassDetailBody({ classId }: { classId: number }) {
             <p className="text-sm text-muted-foreground">Загрузка…</p>
           ) : members.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              Состав пуст. Сгенерируйте псевдонимы или вставьте список.
+              Состав пуст. Вставьте список ФИО или импортируйте из Word.
             </p>
           ) : (
             <ul className="divide-y divide-border rounded-lg border border-border bg-card">

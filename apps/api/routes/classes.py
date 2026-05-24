@@ -12,11 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from apps.api.auth.dependencies import get_current_user
-from apps.api.classes.pseudonyms import (
-    generate_pseudonyms,
-    parse_display_names,
-    parse_names_from_docx,
-)
+from apps.api.classes.roster_import import parse_display_names, parse_names_from_docx
 from apps.api.db.models import ClassMember, SchoolClass, User
 from apps.api.db.session import get_session
 
@@ -250,26 +246,6 @@ async def replace_members(
     _touch_class(school_class)
     await session.commit()
     return _member_responses(members)
-
-
-@router.post(
-    "/{class_id}/members/generate-names",
-    response_model=list[MemberResponse],
-    status_code=status.HTTP_201_CREATED,
-)
-async def generate_member_names(
-    class_id: int,
-    body: GenerateNamesRequest,
-    user: Annotated[User, Depends(get_current_user)],
-    session: Annotated[AsyncSession, Depends(get_session)],
-) -> list[MemberResponse]:
-    school_class = await load_owned_class(session, class_id, user.id)
-    names = generate_pseudonyms(body.count)
-    await _append_members(session, school_class, names)
-    _touch_class(school_class)
-    await session.commit()
-    school_class = await load_owned_class(session, class_id, user.id, load_members=True)
-    return _member_responses(school_class.members)
 
 
 @router.post("/{class_id}/members/import", response_model=ImportMembersResponse)

@@ -1,1 +1,1 @@
-"""Class roster helpers (pseudonyms, import parsing)."""
+"""Class roster helpers (import parsing)."""
