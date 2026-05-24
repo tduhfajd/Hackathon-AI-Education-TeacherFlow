@@ -25,6 +25,7 @@ export function ExportDownloadMenu({
 }: Props) {
   const [open, setOpen] = React.useState(false);
   const [previewOpen, setPreviewOpen] = React.useState(false);
+  const [showVariantNumber, setShowVariantNumber] = React.useState(false);
   const [menuStyle, setMenuStyle] = React.useState<React.CSSProperties | null>(
     null,
   );
@@ -82,6 +83,12 @@ export function ExportDownloadMenu({
     };
   }, [open]);
 
+  const studentHandoutOpts = {
+    layout: "handout" as const,
+    include_answers: false,
+    show_variant_number: showVariantNumber,
+  };
+
   const items: MenuItem[] = [
     {
       label: "Предпросмотр PDF для класса",
@@ -93,10 +100,7 @@ export function ExportDownloadMenu({
       group: "pdf",
       run: () =>
         downloadExportFile(
-          variantSetsApi.exportPdf(variantSetId, {
-            layout: "handout",
-            include_answers: false,
-          }),
+          variantSetsApi.exportPdf(variantSetId, studentHandoutOpts),
           `${slug}_razdatka.pdf`,
         ),
     },
@@ -126,7 +130,10 @@ export function ExportDownloadMenu({
       group: "zip",
       run: () =>
         downloadExportFile(
-          variantSetsApi.exportZip(variantSetId, { include_answers: false }),
+          variantSetsApi.exportZip(variantSetId, {
+            include_answers: false,
+            show_variant_number: showVariantNumber,
+          }),
           `${slug}_variants.zip`,
         ),
     },
@@ -144,10 +151,7 @@ export function ExportDownloadMenu({
       group: "docx",
       run: () =>
         downloadExportFile(
-          variantSetsApi.exportDocx(variantSetId, {
-            layout: "handout",
-            include_answers: false,
-          }),
+          variantSetsApi.exportDocx(variantSetId, studentHandoutOpts),
           `${slug}_razdatka.docx`,
         ),
     },
@@ -174,6 +178,20 @@ export function ExportDownloadMenu({
         style={menuStyle}
         className="overflow-y-auto rounded-lg border border-border bg-card py-1.5 text-card-foreground shadow-lg ring-1 ring-black/5"
       >
+        <label className="flex cursor-pointer items-start gap-2 border-b border-border px-3 py-2.5 text-left text-sm leading-snug">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={showVariantNumber}
+            onChange={(e) => setShowVariantNumber(e.target.checked)}
+          />
+          <span>
+            Номер варианта на листе ученика
+            <span className="mt-0.5 block text-xs text-muted-foreground">
+              Снимите, чтобы усложнить сравнение заданий между учениками
+            </span>
+          </span>
+        </label>
         {items.map((item, index) => {
           const prev = items[index - 1];
           const showDivider =
@@ -236,6 +254,7 @@ export function ExportDownloadMenu({
         open={previewOpen}
         onClose={() => setPreviewOpen(false)}
         variantSetId={variantSetId}
+        showVariantNumber={showVariantNumber}
       />
     </>
   );

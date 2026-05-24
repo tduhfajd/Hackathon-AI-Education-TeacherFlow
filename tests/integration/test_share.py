@@ -227,6 +227,7 @@ async def test_create_and_read_variant_card_share_seeded(client: AsyncClient) ->
     assert body["kind"] == "variant_card"
     assert body["title"] == "Seeded share test"
     assert body["variant_index"] >= 1
+    assert body["show_variant_number"] is False
     assert "content" in body
     assert "answer" not in body
     assert "variants" not in body

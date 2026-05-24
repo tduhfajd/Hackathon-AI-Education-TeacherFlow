@@ -10,22 +10,19 @@ import { share as shareApi } from "@/lib/api-client";
 type Props = {
   slug: string;
   title: string;
-  variantIndex?: number;
 };
 
-function exportBasename(title: string, variantIndex?: number): string {
-  const base =
-    title.replace(/[^\w\u0400-\u04FF-]+/g, "_").slice(0, 40) || "worksheet";
-  return variantIndex != null ? `${base}_variant_${variantIndex}` : base;
+function exportBasename(title: string): string {
+  return title.replace(/[^\w\u0400-\u04FF-]+/g, "_").slice(0, 40) || "worksheet";
 }
 
-export function ShareSaveActions({ slug, title, variantIndex }: Props) {
+export function ShareSaveActions({ slug, title }: Props) {
   const [downloading, setDownloading] = React.useState<"pdf" | "docx" | null>(
     null
   );
   const [error, setError] = React.useState<string | null>(null);
 
-  const basename = exportBasename(title, variantIndex);
+  const basename = exportBasename(title);
 
   const runDownload = async (format: "pdf" | "docx") => {
     setError(null);

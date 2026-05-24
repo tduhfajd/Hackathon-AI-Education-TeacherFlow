@@ -92,9 +92,10 @@ def _fixture() -> tuple[Task, VariantSet, VariantSetAssignment]:
 def test_handouts_only_on_site_rows() -> None:
     task, vs, assignment = _fixture()
     payload = build_assignment_export_payload(
-        task, vs, assignment, mode="handouts"
+        task, vs, assignment, mode="handouts", show_variant_number=False
     )
     assert payload["mode"] == "handouts"
+    assert payload["show_variant_number"] is False
     assert len(payload["rows"]) == 1
     assert payload["rows"][0]["display_name"] == "Аня"
     assert payload["class_name"] == "5А"

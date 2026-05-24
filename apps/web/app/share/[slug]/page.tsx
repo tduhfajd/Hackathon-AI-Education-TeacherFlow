@@ -91,15 +91,12 @@ export default function PublicSharePage() {
             {data.title}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {data.subject} · вариант {data.variant_index}
+            {data.subject}
+            {data.show_variant_number ? ` · вариант ${data.variant_index}` : ""}
             {data.student_label ? ` · ${data.student_label}` : ""}
           </p>
 
-          <ShareSaveActions
-            slug={slug}
-            title={data.title}
-            variantIndex={data.variant_index}
-          />
+          <ShareSaveActions slug={slug} title={data.title} />
 
           <section className="share-card mt-8 rounded-lg border bg-card p-6">
             <div>

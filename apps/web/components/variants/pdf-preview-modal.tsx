@@ -10,9 +10,15 @@ interface Props {
   open: boolean;
   onClose: () => void;
   variantSetId: number;
+  showVariantNumber?: boolean;
 }
 
-export function PdfPreviewModal({ open, onClose, variantSetId }: Props) {
+export function PdfPreviewModal({
+  open,
+  onClose,
+  variantSetId,
+  showVariantNumber = false,
+}: Props) {
   const [blobUrl, setBlobUrl] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -32,6 +38,7 @@ export function PdfPreviewModal({ open, onClose, variantSetId }: Props) {
         variantSetsApi.exportPdf(variantSetId, {
           layout: "handout",
           include_answers: false,
+          show_variant_number: showVariantNumber,
         })
       );
 
@@ -54,7 +61,7 @@ export function PdfPreviewModal({ open, onClose, variantSetId }: Props) {
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [open, variantSetId]);
+  }, [open, variantSetId, showVariantNumber]);
 
   React.useEffect(() => {
     if (open) return;

@@ -359,13 +359,23 @@ async def export_assignment_pdf(
     user: Annotated[User, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_session)],
     mode: Annotated[AssignmentExportMode, Query()],
+    show_variant_number: Annotated[bool | None, Query()] = None,
 ) -> Response:
     vs = await load_owned_variant_set(session, variant_set_id, user.id)
     assignment = await _load_assignment(session, variant_set_id, assignment_id, user.id)
     task = await load_owned_task(session, vs.task_id, user.id)
 
+    if show_variant_number is None:
+        show_variant_number = mode == "answer_key"
+
     try:
-        payload = build_assignment_export_payload(task, vs, assignment, mode=mode)
+        payload = build_assignment_export_payload(
+            task,
+            vs,
+            assignment,
+            mode=mode,
+            show_variant_number=show_variant_number,
+        )
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -382,6 +392,7 @@ async def export_assignment_pdf(
         detail={
             "assignment_id": assignment_id,
             "assignment_export_mode": mode,
+            "show_variant_number": show_variant_number,
         },
     )
     await session.commit()

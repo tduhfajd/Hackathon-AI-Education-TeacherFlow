@@ -76,6 +76,7 @@ class PublicVariantCardResponse(BaseModel):
     title: str
     subject: str
     variant_index: int
+    show_variant_number: bool = False
     student_label: str | None = None
     content: str
     content_html: str | None = None
@@ -217,10 +218,9 @@ def _share_handout_export_payload(link: ShareLink) -> tuple[dict, str]:
             include_answers=False,
             variant_idx=variant.idx,
             student_label=student_label,
+            show_variant_number=False,
         )
-        filename = (
-            f"{_safe_pdf_basename(task.title, variant_index=variant.idx + 1)}.pdf"
-        )
+        filename = f"{_safe_pdf_basename(task.title)}.pdf"
         return payload, filename
 
     payload = build_variant_set_export_payload(
@@ -229,6 +229,7 @@ def _share_handout_export_payload(link: ShareLink) -> tuple[dict, str]:
         layout="handout",
         include_answers=False,
         student_label=student_label,
+        show_variant_number=False,
     )
     filename = f"{_safe_pdf_basename(task.title)}.pdf"
     return payload, filename
@@ -350,6 +351,7 @@ async def get_public_share(
             title=task.title,
             subject=task.subject,
             variant_index=variant.idx + 1,
+            show_variant_number=False,
             student_label=student_label,
             content=variant.content,
             content_html=_variant_content_html(variant),

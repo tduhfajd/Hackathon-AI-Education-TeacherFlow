@@ -200,12 +200,14 @@
         </div>
         <div class="row">
           <span>Дата: <span class="line" style="min-width: 30mm">&nbsp;</span></span>
+          {% if show_variant_number %}
           <span>
             <strong>Вариант {{ v.idx }}</strong>
             {% if v.difficulty_label %}
             <span class="difficulty-badge" title="Отклонение сложности от эталона">{{ v.difficulty_label }}</span>
             {% endif %}
           </span>
+          {% endif %}
         </div>
       </div>
       <div class="variant-header">Задания</div>
@@ -221,9 +223,13 @@
       {% for v in variants %}
       <section class="variant variant-compact">
         <div class="variant-header">
+          {% if show_variant_number %}
           Вариант {{ v.idx }}
           {% if v.difficulty_label %}
           <span class="difficulty-badge" title="Отклонение сложности от эталона">{{ v.difficulty_label }}</span>
+          {% endif %}
+          {% else %}
+          Задания
           {% endif %}
         </div>
         <div class="content">{{ v.content_html | safe }}</div>

@@ -127,9 +127,11 @@
           <span><strong>{{ row.display_name }}</strong></span>
           <span>Класс: {{ class_name }}</span>
         </div>
+        {% if show_variant_number %}
         <div class="row">
           <span><strong>Вариант {{ row.variant_index }}</strong></span>
         </div>
+        {% endif %}
       </div>
       <div class="variant-header">Задание</div>
       <div class="content">{{ row.content_html | safe }}</div>
