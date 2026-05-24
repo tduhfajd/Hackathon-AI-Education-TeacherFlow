@@ -34,6 +34,7 @@ from apps.api.routes import (
     jobs,
     library,
     media,
+    root,
     share,
     stats,
     tasks,
@@ -70,9 +71,13 @@ def create_app() -> FastAPI:
     settings = get_settings()
 
     app = FastAPI(
-        title="teacherflow-api",
+        title="TeacherFlow API",
         version="0.1.0",
-        description="ИИ-генератор вариантов учебных заданий — backend.",
+        description=(
+            "REST API сервиса TeacherFlow — генерация вариантов учебных заданий, "
+            "контроль сложности, экспорт и публичные ссылки для учеников. "
+            "Документация: /docs · лендинг: /"
+        ),
         lifespan=lifespan,
     )
 
@@ -86,6 +91,7 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
+    app.include_router(root.router)
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(classes.router)

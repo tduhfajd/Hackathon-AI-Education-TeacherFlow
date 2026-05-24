@@ -34,11 +34,14 @@ def render_variant_set_docx(payload: dict) -> bytes:
                 "Фамилия, имя: _________________________   "
                 "Класс: _________   Дата: __________"
             )
-        header = f"Вариант {variant['idx']}"
-        diff_label = variant.get("difficulty_label")
-        if diff_label:
-            header = f"{header} ({diff_label})"
-        doc.add_heading(header, level=1)
+        if payload.get("show_variant_number", True):
+            header = f"Вариант {variant['idx']}"
+            diff_label = variant.get("difficulty_label")
+            if diff_label:
+                header = f"{header} ({diff_label})"
+            doc.add_heading(header, level=1)
+        elif layout == "handout":
+            doc.add_heading("Задания", level=1)
         for line in variant["content"].splitlines():
             stripped = line.strip()
             if stripped:

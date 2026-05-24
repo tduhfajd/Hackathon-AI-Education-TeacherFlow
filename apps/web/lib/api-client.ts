@@ -475,9 +475,17 @@ export const assignments = {
   exportPdf: (
     variantSetId: number,
     assignmentId: number,
-    mode: "handouts" | "answer_key"
-  ): string =>
-    `${BASE}/variant_sets/${variantSetId}/assignments/${assignmentId}/export?mode=${mode}`,
+    mode: "handouts" | "answer_key",
+    opts?: { show_variant_number?: boolean }
+  ): string => {
+    const params = new URLSearchParams({ mode });
+    if (opts?.show_variant_number === false) {
+      params.set("show_variant_number", "false");
+    } else if (opts?.show_variant_number === true) {
+      params.set("show_variant_number", "true");
+    }
+    return `${BASE}/variant_sets/${variantSetId}/assignments/${assignmentId}/export?${params}`;
+  },
 };
 
 export const variantSets = {
@@ -516,6 +524,7 @@ export const variantSets = {
       include_answers?: boolean;
       variant_idx?: number;
       answers_only?: boolean;
+      show_variant_number?: boolean;
     }
   ): string => {
     const params = new URLSearchParams();
@@ -525,25 +534,44 @@ export const variantSets = {
       params.set("variant_idx", String(opts.variant_idx));
     }
     if (opts?.answers_only) params.set("answers_only", "true");
+    if (opts?.show_variant_number === false) {
+      params.set("show_variant_number", "false");
+    } else if (opts?.show_variant_number === true) {
+      params.set("show_variant_number", "true");
+    }
     const qs = params.toString();
     return `${BASE}/exports/${variantSetId}/pdf${qs ? `?${qs}` : ""}`;
   },
   exportDocx: (
     variantSetId: number,
-    opts?: { layout?: "handout" | "compact"; include_answers?: boolean }
+    opts?: {
+      layout?: "handout" | "compact";
+      include_answers?: boolean;
+      show_variant_number?: boolean;
+    }
   ): string => {
     const params = new URLSearchParams();
     if (opts?.layout) params.set("layout", opts.layout);
     if (opts?.include_answers === false) params.set("include_answers", "false");
+    if (opts?.show_variant_number === false) {
+      params.set("show_variant_number", "false");
+    } else if (opts?.show_variant_number === true) {
+      params.set("show_variant_number", "true");
+    }
     const qs = params.toString();
     return `${BASE}/exports/${variantSetId}/docx${qs ? `?${qs}` : ""}`;
   },
   exportZip: (
     variantSetId: number,
-    opts?: { include_answers?: boolean }
+    opts?: { include_answers?: boolean; show_variant_number?: boolean }
   ): string => {
     const params = new URLSearchParams();
     if (opts?.include_answers) params.set("include_answers", "true");
+    if (opts?.show_variant_number === false) {
+      params.set("show_variant_number", "false");
+    } else if (opts?.show_variant_number === true) {
+      params.set("show_variant_number", "true");
+    }
     const qs = params.toString();
     return `${BASE}/exports/${variantSetId}/zip${qs ? `?${qs}` : ""}`;
   },
@@ -566,6 +594,8 @@ export interface PublicShareCard {
   title: string;
   subject: string;
   variant_index: number;
+  /** False for student links — UI must not show variant number. */
+  show_variant_number: boolean;
   student_label: string | null;
   content: string;
   content_html?: string | null;

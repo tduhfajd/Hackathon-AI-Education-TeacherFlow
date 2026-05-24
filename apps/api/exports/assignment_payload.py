@@ -20,6 +20,7 @@ def build_assignment_export_payload(
     assignment: VariantSetAssignment,
     *,
     mode: AssignmentExportMode,
+    show_variant_number: bool = True,
 ) -> dict:
     variants = _variant_by_id(vs)
     rows_sorted = sorted(
@@ -58,5 +59,6 @@ def build_assignment_export_payload(
         "class_name": assignment.school_class.name if assignment.school_class else "",
         "policy_version": vs.policy_version,
         "mode": mode,
+        "show_variant_number": show_variant_number,
         "rows": export_rows,
     }

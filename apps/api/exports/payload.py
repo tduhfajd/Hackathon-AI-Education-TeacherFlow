@@ -40,6 +40,7 @@ def build_variant_set_export_payload(
     variant_idx: int | None = None,
     answers_only: bool = False,
     student_label: str | None = None,
+    show_variant_number: bool = True,
 ) -> dict:
     rows = _variant_export_rows(vs)
     if variant_idx is not None:
@@ -54,5 +55,6 @@ def build_variant_set_export_payload(
         "include_answers": include_answers and not answers_only,
         "answers_only": answers_only,
         "student_label": student_label,
+        "show_variant_number": show_variant_number,
         "variants": rows if not answers_only else _variant_export_rows(vs),
     }

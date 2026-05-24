@@ -72,3 +72,12 @@ def test_export_payload_includes_difficulty_label() -> None:
     payload = build_variant_set_export_payload(task, vs)
     assert payload["variants"][0]["difficulty_label"] == "Δ 0"
     assert payload["variants"][1]["difficulty_label"] == "Δ +1"
+
+
+@pytest.mark.fast
+def test_export_payload_can_hide_variant_number() -> None:
+    task, vs = _fake_set()
+    payload = build_variant_set_export_payload(
+        task, vs, include_answers=False, show_variant_number=False
+    )
+    assert payload["show_variant_number"] is False

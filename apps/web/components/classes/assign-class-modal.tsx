@@ -327,7 +327,9 @@ function AssignmentResultTable({
   const onSiteCount = rows.filter((r) => r.on_site).length;
 
   const downloadPdf = (mode: "handouts" | "answer_key") => {
-    const path = assignmentsApi.exportPdf(variantSetId, assignmentId, mode);
+    const path = assignmentsApi.exportPdf(variantSetId, assignmentId, mode, {
+      show_variant_number: mode === "answer_key",
+    });
     const suffix = mode === "handouts" ? "handouts" : "answer_key";
     void downloadExportFile(path, `assignment_${assignmentId}_${suffix}.pdf`, {
       method: "POST",

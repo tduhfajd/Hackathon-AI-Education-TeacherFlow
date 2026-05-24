@@ -39,6 +39,7 @@ async def _load_exportable_variant_set(
     include_answers: bool = True,
     variant_idx: int | None = None,
     answers_only: bool = False,
+    show_variant_number: bool = True,
 ) -> tuple[VariantSet, dict]:
     vs = (await session.execute(
         select(VariantSet)
@@ -70,6 +71,7 @@ async def _load_exportable_variant_set(
             include_answers=include_answers,
             variant_idx=variant_idx,
             answers_only=answers_only,
+            show_variant_number=show_variant_number,
         )
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -104,6 +106,7 @@ async def export_variant_set_pdf(
     include_answers: Annotated[bool, Query()] = True,
     variant_idx: Annotated[int | None, Query(ge=0, le=9)] = None,
     answers_only: Annotated[bool, Query()] = False,
+    show_variant_number: Annotated[bool, Query()] = True,
 ) -> Response:
     if answers_only and variant_idx is not None:
         raise HTTPException(
@@ -119,6 +122,7 @@ async def export_variant_set_pdf(
         include_answers=include_answers,
         variant_idx=variant_idx,
         answers_only=answers_only,
+        show_variant_number=show_variant_number,
     )
     pdf_bytes = render_variant_set_pdf(payload)
     await record_modification_event(
@@ -132,6 +136,7 @@ async def export_variant_set_pdf(
             "include_answers": include_answers,
             "variant_idx": variant_idx,
             "answers_only": answers_only,
+            "show_variant_number": show_variant_number,
         },
     )
     await session.commit()
@@ -157,6 +162,7 @@ async def export_variant_set_docx(
     session: Annotated[AsyncSession, Depends(get_session)],
     layout: Annotated[ExportLayout, Query()] = "handout",
     include_answers: Annotated[bool, Query()] = True,
+    show_variant_number: Annotated[bool, Query()] = True,
 ) -> Response:
     vs, payload = await _load_exportable_variant_set(
         session,
@@ -164,6 +170,7 @@ async def export_variant_set_docx(
         user.id,
         layout=layout,
         include_answers=include_answers,
+        show_variant_number=show_variant_number,
     )
     docx_bytes = render_variant_set_docx(payload)
     await record_modification_event(
@@ -172,7 +179,11 @@ async def export_variant_set_docx(
         event_type="export_docx",
         task_id=vs.task_id,
         variant_set_id=variant_set_id,
-        detail={"layout": layout, "include_answers": include_answers},
+        detail={
+            "layout": layout,
+            "include_answers": include_answers,
+            "show_variant_number": show_variant_number,
+        },
     )
     await session.commit()
     filename = f"variants_{variant_set_id}.docx"
@@ -190,6 +201,7 @@ async def export_variant_set_zip(
     user: Annotated[User, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_session)],
     include_answers: Annotated[bool, Query()] = False,
+    show_variant_number: Annotated[bool, Query()] = True,
 ) -> Response:
     """One PDF per variant in a ZIP; optional separate answers.pdf inside."""
     vs, payload = await _load_exportable_variant_set(
@@ -198,6 +210,7 @@ async def export_variant_set_zip(
         user.id,
         layout="handout",
         include_answers=False,
+        show_variant_number=show_variant_number,
     )
     if not payload["variants"]:
         raise HTTPException(
@@ -212,7 +225,10 @@ async def export_variant_set_zip(
         event_type="export_zip",
         task_id=vs.task_id,
         variant_set_id=variant_set_id,
-        detail={"include_answers": include_answers},
+        detail={
+            "include_answers": include_answers,
+            "show_variant_number": show_variant_number,
+        },
     )
     await session.commit()
     filename = f"variants_{variant_set_id}_zip.zip"
