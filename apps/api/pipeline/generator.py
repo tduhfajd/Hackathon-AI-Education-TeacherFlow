@@ -32,6 +32,7 @@ from apps.api.pipeline.variation_types import (
     format_variation_types_for_prompt,
     normalize_variation_types,
 )
+from apps.api.pipeline.worksheet_strip import strip_worksheet_boilerplate
 from apps.api.pipeline.schemas import (
     AnalyzerOutput,
     GeneratedVariant,
@@ -44,6 +45,17 @@ _NO_REPAIR_NOTES = "Нет — это первичная генерация, о�
 
 PROMPT_NAME = "generator"
 FIXTURES_DIR = Path(__file__).resolve().parent.parent / "prompts" / "fixtures" / PROMPT_NAME
+
+
+def _strip_variant_bodies(output: GeneratorOutput) -> GeneratorOutput:
+    return output.model_copy(
+        update={
+            "variants": [
+                v.model_copy(update={"text": strip_worksheet_boilerplate(v.text)})
+                for v in output.variants
+            ]
+        }
+    )
 
 
 def format_repair_notes(
@@ -96,7 +108,7 @@ def _generator_variables(
     fragments = normalize_locked_fragments(locked_fragments)
     nr = normalize_number_range(number_range)
     return {
-        "task_text": task_text,
+        "task_text": strip_worksheet_boilerplate(task_text),
         "expected_answer": expected_answer,
         "profile_json": profile.model_dump_json(indent=2),
         "n_variants": str(n_variants),
@@ -145,22 +157,23 @@ def generate(
     cassette_key = f"{fixture_id}_n{n_variants}"
 
     if backend == "fake":
-        return _load_fixture(cassette_key)
+        return _strip_variant_bodies(_load_fixture(cassette_key))
 
     if backend == "recorded":
         client = RecordedLLMClient()
-        return client.call(
+        out = client.call(
             prompt=PROMPT_NAME,
             fixture_id=cassette_key,
             schema=GeneratorOutput,
             request_id=request_id,
         )
+        return _strip_variant_bodies(out)
 
     if backend == "gigachat":
         client = GigaChatClient(
             model=os.environ.get("GIGACHAT_MODEL_GENERATOR", os.environ.get("GIGACHAT_MODEL_PRO", "GigaChat-2-Pro"))
         )
-        return client.call(
+        out = client.call(
             prompt=PROMPT_NAME,
             fixture_id=cassette_key,
             schema=GeneratorOutput,
@@ -176,6 +189,7 @@ def generate(
                 number_range=number_range,
             ),
         )
+        return _strip_variant_bodies(out)
 
     raise LLMError(f"unknown LLM_BACKEND: {backend!r}")
 
@@ -219,7 +233,7 @@ def generate_single(
         src = multi.variants[variant_idx % len(multi.variants)]
         return GeneratedVariant(
             idx=variant_idx,
-            text=src.text,
+            text=strip_worksheet_boilerplate(src.text),
             answer=src.answer,
             profile=src.profile,
         )
@@ -233,7 +247,11 @@ def generate_single(
             request_id=request_id,
         )
         v = out.variants[0]
-        return GeneratedVariant(idx=variant_idx, text=v.text, answer=v.answer)
+        return GeneratedVariant(
+            idx=variant_idx,
+            text=strip_worksheet_boilerplate(v.text),
+            answer=v.answer,
+        )
 
     if backend == "gigachat":
         client = GigaChatClient(
@@ -256,6 +274,10 @@ def generate_single(
             ),
         )
         v = out.variants[0]
-        return GeneratedVariant(idx=variant_idx, text=v.text, answer=v.answer)
+        return GeneratedVariant(
+            idx=variant_idx,
+            text=strip_worksheet_boilerplate(v.text),
+            answer=v.answer,
+        )
 
     raise LLMError(f"unknown LLM_BACKEND: {backend!r}")

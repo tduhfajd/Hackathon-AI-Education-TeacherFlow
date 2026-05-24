@@ -11,7 +11,10 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
+import re
+
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,8 +31,8 @@ from apps.api.db.models import (
     VariantSet,
 )
 from apps.api.db.session import get_session
-from apps.api.exports.html_sanitize import sanitize_html
-from apps.api.exports.text_format import format_plain_text_to_html
+from apps.api.exports import render_variant_set_pdf
+from apps.api.exports.payload import build_variant_set_export_payload
 from apps.api.pipeline.variant_readiness import variant_set_ready_for_export
 from apps.api.routes.tasks import load_owned_task
 
@@ -144,9 +147,90 @@ async def _load_owned_variant(
 
 
 def _variant_content_html(variant: Variant) -> str:
-    if variant.content_html:
-        return sanitize_html(variant.content_html)
-    return format_plain_text_to_html(variant.content)
+    from apps.api.pipeline.worksheet_strip import variant_body_html
+
+    return variant_body_html(variant.content, variant.content_html)
+
+
+def _safe_pdf_basename(title: str, *, variant_index: int | None = None) -> str:
+    slug = re.sub(r"[^\w\u0400-\u04FF-]+", "_", title.strip()).strip("_")
+    slug = slug[:60] or "worksheet"
+    if variant_index is not None:
+        return f"{slug}_variant_{variant_index}"
+    return slug
+
+
+async def _load_public_share_link(
+    session: AsyncSession,
+    slug: str,
+    *,
+    increment_views: bool,
+) -> ShareLink:
+    result = await session.execute(
+        select(ShareLink)
+        .where(ShareLink.slug == slug)
+        .options(
+            selectinload(ShareLink.variant),
+            selectinload(ShareLink.assignment_row).selectinload(AssignmentRow.member),
+            selectinload(ShareLink.variant_set).selectinload(VariantSet.variants),
+            selectinload(ShareLink.variant_set).selectinload(VariantSet.task),
+        )
+    )
+    link = result.scalar_one_or_none()
+    if link is None:
+        raise HTTPException(status_code=404, detail="share link not found")
+
+    if _is_expired(link.expires_at):
+        raise HTTPException(status_code=410, detail="share link expired")
+
+    vs = link.variant_set
+    if not variant_set_ready_for_export(vs.status, list(vs.variants)):
+        raise HTTPException(status_code=404, detail="variant set unavailable")
+
+    if increment_views:
+        link.view_count += 1
+        await session.commit()
+
+    return link
+
+
+def _student_label_for_link(link: ShareLink) -> str | None:
+    if link.assignment_row and link.assignment_row.member:
+        return link.assignment_row.member.display_name
+    return None
+
+
+def _share_handout_pdf_payload(link: ShareLink) -> tuple[dict, str]:
+    vs = link.variant_set
+    task = vs.task
+    student_label = _student_label_for_link(link)
+
+    if link.share_kind == SHARE_KIND_VARIANT_CARD:
+        variant = link.variant
+        if variant is None:
+            raise HTTPException(status_code=404, detail="share link variant missing")
+        payload = build_variant_set_export_payload(
+            task,
+            vs,
+            layout="handout",
+            include_answers=False,
+            variant_idx=variant.idx,
+            student_label=student_label,
+        )
+        filename = (
+            f"{_safe_pdf_basename(task.title, variant_index=variant.idx + 1)}.pdf"
+        )
+        return payload, filename
+
+    payload = build_variant_set_export_payload(
+        task,
+        vs,
+        layout="handout",
+        include_answers=False,
+        student_label=student_label,
+    )
+    filename = f"{_safe_pdf_basename(task.title)}.pdf"
+    return payload, filename
 
 
 @router.post("/share_links", status_code=status.HTTP_410_GONE)
@@ -252,39 +336,15 @@ async def get_public_share(
     slug: str,
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> PublicVariantCardResponse | PublicShareLegacyResponse:
-    result = await session.execute(
-        select(ShareLink)
-        .where(ShareLink.slug == slug)
-        .options(
-            selectinload(ShareLink.variant),
-            selectinload(ShareLink.assignment_row).selectinload(AssignmentRow.member),
-            selectinload(ShareLink.variant_set).selectinload(VariantSet.variants),
-            selectinload(ShareLink.variant_set).selectinload(VariantSet.task),
-        )
-    )
-    link = result.scalar_one_or_none()
-    if link is None:
-        raise HTTPException(status_code=404, detail="share link not found")
-
-    if _is_expired(link.expires_at):
-        raise HTTPException(status_code=410, detail="share link expired")
-
+    link = await _load_public_share_link(session, slug, increment_views=True)
     vs = link.variant_set
-    if not variant_set_ready_for_export(vs.status, list(vs.variants)):
-        raise HTTPException(status_code=404, detail="variant set unavailable")
-
-    link.view_count += 1
-    await session.commit()
-
     task = vs.task
 
     if link.share_kind == SHARE_KIND_VARIANT_CARD:
         variant = link.variant
         if variant is None:
             raise HTTPException(status_code=404, detail="share link variant missing")
-        student_label = None
-        if link.assignment_row and link.assignment_row.member:
-            student_label = link.assignment_row.member.display_name
+        student_label = _student_label_for_link(link)
         return PublicVariantCardResponse(
             title=task.title,
             subject=task.subject,
@@ -304,13 +364,25 @@ async def get_public_share(
             PublicVariantResponse(
                 idx=v.idx + 1,
                 content=v.content,
-                content_html=(
-                    sanitize_html(v.content_html)
-                    if v.content_html
-                    else format_plain_text_to_html(v.content)
-                ),
+                content_html=_variant_content_html(v),
             )
             for v in sorted_variants
         ],
         view_count=link.view_count,
+    )
+
+
+@router.get("/share/{slug}/pdf")
+async def get_public_share_pdf(
+    slug: str,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> Response:
+    """Public handout PDF for a shared variant card (no auth, no answers)."""
+    link = await _load_public_share_link(session, slug, increment_views=False)
+    payload, filename = _share_handout_pdf_payload(link)
+    pdf_bytes = render_variant_set_pdf(payload)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

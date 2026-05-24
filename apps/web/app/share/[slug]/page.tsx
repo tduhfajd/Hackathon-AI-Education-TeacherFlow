@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 
 import { SiteLogo } from "@/components/brand/site-logo";
 import { AppPage, AppPageContainer } from "@/components/layout/app-page";
+import { ShareSaveActions } from "@/components/share/share-save-actions";
 import { HtmlContentView } from "@/components/tasks/html-content-view";
 import { TaskContentView } from "@/components/tasks/task-content-view";
 import {
@@ -65,8 +66,24 @@ export default function PublicSharePage() {
   if (isPublicShareCard(data)) {
     return (
       <AppPage>
+        <style>{`
+          @media print {
+            .share-actions,
+            .share-site-logo,
+            .share-footer {
+              display: none !important;
+            }
+            .share-card {
+              border: none !important;
+              padding: 0 !important;
+              box-shadow: none !important;
+            }
+          }
+        `}</style>
         <AppPageContainer className="max-w-3xl py-10">
-          <SiteLogo />
+          <div className="share-site-logo">
+            <SiteLogo />
+          </div>
           <p className="mt-4 text-xs uppercase tracking-wide text-muted-foreground">
             Задание для самостоятельной работы
           </p>
@@ -78,7 +95,13 @@ export default function PublicSharePage() {
             {data.student_label ? ` · ${data.student_label}` : ""}
           </p>
 
-          <section className="mt-8 rounded-lg border bg-card p-6">
+          <ShareSaveActions
+            slug={slug}
+            title={data.title}
+            variantIndex={data.variant_index}
+          />
+
+          <section className="share-card mt-8 rounded-lg border bg-card p-6">
             <div>
               {data.content_html ? (
                 <HtmlContentView html={data.content_html} />
@@ -88,8 +111,8 @@ export default function PublicSharePage() {
             </div>
           </section>
 
-          <p className="mt-10 text-center text-xs text-muted-foreground">
-            TeacherFlow · только просмотр
+          <p className="share-footer mt-10 text-center text-xs text-muted-foreground">
+            TeacherFlow · сохраните PDF или распечатайте для работы
           </p>
         </AppPageContainer>
       </AppPage>
@@ -98,8 +121,19 @@ export default function PublicSharePage() {
 
   return (
     <AppPage>
+      <style>{`
+        @media print {
+          .share-actions,
+          .share-site-logo,
+          .share-footer {
+            display: none !important;
+          }
+        }
+      `}</style>
       <AppPageContainer className="max-w-3xl py-10">
-        <SiteLogo />
+        <div className="share-site-logo">
+          <SiteLogo />
+        </div>
         <p className="mt-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
           {data.deprecated_notice}
         </p>
@@ -107,6 +141,8 @@ export default function PublicSharePage() {
           {data.title}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">{data.subject}</p>
+
+        <ShareSaveActions slug={slug} title={data.title} />
 
         <div className="mt-8 space-y-6">
           {data.variants.map((v) => (
@@ -123,8 +159,8 @@ export default function PublicSharePage() {
           ))}
         </div>
 
-        <p className="mt-10 text-center text-xs text-muted-foreground">
-          Просмотров: {data.view_count}
+        <p className="share-footer mt-10 text-center text-xs text-muted-foreground">
+          Просмотров: {data.view_count} · сохраните PDF для работы
         </p>
       </AppPageContainer>
     </AppPage>
