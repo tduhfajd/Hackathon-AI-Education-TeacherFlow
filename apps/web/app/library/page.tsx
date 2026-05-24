@@ -7,6 +7,7 @@ import { LogoutButton, useAuthGuard } from "@/components/auth/use-auth-guard";
 import { AppPage, AppPageContainer } from "@/components/layout/app-page";
 import {
   AppShellHeader,
+  HelpNavLinkButton,
   NavLinkButton,
 } from "@/components/layout/app-shell-header";
 import { DeleteTaskButton } from "@/components/tasks/delete-task-button";
@@ -38,6 +39,7 @@ export default function LibraryPage() {
           title="Библиотека"
           subtitle="Поиск · предмет · тема · закреплённые сверху"
         >
+          <HelpNavLinkButton />
           <NavLinkButton
             href="/dashboard"
             label="Рабочий стол"

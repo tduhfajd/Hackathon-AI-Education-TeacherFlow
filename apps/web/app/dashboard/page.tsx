@@ -5,6 +5,7 @@ import { LogoutButton, useAuthGuard } from "@/components/auth/use-auth-guard";
 import { AppPage, AppPageContainer } from "@/components/layout/app-page";
 import {
   AppShellHeader,
+  HelpNavLinkButton,
   NavLinkButton,
 } from "@/components/layout/app-shell-header";
 import { TaskCreateForm } from "@/components/tasks/task-create-form";
@@ -32,6 +33,7 @@ export default function DashboardPage() {
           title="Рабочий стол"
           subtitle={state.user.email}
         >
+          <HelpNavLinkButton />
           <NavLinkButton href="/classes" label="Классы" icon="users" />
           <NavLinkButton href="/library" label="Библиотека" icon="library" />
           <NavLinkButton href="/stats" label="Статистика" icon="sigma" />

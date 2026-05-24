@@ -65,9 +65,14 @@ export default function StatsPage() {
               Сводка по вашим заданиям, генерациям и экспортам
             </p>
           </div>
-          <Link href="/library" className="text-sm text-primary hover:underline">
-            Библиотека
-          </Link>
+          <div className="flex flex-wrap gap-4 text-sm">
+            <Link href="/help" className="text-primary hover:underline">
+              Справка
+            </Link>
+            <Link href="/library" className="text-primary hover:underline">
+              Библиотека
+            </Link>
+          </div>
         </header>
         {error ? (
           <p className="text-sm text-destructive" role="alert">

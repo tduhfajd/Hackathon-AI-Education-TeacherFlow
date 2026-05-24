@@ -8,6 +8,7 @@ import { LogoutButton, useAuthGuard } from "@/components/auth/use-auth-guard";
 import { AppPage, AppPageContainer } from "@/components/layout/app-page";
 import {
   AppShellHeader,
+  HelpNavLinkButton,
   NavLinkButton,
 } from "@/components/layout/app-shell-header";
 import { ProductIcon } from "@/components/icons/product-icon";
@@ -34,6 +35,7 @@ export default function ClassesPage() {
           title="Классы"
           subtitle="Псевдонимы учеников для раздачи вариантов"
         >
+          <HelpNavLinkButton />
           <NavLinkButton href="/dashboard" label="Рабочий стол" icon="clipboard-list" />
           <NavLinkButton href="/library" label="Библиотека" icon="library" />
           <LogoutButton />
