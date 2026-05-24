@@ -22,10 +22,10 @@ export function HelpFooter() {
         <Link
           href={HELP_PDF_PATH}
           className="text-primary underline-offset-4 hover:underline"
+          download
         >
           Скачать всю справку (PDF)
         </Link>
-        <span className="ml-2 text-xs">— появится после сборки всех разделов</span>
       </p>
     </footer>
   );

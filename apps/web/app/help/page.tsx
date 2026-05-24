@@ -62,10 +62,13 @@ export default function HelpHubPage() {
       <section className="mt-8 rounded-lg border border-dashed border-border bg-muted/20 p-4 text-sm">
         <p className="font-medium text-foreground">Справка одним файлом</p>
         <p className="mt-1 text-muted-foreground">
-          PDF для методиста или офлайн-чтения появится, когда все разделы будут
-          готовы. Ссылка:{" "}
-          <Link href={HELP_PDF_PATH} className="text-primary hover:underline">
-            скачать PDF
+          Все разделы одним файлом — для методиста или офлайн.{" "}
+          <Link
+            href={HELP_PDF_PATH}
+            className="text-primary hover:underline"
+            download
+          >
+            Скачать PDF
           </Link>
           .
         </p>
