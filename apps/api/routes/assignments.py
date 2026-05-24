@@ -366,7 +366,7 @@ async def export_assignment_pdf(
     task = await load_owned_task(session, vs.task_id, user.id)
 
     if show_variant_number is None:
-        show_variant_number = mode == "answer_key"
+        show_variant_number = mode != "answer_key"
 
     try:
         payload = build_assignment_export_payload(
