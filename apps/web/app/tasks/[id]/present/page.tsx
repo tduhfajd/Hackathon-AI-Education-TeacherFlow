@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 
 import { useAuthGuard } from "@/components/auth/use-auth-guard";
 import { HtmlContentView } from "@/components/tasks/html-content-view";
-import { TaskContentView } from "@/components/tasks/task-content-view";
+import { worksheetDisplayHtml } from "@/lib/format-task-content";
 import { JudgeBadges } from "@/components/variants/judge-badges";
 import { tasks as tasksApi, variantSets } from "@/lib/api-client";
 import { isFastQualityMode, variantSetQualityMode } from "@/lib/quality-mode";
@@ -17,7 +17,6 @@ export default function PresentModePage() {
   const taskId = Number(params.id);
   const [taskTitle, setTaskTitle] = React.useState("");
   const [reference, setReference] = React.useState("");
-  const [referenceHtml, setReferenceHtml] = React.useState<string | null>(null);
   const [variants, setVariants] = React.useState<
     Awaited<ReturnType<typeof variantSets.get>>["variants"]
   >([]);
@@ -31,7 +30,6 @@ export default function PresentModePage() {
         const task = await tasksApi.get(taskId);
         setTaskTitle(task.title);
         setReference(task.original_text);
-        setReferenceHtml(task.original_text_html ?? null);
         const vs = await variantSets.latestForTask(taskId);
         if (!vs || vs.status === "pending" || vs.status === "running") {
           setError("Комплект ещё не готов");
@@ -78,11 +76,7 @@ export default function PresentModePage() {
               Эталон
             </h2>
             <div className="rounded-xl border bg-card p-6 text-lg leading-relaxed">
-              {referenceHtml ? (
-                <HtmlContentView html={referenceHtml} />
-              ) : (
-                <TaskContentView text={reference} />
-              )}
+              <HtmlContentView html={worksheetDisplayHtml(reference)} />
             </div>
           </section>
           <section className="grid gap-6 md:grid-cols-2">
@@ -95,11 +89,7 @@ export default function PresentModePage() {
                   Вариант {v.idx + 1}
                 </h3>
                 <div className="text-lg leading-relaxed">
-                  {v.content_html ? (
-                    <HtmlContentView html={v.content_html} />
-                  ) : (
-                    <TaskContentView text={v.content} />
-                  )}
+                  <HtmlContentView html={worksheetDisplayHtml(v.content)} />
                 </div>
                 {v.judge_results_json ? (
                   <div className="mt-4 border-t pt-3">

@@ -4,9 +4,8 @@ import * as React from "react";
 
 import { RichTextEditor } from "@/components/editor";
 import { HtmlContentView } from "@/components/tasks/html-content-view";
-import { TaskContentView } from "@/components/tasks/task-content-view";
 import { tasks as tasksApi, type Task } from "@/lib/api-client";
-import { formatPlainTextToHtml } from "@/lib/format-task-content";
+import { worksheetDisplayHtml } from "@/lib/format-task-content";
 
 interface Props {
   task: Task;
@@ -20,9 +19,6 @@ export function EditableReferenceBody({ task, onUpdated }: Props) {
   >("saved");
   const saveTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSavedHtml = React.useRef(task.original_text_html ?? "");
-
-  const displayHtml =
-    task.original_text_html ?? formatPlainTextToHtml(task.original_text);
 
   const scheduleSave = React.useCallback(
     (html: string) => {
@@ -100,11 +96,7 @@ export function EditableReferenceBody({ task, onUpdated }: Props) {
       tabIndex={0}
       title="Нажмите для редактирования эталона"
     >
-      {task.original_text_html ? (
-        <HtmlContentView html={displayHtml} />
-      ) : (
-        <TaskContentView text={task.original_text} />
-      )}
+      <HtmlContentView html={worksheetDisplayHtml(task.original_text)} />
       <span className="absolute right-2 top-2 hidden text-xs text-muted-foreground group-hover:inline">
         ✎ Редактировать
       </span>

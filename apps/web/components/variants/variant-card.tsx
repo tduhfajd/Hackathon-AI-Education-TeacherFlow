@@ -4,7 +4,7 @@ import * as React from "react";
 
 import { RichTextEditor } from "@/components/editor";
 import { HtmlContentView } from "@/components/tasks/html-content-view";
-import { TaskContentView } from "@/components/tasks/task-content-view";
+import { worksheetDisplayHtml } from "@/lib/format-task-content";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { JudgeBadges } from "@/components/variants/judge-badges";
@@ -281,11 +281,7 @@ export function VariantCard({
             onClick={() => setIsEditing(true)}
             title="Нажмите для редактирования"
           >
-            {variant.content_html ? (
-              <HtmlContentView html={variant.content_html} />
-            ) : (
-              <TaskContentView text={editContent} />
-            )}
+            <HtmlContentView html={worksheetDisplayHtml(variant.content)} />
             <span className="absolute right-2 top-2 hidden text-xs text-muted-foreground group-hover:inline">
               ✎
             </span>
