@@ -180,14 +180,18 @@ async def _load_public_share_link(
     )
     link = result.scalar_one_or_none()
     if link is None:
-        raise HTTPException(status_code=404, detail="share link not found")
+        raise HTTPException(
+            status_code=404, detail="Ссылка не найдена или устарела"
+        )
 
     if _is_expired(link.expires_at):
-        raise HTTPException(status_code=410, detail="share link expired")
+        raise HTTPException(status_code=410, detail="Срок действия ссылки истёк")
 
     vs = link.variant_set
     if not variant_set_ready_for_export(vs.status, list(vs.variants)):
-        raise HTTPException(status_code=404, detail="variant set unavailable")
+        raise HTTPException(
+            status_code=404, detail="Варианты ещё не готовы к раздаче"
+        )
 
     if increment_views:
         link.view_count += 1
@@ -210,7 +214,9 @@ def _share_handout_export_payload(link: ShareLink) -> tuple[dict, str]:
     if link.share_kind == SHARE_KIND_VARIANT_CARD:
         variant = link.variant
         if variant is None:
-            raise HTTPException(status_code=404, detail="share link variant missing")
+            raise HTTPException(
+                status_code=404, detail="Вариант по ссылке недоступен"
+            )
         payload = build_variant_set_export_payload(
             task,
             vs,
@@ -345,7 +351,9 @@ async def get_public_share(
     if link.share_kind == SHARE_KIND_VARIANT_CARD:
         variant = link.variant
         if variant is None:
-            raise HTTPException(status_code=404, detail="share link variant missing")
+            raise HTTPException(
+                status_code=404, detail="Вариант по ссылке недоступен"
+            )
         student_label = _student_label_for_link(link)
         return PublicVariantCardResponse(
             title=task.title,
