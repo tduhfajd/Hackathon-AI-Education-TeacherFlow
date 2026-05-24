@@ -5,7 +5,7 @@ import { ZakazchikShell } from "@/components/zakazchik/zakazchik-shell";
 export const metadata: Metadata = {
   title: "Страница заказчика — TeacherFlow",
   description:
-    "Проактивные темы для жюри и заказчика: защита TeacherFlow (Кейс 4), сверено с MVP.",
+    "TeacherFlow для заказчика: ценность, методика, работа сервиса, технология и планы развития.",
   robots: { index: false, follow: false },
 };
 

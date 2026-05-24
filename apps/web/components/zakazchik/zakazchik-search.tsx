@@ -18,7 +18,7 @@ export function ZakazchikSearch({ className }: { className?: string }) {
       <Input
         id="zakazchik-search"
         type="search"
-        placeholder="Поиск: gold-set, GigaChat, PDF, безопасность…"
+        placeholder="Поиск: сложность, GigaChat, PDF, пилот, ограничения…"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         autoComplete="off"

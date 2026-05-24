@@ -1,66 +1,54 @@
 import type { ZakazchikSection } from "@/lib/zakazchik/types";
 
-/** Part II §F — Технический контур. */
 export const techStackSection: ZakazchikSection = {
   meta: {
     slug: "tech-stack",
-    title: "Технический контур",
+    title: "Техническая реализация",
     description:
-      "Стек, async jobs, прод, CI и безопасность — для технических членов жюри.",
-    audience: "Инженеры и DevOps в жюри",
-    keywords: ["архитектура", "fastapi", "nextjs", "CI", "безопасность"],
+      "На чём построен сервис, какая модель используется и как устроена безопасность данных — без лишнего жаргона.",
+    keywords: ["технологии", "GigaChat", "архитектура"],
     order: 60,
   },
   faq: [
     {
       id: "f-25",
-      question: "Стек и monorepo — что где живёт?",
+      question: "На каких технологиях работает TeacherFlow?",
       answer:
-        "• Frontend: Next.js 14 App Router, Tailwind, shadcn/ui — apps/web.\n" +
-        "• Backend: FastAPI, Python 3.12, Pydantic v2 — apps/api.\n" +
-        "• PostgreSQL: задачи, variant_sets, jobs, пользователи — Alembic migrations.\n" +
-        "• Redis: в docker-compose для prod/dev; rate limit на hot path пока in-process (apps/api/ratelimit.py) — Redis как следующий шаг масштабирования.\n\n" +
-        "Pipeline: apps/api/pipeline/ (orchestrator, judges, voting, repair).",
-      keywords: ["next.js", "fastapi", "postgres", "redis"],
+        "Веб-интерфейс для учителя, серверная часть с API, база данных для заданий и истории, контейнерное развёртывание на выделенном сервере. Всё это стандартный современный стек, который можно сопровождать и масштабировать.\n\n" +
+        "Отдельно подключена российская языковая модель GigaChat (семейство GigaChat-2) — для разбора эталона, генерации и проверок.",
+      keywords: ["стек", "архитектура"],
     },
     {
       id: "f-26",
-      question: "Async jobs, polling, idempotency — без Celery",
+      question: "Почему выбран GigaChat?",
       answer:
-        "Генерация — asyncio.Task + строка generation_jobs; UI polling GET /generation_jobs/{id} ~2 с. Намеренно без Celery/RQ и FastAPI BackgroundTasks (не блокируем worker).\n\n" +
-        "Idempotency: variant_sets.idempotency_key = hash(task, params, user) — повторный клик «Сгенерировать» не плодит параллельные pipeline.\n\n" +
-        "X-Request-ID в middleware — сквозная трассировка логов и LLM.",
-      keywords: ["async", "polling", "idempotency", "celery"],
+        "В условиях кейса и для пилота в российской школе важна доступная и предсказуемая модель с возможностью стабильной эксплуатации. GigaChat используется и в тестах качества, и в работе сервиса — чтобы поведение в продакшене совпадало с тем, что мы измеряем на эталонном наборе.\n\n" +
+        "Технически все обращения к модели идут через единый слой с контролем формата ответа — это снижает «случайный текст» вместо структурированного результата.",
+      keywords: ["GigaChat", "модель"],
     },
     {
       id: "f-27",
-      question: "Продакшен: домены и деплой",
+      question: "Куда уходят тексты заданий?",
       answer:
-        "Live: teacherflow.ru (web), api.teacherflow.ru (API + OpenAPI /docs), share.teacherflow.ru (публичная раздача).\n\n" +
-        "Pet-server: Docker Compose (infra/docker-compose.prod.yml), nginx, Let's Encrypt. Процедура: docs/deploy.md.\n\n" +
-        "Для жюри: можно открыть prod без localhost; demo-аккаунт или регистрация на месте.",
-      keywords: ["teacherflow.ru", "deploy", "docker"],
+        "Тексты эталонов и вариантов хранятся в базе данных сервиса для работы библиотеки, истории и повторной генерации. При обращении к модели передаётся только необходимый фрагмент для текущей операции.\n\n" +
+        "Мы не позиционируем сервис как хранилище персональных данных учеников: основной контент — учебные задания учителя. Для пилота в школе потребуется согласование политики обработки данных с организацией.",
+      keywords: ["данные", "конфиденциальность"],
     },
     {
       id: "f-28",
-      question: "CI: self-hosted runner и gold-set на live GigaChat",
+      question: "Можно ли воспроизвести результат при споре о качестве?",
       answer:
-        ".gitlab-ci.yml: runner с тегами docker, teacherflow. На PR: pytest -m fast (<5 с), lint; goldset + antipattern с LLM_BACKEND=gigachat (GIGACHAT_ASYNC=1) когда ключ есть.\n\n" +
-        "Pass-rate <80% gold-set или reject-rate <80% antipatterns — блок merge. Recorded cassettes для детерминизма без ключа в dev.\n\n" +
-        "Это доказательство, что методология не «сломалась вчера ночью».",
-      keywords: ["CI", "gitlab", "goldset"],
+        "Для каждого комплекта сохраняются параметры генерации, версии правил предмета и режим. Это позволяет разобрать конкретный случай: что было на входе, какие пороги действовали, какие заключения выдали проверки.\n\n" +
+        "Полная фиксация каждой версии промпта в интерфейсе пока развивается; для расследования инцидента доступны логи на стороне сервера.",
+      keywords: ["воспроизводимость", "версии"],
     },
     {
       id: "f-29",
-      question: "Безопасность: что реализовано",
+      question: "Как устроены формулы в заданиях?",
       answer:
-        "• Пароли: bcrypt (apps/api/auth/hashing.py).\n" +
-        "• Сессии/API: JWT.\n" +
-        "• Rate limiting на auth и hot endpoints.\n" +
-        "• HTML sanitize при экспорте/рендере (XSS).\n" +
-        "• Секреты в GitLab CI variables / .env, не в git.\n\n" +
-        "Не scope MVP: ЕСИА, школьный SSO, formal pentest — в roadmap для пилота в школе.",
-      keywords: ["bcrypt", "jwt", "rate limit", "sanitize"],
+        "В редакторе учителя, на карточках вариантов и в выгрузке PDF поддерживается отображение математических формул в привычном виде (через KaTeX). Это важно для математики: без формул сервис был бы непригоден для реальных контрольных.\n\n" +
+        "Распознавание формул с фотографии — отдельная сложная задача; сейчас надёжнее загружать PDF/Word или вводить текст в редакторе.",
+      keywords: ["формулы", "KaTeX", "PDF"],
     },
   ],
 };

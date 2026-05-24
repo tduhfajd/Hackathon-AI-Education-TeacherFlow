@@ -10,7 +10,7 @@ export function ZakazchikSidebar() {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Разделы базы заказчика" className="space-y-1">
+    <nav aria-label="Разделы страницы заказчика" className="space-y-1">
       <Link
         href="/zakazchik"
         className={cn(
@@ -20,7 +20,7 @@ export function ZakazchikSidebar() {
             : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
         )}
       >
-        Обзор
+        О проекте
       </Link>
       <ul className="space-y-0.5 border-t border-border pt-3">
         {ZAKAZCHIK_ARTICLES.map((article) => {
