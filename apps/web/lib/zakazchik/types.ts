@@ -1,4 +1,4 @@
-/** Customer / jury knowledge base — one FAQ entry per question. */
+/** Customer-facing knowledge base — one topic per FAQ entry. */
 
 export type ZakazchikFaqItem = {
   id: string;
@@ -12,7 +12,7 @@ export type ZakazchikSectionMeta = {
   slug: string;
   title: string;
   description: string;
-  /** Hub card accent — who should read first */
+  /** Optional internal note (not shown in UI). */
   audience?: string;
   keywords: string[];
   order: number;
