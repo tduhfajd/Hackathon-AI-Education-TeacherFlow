@@ -25,7 +25,7 @@ export function ExportDownloadMenu({
 }: Props) {
   const [open, setOpen] = React.useState(false);
   const [previewOpen, setPreviewOpen] = React.useState(false);
-  const [showVariantNumber, setShowVariantNumber] = React.useState(false);
+  const [showVariantNumber, setShowVariantNumber] = React.useState(true);
   const [menuStyle, setMenuStyle] = React.useState<React.CSSProperties | null>(
     null,
   );
@@ -186,9 +186,10 @@ export function ExportDownloadMenu({
             onChange={(e) => setShowVariantNumber(e.target.checked)}
           />
           <span>
-            Номер варианта на листе ученика
+            Печатать номер варианта на листе ученика
             <span className="mt-0.5 block text-xs text-muted-foreground">
-              Снимите, чтобы усложнить сравнение заданий между учениками
+              По умолчанию включено. Снимите галочку, чтобы ученикам было сложнее
+              сравнить задания по номеру варианта
             </span>
           </span>
         </label>

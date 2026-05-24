@@ -188,9 +188,8 @@ export function VariantCard({
                     layout: "handout",
                     include_answers: false,
                     variant_idx: variant.idx,
-                    show_variant_number: false,
                   }),
-                  `${taskTitle}_worksheet.pdf`
+                  `${taskTitle}_v${variant.idx + 1}.pdf`
                 )
               }
             >

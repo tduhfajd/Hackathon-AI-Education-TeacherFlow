@@ -17,7 +17,7 @@ export function PdfPreviewModal({
   open,
   onClose,
   variantSetId,
-  showVariantNumber = false,
+  showVariantNumber = true,
 }: Props) {
   const [blobUrl, setBlobUrl] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
