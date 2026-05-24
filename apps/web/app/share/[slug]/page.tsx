@@ -3,17 +3,19 @@
 import * as React from "react";
 import { useParams } from "next/navigation";
 
+import { ShareStudentChrome } from "@/components/share/share-student-chrome";
+import { ShareSaveActions } from "@/components/share/share-save-actions";
 import { SiteLogo } from "@/components/brand/site-logo";
 import { AppPage, AppPageContainer } from "@/components/layout/app-page";
-import { ShareSaveActions } from "@/components/share/share-save-actions";
 import { HtmlContentView } from "@/components/tasks/html-content-view";
 import { TaskContentView } from "@/components/tasks/task-content-view";
+import { subjectLabel } from "@/lib/analyzer-profile-display";
 import {
-  ApiError,
   isPublicShareCard,
   share as shareApi,
   type PublicShare,
 } from "@/lib/api-client";
+import { shareErrorMessage } from "@/lib/share-error-message";
 
 export default function PublicSharePage() {
   const params = useParams<{ slug: string }>();
@@ -31,11 +33,7 @@ export default function PublicSharePage() {
         if (!cancelled) setData(payload);
       } catch (err) {
         if (cancelled) return;
-        const msg =
-          err instanceof ApiError
-            ? err.message
-            : "Ссылка недоступна или устарела.";
-        setError(msg);
+        setError(shareErrorMessage(err));
       }
     })();
     return () => {
@@ -45,13 +43,20 @@ export default function PublicSharePage() {
 
   if (error) {
     return (
-      <AppPage>
-        <AppPageContainer className="max-w-3xl py-16">
-          <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-            {error}
-          </p>
-        </AppPageContainer>
-      </AppPage>
+      <ShareStudentChrome
+        title="Ссылка недоступна"
+        description={
+          <>
+            <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-destructive">
+              {error}
+            </p>
+            <p className="mt-4">
+              Проверьте, что вы скопировали ссылку целиком, или попросите учителя
+              прислать новую.
+            </p>
+          </>
+        }
+      />
     );
   }
 
@@ -62,6 +67,8 @@ export default function PublicSharePage() {
       </AppPage>
     );
   }
+
+  const subjectDisplay = subjectLabel(data.subject);
 
   if (isPublicShareCard(data)) {
     return (
@@ -91,7 +98,7 @@ export default function PublicSharePage() {
             {data.title}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {data.subject}
+            {subjectDisplay}
             {data.show_variant_number ? ` · вариант ${data.variant_index}` : ""}
             {data.student_label ? ` · ${data.student_label}` : ""}
           </p>
@@ -137,7 +144,7 @@ export default function PublicSharePage() {
         <h1 className="mt-4 text-2xl font-semibold tracking-tight">
           {data.title}
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">{data.subject}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{subjectDisplay}</p>
 
         <ShareSaveActions slug={slug} title={data.title} />
 

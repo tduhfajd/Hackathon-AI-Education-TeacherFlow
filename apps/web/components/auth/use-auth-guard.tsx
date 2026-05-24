@@ -34,8 +34,13 @@ export function useOptionalAuth(): OptionalAuthState {
       try {
         const user = await auth.me();
         if (!cancelled) setState({ kind: "authed", user });
-      } catch {
-        if (!cancelled) setState({ kind: "guest" });
+      } catch (err) {
+        if (!cancelled) {
+          if (err instanceof ApiError && err.status === 401) {
+            clearToken();
+          }
+          setState({ kind: "guest" });
+        }
       }
     })();
     return () => {
