@@ -1,11 +1,9 @@
 import { notFound } from "next/navigation";
 
 import { HelpArticleLayout } from "@/components/help/help-article-layout";
-import { HelpArticlePlaceholder } from "@/components/help/help-article-placeholder";
 import { HelpSidebar } from "@/components/help/help-sidebar";
-import { HelpGenerateArticle } from "@/content/help/generate-article";
-import { HelpStartArticle } from "@/content/help/start-article";
-import { HELP_BY_SLUG, HELP_SLUGS, type HelpArticleMeta } from "@/lib/help/catalog";
+import { HelpArticleBody } from "@/lib/help/article-body";
+import { HELP_BY_SLUG, HELP_SLUGS } from "@/lib/help/catalog";
 
 type PageProps = {
   params: { slug: string };
@@ -24,16 +22,6 @@ export function generateMetadata({ params }: PageProps) {
   };
 }
 
-function ArticleBody({ meta }: { meta: HelpArticleMeta }) {
-  if (meta.slug === "start") {
-    return <HelpStartArticle />;
-  }
-  if (meta.slug === "generate") {
-    return <HelpGenerateArticle />;
-  }
-  return <HelpArticlePlaceholder meta={meta} />;
-}
-
 export default function HelpArticlePage({ params }: PageProps) {
   const meta = HELP_BY_SLUG[params.slug];
   if (!meta) notFound();
@@ -44,7 +32,7 @@ export default function HelpArticlePage({ params }: PageProps) {
         <HelpSidebar />
       </div>
       <HelpArticleLayout meta={meta}>
-        <ArticleBody meta={meta} />
+        <HelpArticleBody meta={meta} />
       </HelpArticleLayout>
     </>
   );

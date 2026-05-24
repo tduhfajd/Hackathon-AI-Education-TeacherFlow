@@ -1,0 +1,66 @@
+import Link from "next/link";
+
+import { JudgeBadgesDemo } from "@/components/help/demos/judge-badges-demo";
+import { VariantCardActionsDemo } from "@/components/help/demos/variant-card-actions-demo";
+
+export function HelpVariantsArticle() {
+  return (
+    <>
+      <p>
+        После генерации каждый вариант — отдельная <strong>карточка</strong>.
+        Сверху номер и метки проверки, ниже — условие (как увидит ученик).
+      </p>
+
+      <JudgeBadgesDemo />
+
+      <section className="mt-8">
+        <h2 className="text-xl font-semibold">Что означают метки</h2>
+        <ul className="mt-3 list-disc space-y-2 pl-5 text-muted-foreground">
+          <li>
+            <strong className="text-foreground">Можно принять</strong> — три
+            проверки в порядке: структура, сложность, уникальность.
+          </li>
+          <li>
+            <strong className="text-foreground">Проверь вручную</strong> — что-то
+            на грани; прочитай условие и ответ.
+          </li>
+          <li>
+            <strong className="text-foreground">Лучше перегенерировать</strong> —
+            сильное расхождение; проще новый вариант, чем править вручную.
+          </li>
+        </ul>
+        <p className="mt-3 text-sm text-muted-foreground">
+          В режиме «Быстрый» подписи говорят про автопроверки; в «Полном» —
+          те же три оси, но строже.
+        </p>
+      </section>
+
+      <VariantCardActionsDemo />
+
+      <section className="mt-8">
+        <h2 className="text-xl font-semibold">Правка вручную</h2>
+        <p className="mt-2 text-muted-foreground">
+          Клик по тексту варианта — редактор, как у эталона. После правки на
+          карточке может появиться пометка «отредактировано»; перегенерация для
+          этого варианта тогда недоступна — чтобы не затереть твои правки.
+        </p>
+      </section>
+
+      <section className="mt-8">
+        <h2 className="text-xl font-semibold">Уточнить и перегенерировать</h2>
+        <p className="mt-2 text-muted-foreground">
+          <strong>Уточнить</strong> — короткая инструкция ИИ («сделай проще»,
+          «другие имена»). <strong>Перегенерировать</strong> — новый вариант с
+          нуля в том же комплекте. Подробнее про ошибки —{" "}
+          <Link
+            href="/help/troubleshooting"
+            className="text-primary hover:underline"
+          >
+            Если что-то пошло не так
+          </Link>
+          .
+        </p>
+      </section>
+    </>
+  );
+}
