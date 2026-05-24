@@ -78,13 +78,13 @@ async def test_classes_crud_and_members(client: AsyncClient) -> None:
     assert len(listing.json()) == 1
     assert listing.json()[0]["member_count"] == 0
 
-    gen = await client.post(
-        f"/classes/{class_id}/members/generate-names",
-        json={"count": 3},
+    bootstrap = await client.post(
+        f"/classes/{class_id}/members/import",
+        json={"text": "Иванов И.\nПетров П.\nСидоров С.", "apply": True},
         headers=headers,
     )
-    assert gen.status_code == 201
-    assert len(gen.json()) == 3
+    assert bootstrap.status_code == 200
+    assert len(bootstrap.json()["members"]) == 3
 
     preview = await client.post(
         f"/classes/{class_id}/members/import",

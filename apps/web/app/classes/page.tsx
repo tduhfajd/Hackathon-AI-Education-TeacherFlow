@@ -91,8 +91,8 @@ function ClassesBody() {
       <section className="rounded-lg border border-border bg-card p-6 shadow-sm">
         <h2 className="text-lg font-semibold text-foreground">Новый класс</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Используйте псевдонимы (например, «Ученик 1»), а не реальные ФИО — так
-          безопаснее для персональных данных.
+          Например, «5А» или «10Б — алгебра». Состав учеников добавляется на
+          странице класса.
         </p>
         <form
           onSubmit={(e) => void handleCreate(e)}

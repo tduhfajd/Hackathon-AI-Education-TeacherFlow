@@ -636,8 +636,6 @@ export const classes = {
   listMembers: (id: number) => apiGet<ClassMember[]>(`/classes/${id}/members`),
   replaceMembers: (id: number, members: { display_name: string }[]) =>
     apiPut<ClassMember[]>(`/classes/${id}/members`, { members }),
-  generateNames: (id: number, count: number) =>
-    apiPost<ClassMember[]>(`/classes/${id}/members/generate-names`, { count }),
   importMembers: (id: number, text: string, apply: boolean) =>
     apiPost<ImportMembersResult>(`/classes/${id}/members/import`, {
       text,

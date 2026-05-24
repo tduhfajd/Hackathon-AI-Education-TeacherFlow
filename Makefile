@@ -134,7 +134,7 @@ smoke-classes: ## Integration smoke: classes + assign + share (fake LLM, no netw
 		tests/integration/test_assignments.py \
 		tests/unit/test_assign_algorithm.py \
 		tests/unit/test_assignment_export_payload.py \
-		tests/unit/test_pseudonyms.py \
+		tests/unit/test_roster_import.py \
 		tests/unit/test_share_routes.py \
 		-m "not slow"
 
