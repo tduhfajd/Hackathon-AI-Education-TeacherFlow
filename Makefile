@@ -172,6 +172,14 @@ clean: ## Remove caches, build artefacts (does not touch .env or data)
 
 
 ## ------------------------------------------------------------------ ##
+##  Help center PDF                                                    ##
+## ------------------------------------------------------------------ ##
+
+.PHONY: help-pdf
+help-pdf: ## Build apps/web/public/help/teacherflow-help.pdf (WeasyPrint)
+	$(PYTHON) scripts/build_help_pdf.py
+
+## ------------------------------------------------------------------ ##
 ##  Help                                                               ##
 ## ------------------------------------------------------------------ ##
 

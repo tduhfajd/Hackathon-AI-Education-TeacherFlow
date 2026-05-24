@@ -4,10 +4,11 @@ import { HELP_TELEGRAM_HANDLE, HELP_TELEGRAM_URL } from "@/lib/help/constants";
 export function HelpIntro() {
   return (
     <div className="rounded-xl border border-border bg-card p-6 sm:p-8">
-      <p className="text-lg font-medium text-foreground">Дорогой коллега,</p>
+      <p className="text-lg font-medium text-foreground">Дорогой Учитель,</p>
       <p className="mt-4 leading-relaxed text-muted-foreground">
-        Подготовка нескольких вариантов одного задания отнимает время, которое
-        хочется потратить на учеников, а не на копирование условий в Word.{" "}
+        Мы понимаем твою боль — подготовка нескольких вариантов одного задания
+        отнимает время, которое хочется потратить на учеников, а не на
+        копирование условий в Word.{" "}
         <strong className="font-medium text-foreground">TeacherFlow</strong>{" "}
         помогает: ты загружаешь эталон — сервис предлагает варианты той же
         сложности, а ты решаешь, что оставить, подправить и раздать классу.
