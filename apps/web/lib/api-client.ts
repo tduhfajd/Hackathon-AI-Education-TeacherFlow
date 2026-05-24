@@ -91,6 +91,9 @@ export const apiPost = <T>(path: string, body?: unknown, init?: RequestInit) =>
 export const apiPatch = <T>(path: string, body?: unknown, init?: RequestInit) =>
   request<T>("PATCH", path, body, init);
 
+export const apiPut = <T>(path: string, body?: unknown, init?: RequestInit) =>
+  request<T>("PUT", path, body, init);
+
 export const apiDelete = <T>(path: string, init?: RequestInit) =>
   request<T>("DELETE", path, undefined, init);
 
@@ -660,8 +663,9 @@ export const classes = {
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       throw new ApiError(
-        (body as { detail?: string }).detail ?? res.statusText,
-        res.status
+        res.status,
+        body,
+        (body as { detail?: string }).detail ?? res.statusText
       );
     }
     return res.json() as Promise<ImportMembersResult>;
