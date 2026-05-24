@@ -6,26 +6,26 @@ import { ZakazchikSidebar } from "@/components/zakazchik/zakazchik-sidebar";
 import { ZAKAZCHIK_ARTICLES } from "@/lib/zakazchik/catalog";
 import { countZakazchikFaq } from "@/lib/zakazchik/search";
 
-const PERSONA_CARDS = [
+const HIGHLIGHT_CARDS = [
   {
-    title: "Открытие и ценность",
+    title: "Задача и ценность",
     href: "/zakazchik/problem-value",
-    hint: "Боль учителя, one-liner, для кого MVP",
+    hint: "Какую проблему учителя решаем и чем отличаемся от «просто нейросети»",
   },
   {
-    title: "Live-демо",
+    title: "Как работает сервис",
     href: "/zakazchik/solution-demo",
-    hint: "Путь от эталона до PDF и класса",
+    hint: "Путь от эталона до PDF, класса и ссылки для ученика",
   },
   {
-    title: "Методология",
+    title: "Контроль качества",
     href: "/zakazchik/methodology",
-    hint: "Профиль, судьи, gold-set",
+    hint: "Профиль сложности, проверки, эталонный набор",
   },
   {
-    title: "Формулировки",
-    href: "/zakazchik/sound-bites",
-    hint: "4 фразы для защиты",
+    title: "Ключевые тезисы",
+    href: "/zakazchik/key-points",
+    hint: "Четыре принципа, на которых строится решение",
   },
 ] as const;
 
@@ -35,22 +35,27 @@ export default function ZakazchikHubPage() {
   return (
     <div className="max-w-3xl">
       <p className="text-xs font-medium uppercase tracking-wide text-primary">
-        Проактивная защита
+        TeacherFlow · Кейс 4
       </p>
-      <h1 className="mt-2 text-3xl font-bold tracking-tight">Страница заказчика</h1>
+      <h1 className="mt-2 text-3xl font-bold tracking-tight">О проекте</h1>
       <p className="mt-3 text-lg text-muted-foreground">
-        Только темы из Части II документа подготовки к жюри — то, что мы рассказываем
-        сами в презентации и скринкасте, с развёрнутыми ответами на типичные возражения.
-        Сверено с фактическим кодом MVP.
+        TeacherFlow — сервис для учителей: по эталонному заданию создаёт несколько
+        вариантов той же сложности, с проверкой качества и удобной раздачей классу.
+        Здесь — развёрнутые ответы на вопросы, которые обычно задают при знакомстве
+        с прототипом: ценность, методика, технология, ограничения и планы развития.
       </p>
 
       <div className="mt-6 rounded-lg border border-border bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
-        <span className="font-medium text-foreground">{topicCount}</span> тем
-        в{" "}
-        <span className="font-medium text-foreground">{ZAKAZCHIK_ARTICLES.length}</span>{" "}
-        разделах (A–I). Часть I — чеклист вопросов жюри — в{" "}
-        <code className="rounded bg-muted px-1 text-xs">docs/jury-prep-questions.md</code>
-        , не дублируется здесь.
+        Материал описывает{" "}
+        <span className="font-medium text-foreground">рабочую версию</span> на{" "}
+        <a
+          href="https://teacherflow.ru"
+          className="font-medium text-primary underline hover:no-underline"
+        >
+          teacherflow.ru
+        </a>
+        : {topicCount} тем в {ZAKAZCHIK_ARTICLES.length} разделах. Можно читать
+        подряд или искать по ключевым словам.
       </div>
 
       <div className="mt-8 lg:hidden">
@@ -62,9 +67,9 @@ export default function ZakazchikHubPage() {
       </div>
 
       <section className="mt-10">
-        <h2 className="text-xl font-semibold">С чего начать на защите</h2>
+        <h2 className="text-xl font-semibold">С чего начать</h2>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          {PERSONA_CARDS.map((card) => (
+          {HIGHLIGHT_CARDS.map((card) => (
             <Link
               key={card.href}
               href={card.href}
@@ -80,7 +85,7 @@ export default function ZakazchikHubPage() {
       </section>
 
       <section className="mt-10">
-        <h2 className="text-xl font-semibold">Все разделы (A–I)</h2>
+        <h2 className="text-xl font-semibold">Все разделы</h2>
         <ul className="mt-4 grid gap-3 sm:grid-cols-2">
           {ZAKAZCHIK_ARTICLES.map((article) => (
             <li key={article.slug}>
@@ -98,18 +103,21 @@ export default function ZakazchikHubPage() {
         </ul>
       </section>
 
-      <section className="mt-10 rounded-lg border border-amber-200/80 bg-amber-50/80 p-4 text-sm text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-100">
-        <p className="font-medium">Говорим ограничения сами</p>
-        <p className="mt-2">
-          Раздел{" "}
+      <section className="mt-10 rounded-lg border border-border bg-muted/30 p-4 text-sm">
+        <p className="font-medium text-foreground">Честно о границах</p>
+        <p className="mt-2 text-muted-foreground">
+          В разделе{" "}
           <Link
             href="/zakazchik/organizers-limits"
-            className="underline hover:no-underline"
+            className="text-primary underline hover:no-underline"
           >
-            «Организаторы и ограничения»
+            «Границы и честные ожидания»
           </Link>{" "}
-          — KaTeX уже в MVP, но без 50 интервью и без IRT. Лучше проговорить до
-          жёстких вопросов.
+          перечислено, чего сервис пока не делает: не все предметы, нет автопроверки
+          ответов учеников, нет массовых полевых интервью на этапе хакатона. Мы
+          считаем важным называть это открыто — вместе с тем, что уже работает:
+          формулы в редакторе и PDF, два режима генерации, эталонный набор с
+          автоматическим контролем при обновлениях.
         </p>
       </section>
 

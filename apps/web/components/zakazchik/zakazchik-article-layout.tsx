@@ -20,7 +20,7 @@ export function ZakazchikArticleLayout({
     <article className="max-w-3xl">
       <nav className="mb-6 text-sm text-muted-foreground" aria-label="Хлебные крошки">
         <Link href="/zakazchik" className="hover:text-primary hover:underline">
-          Страница заказчика
+          О проекте
         </Link>
         <span className="mx-2">/</span>
         <span className="text-foreground">{meta.title}</span>
@@ -31,12 +31,6 @@ export function ZakazchikArticleLayout({
           {meta.title}
         </h1>
         <p className="mt-3 text-lg text-muted-foreground">{meta.description}</p>
-        {meta.audience ? (
-          <p className="mt-2 text-sm text-muted-foreground">
-            <span className="font-medium text-foreground">Кому читать: </span>
-            {meta.audience}
-          </p>
-        ) : null}
         <p className="mt-2 text-sm text-muted-foreground">
           {faq.length} {faq.length === 1 ? "тема" : faq.length < 5 ? "темы" : "тем"} в разделе
         </p>
