@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from apps.api.config import get_settings
+from apps.api.llm.base import LLMError
 from apps.api.policies.loader import PolicyDocument, load_policy_document, resolve_policy_for_subject
 import os
 
