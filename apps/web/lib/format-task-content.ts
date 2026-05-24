@@ -97,3 +97,12 @@ export function formatPlainTextToHtml(text: string): string {
   }
   return parts.join("\n");
 }
+
+/**
+ * Read-only worksheet body (cards, эталон, present).
+ * Matches PDF/share export: format plain text, not editor HTML blobs where
+ * each line became its own `<ol><li>…</li></ol>` (every marker shows "1.").
+ */
+export function worksheetDisplayHtml(plain: string): string {
+  return formatPlainTextToHtml(plain);
+}
