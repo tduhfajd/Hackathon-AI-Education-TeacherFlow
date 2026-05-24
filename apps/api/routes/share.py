@@ -31,7 +31,7 @@ from apps.api.db.models import (
     VariantSet,
 )
 from apps.api.db.session import get_session
-from apps.api.exports import render_variant_set_pdf
+from apps.api.exports import render_variant_set_docx, render_variant_set_pdf
 from apps.api.exports.payload import build_variant_set_export_payload
 from apps.api.pipeline.variant_readiness import variant_set_ready_for_export
 from apps.api.routes.tasks import load_owned_task
@@ -200,7 +200,7 @@ def _student_label_for_link(link: ShareLink) -> str | None:
     return None
 
 
-def _share_handout_pdf_payload(link: ShareLink) -> tuple[dict, str]:
+def _share_handout_export_payload(link: ShareLink) -> tuple[dict, str]:
     vs = link.variant_set
     task = vs.task
     student_label = _student_label_for_link(link)
@@ -379,10 +379,32 @@ async def get_public_share_pdf(
 ) -> Response:
     """Public handout PDF for a shared variant card (no auth, no answers)."""
     link = await _load_public_share_link(session, slug, increment_views=False)
-    payload, filename = _share_handout_pdf_payload(link)
+    payload, filename = _share_handout_export_payload(link)
     pdf_bytes = render_variant_set_pdf(payload)
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+_DOCX_MEDIA = (
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+)
+
+
+@router.get("/share/{slug}/docx")
+async def get_public_share_docx(
+    slug: str,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> Response:
+    """Public handout DOCX for a shared variant card (no auth, no answers)."""
+    link = await _load_public_share_link(session, slug, increment_views=False)
+    payload, pdf_filename = _share_handout_export_payload(link)
+    docx_bytes = render_variant_set_docx(payload)
+    docx_filename = pdf_filename.removesuffix(".pdf") + ".docx"
+    return Response(
+        content=docx_bytes,
+        media_type=_DOCX_MEDIA,
+        headers={"Content-Disposition": f'attachment; filename="{docx_filename}"'},
     )
