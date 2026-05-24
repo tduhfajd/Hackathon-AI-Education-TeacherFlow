@@ -38,6 +38,9 @@
 | Fixture regeneration after methodology change | `scripts/regen_goldset.py` |
 | Smoke / health / readiness checks | `scripts/smoke.py` (Day 1+) |
 | Production deploy (nginx + LE, pet-server) | `docs/deploy.md`, `infra/docker-compose.prod.yml` |
+| Help center (public `/help`, PDF export) | `docs/help-center.md`, `docs/help-center-spec.md` |
+| Help article bodies (web) | `apps/web/content/help/*.tsx` |
+| Help PDF bodies (must sync with web) | `scripts/help_pdf_bodies.py` — run `make help-pdf` before release |
 | Goldset + antipattern pytest gate | `tests/goldset.py`, `tests/antipattern.py` (Day 1+) |
 | Recorded LLM cassettes for deterministic tests | `tests/cassettes/` |
 
@@ -80,6 +83,11 @@
 9. **`pytest -m fast` runs in <5 sec.** Pre-commit hook depends on this. Unit tests
    on parsers, voting logic, schema validation. Goldset + integration are NOT marked
    `fast`.
+
+10. **Help center dual source.** Web prose lives in `apps/web/content/help/*.tsx`;
+    PDF prose in `scripts/help_pdf_bodies.py`. Editing articles requires syncing both,
+    then `make help-pdf` and committing `apps/web/public/help/teacherflow-help.pdf`.
+    See `docs/help-center.md`.
 
 ## Do NOT touch
 

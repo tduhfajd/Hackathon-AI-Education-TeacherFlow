@@ -5,7 +5,7 @@ Output: apps/web/public/help/teacherflow-help.pdf
 Run: make help-pdf  (or python scripts/build_help_pdf.py)
 
 Prose is sourced from scripts/help_pdf_bodies.py — keep in sync with
-apps/web/content/help/*-article.tsx when articles change.
+apps/web/content/help/*-article.tsx when articles change. See docs/help-center.md.
 """
 
 from __future__ import annotations

@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="https://teacherflow.ru">teacherflow.ru</a> ·
+  <a href="https://teacherflow.ru/help">Справка</a> ·
   <a href="https://api.teacherflow.ru/docs">API</a> ·
   <a href="docs/HACKATHON-CHECKLIST.md">Чеклист</a> ·
   <a href="docs/hackathon-coverage-report.md">Покрытие кейса</a> ·
@@ -124,6 +125,7 @@ semantic_judge            → 1× Lite
 | Ресурс | URL |
 |--------|-----|
 | Веб-приложение | https://teacherflow.ru |
+| Справка (база знаний) | https://teacherflow.ru/help · [PDF](https://teacherflow.ru/help/teacherflow-help.pdf) |
 | Публичная раздатка | https://share.teacherflow.ru/share/{slug} |
 | API (OpenAPI) | https://api.teacherflow.ru/docs |
 | Health | https://api.teacherflow.ru/healthz |
@@ -170,6 +172,7 @@ semantic_judge            → 1× Lite
 | **Экспорт** | PDF и DOCX с подписями «Вариант 1…N», ответы для учителя |
 | **Библиотека** | Поиск по названию, закрепление (pin) важных комплектов |
 | **Share** | Ссылка на read-only раздатку с TTL (по умолчанию 30 дней) |
+| **Справка** | Публичная `/help`: статьи с живыми демо UI, поиск, [PDF для офлайна](https://teacherflow.ru/help/teacherflow-help.pdf) |
 
 ### Для жюри и разработчиков
 
@@ -543,10 +546,17 @@ journey
 | `make goldset` | Live gate на GigaChat (ключ в `.env` + `TF_ALLOW_LIVE_LLM`; CA: `infra/certs/`) |
 | `make eval-prompt PROMPT=analyzer FIXTURE=m01` | Один промпт × одна фикстура |
 | `make lint` | Ruff |
+| `make help-pdf` | Пересборка PDF справки (`public/help/teacherflow-help.pdf`) |
 
 Goldset и antipattern — **блокирующий gate** в live CI на GigaChat: pass-rate ≥ 80% / reject-rate ≥ 80%. Локально без ключа `make goldset-smoke` прогоняет только записанные кассеты — это дымовой тест проводки, не gate.
 
 **Тестовые материалы для загрузки в UI** (парсер + OCR): [`docs/test-artifacts/README.md`](docs/test-artifacts/README.md) — математика 5–6 кл. и English A2, реалистичные СР по 10 заданий. Пересборка: `python3 scripts/generate_test_artifacts.py`.
+
+### База знаний (справка)
+
+Публичный раздел **без входа**: http://localhost:8080/help (в проде — https://teacherflow.ru/help). Офлайн-PDF: `/help/teacherflow-help.pdf`.
+
+При правке текста статей в `apps/web/content/help/*.tsx` нужно **вручную** обновить тот же смысл в `scripts/help_pdf_bodies.py`, затем `make help-pdf` и закоммитить PDF перед релизом. Подробный чеклист: [`docs/help-center.md`](docs/help-center.md).
 
 ---
 
@@ -605,6 +615,8 @@ Goldset и antipattern — **блокирующий gate** в live CI на GigaC
 | [`docs/hackathon-coverage-report.md`](docs/hackathon-coverage-report.md) | Отчёт о покрытии кейса 4 |
 | [`docs/pipeline-speed-optimization-plan.md`](docs/pipeline-speed-optimization-plan.md) | План и статус ускорения пайплайна |
 | [`docs/Карточка_прототипа.md`](docs/Карточка_прототипа.md) | Карточка прототипа (текст) |
+| [`docs/help-center.md`](docs/help-center.md) | Справка `/help`: правки статей, синхронизация PDF |
+| [`docs/help-center-spec.md`](docs/help-center-spec.md) | ТЗ и фазы базы знаний (v1 на проде) |
 | [`docs/deploy.md`](docs/deploy.md) | Деплой на pet-server |
 | [`docs/day-0-proof-kit.md`](docs/day-0-proof-kit.md) | LLM-стратегия, goldset |
 | [`docs/ci-runner-setup.md`](docs/ci-runner-setup.md) | GitLab CI runner |
