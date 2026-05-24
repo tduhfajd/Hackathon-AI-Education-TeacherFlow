@@ -23,7 +23,7 @@ from typing import TypeVar
 from pydantic import BaseModel, ValidationError
 
 from apps.api.llm.base import LLMError
-from apps.api.llm.metrics import record_llm_call
+from apps.api.llm.metrics import record_llm_call, record_llm_tokens
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -51,6 +51,7 @@ class RecordedLLMClient:
         record_llm_call(1)
         with path.open(encoding="utf-8") as fh:
             raw = json.load(fh)
+        record_llm_tokens(max(32, len(json.dumps(raw, ensure_ascii=False)) // 4))
         try:
             return schema.model_validate(raw)
         except ValidationError as exc:

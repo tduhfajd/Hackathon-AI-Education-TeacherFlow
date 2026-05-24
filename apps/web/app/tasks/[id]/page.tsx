@@ -20,6 +20,7 @@ import { EditableReferenceBody } from "@/components/tasks/editable-reference-bod
 import { EditableTaskTitle } from "@/components/tasks/editable-task-title";
 import { ReferenceAnalysisPanel } from "@/components/tasks/reference-analysis-panel";
 import type { AnalyzerProfile } from "@/lib/analyzer-profile-display";
+import { AssignToClassButton } from "@/components/classes/assign-class-modal";
 import { ExportDownloadMenu } from "@/components/variants/export-download-menu";
 import { VariantCard } from "@/components/variants/variant-card";
 import { VariantDiffView } from "@/components/variants/variant-diff-view";
@@ -30,7 +31,6 @@ import { useGenerationFlow } from "@/components/variants/use-generation-flow";
 import {
   ApiError,
   tasks as tasksApi,
-  share as shareApi,
   variantSets as variantSetsApi,
   DEFAULT_VARIATION_TYPES,
   type NumberRangeParams,
@@ -388,15 +388,21 @@ function GenerationStatus({
     const elapsed = job?.llm_wallclock_ms;
     const calls = job?.llm_calls_total;
     const skipped = job?.llm_calls_skipped;
+    const tokens = job?.llm_tokens_total;
     const llmNote =
       calls != null && calls > 0
         ? ` · ${calls} вызовов LLM${skipped ? ` (${skipped} без LLM)` : ""}`
+        : "";
+    const tokensNote =
+      tokens != null && tokens > 0
+        ? ` · ${tokens.toLocaleString("ru-RU")} токенов`
         : "";
     return (
       <p className="text-xs text-muted-foreground">
         Готово
         {elapsed ? ` за ${(elapsed / 1000).toFixed(1)} с` : ""}
-        {llmNote}.
+        {llmNote}
+        {tokensNote}.
       </p>
     );
   }
@@ -441,9 +447,6 @@ function GenerationResult({
   onReload: (variantSetId: number) => void;
   regeneratingIdx: number | null;
 }) {
-  const [shareUrl, setShareUrl] = React.useState<string | null>(null);
-  const [shareBusy, setShareBusy] = React.useState(false);
-
   const variantSet =
     state.kind === "ready"
       ? state.variantSet
@@ -465,60 +468,32 @@ function GenerationResult({
     );
   }
 
-  const handleShare = async () => {
-    setShareBusy(true);
-    try {
-      const link = await shareApi.create(variantSet.id);
-      setShareUrl(link.url);
-      await navigator.clipboard.writeText(link.url);
-    } catch {
-      setShareUrl(null);
-    } finally {
-      setShareBusy(false);
-    }
-  };
-
   return (
     <div className="space-y-4">
       {state.kind === "polling" ? (
         <p className="rounded-md border border-dashed bg-muted/30 px-3 py-2 text-sm text-muted-foreground">
-          Черновики вариантов готовы — идёт проверка качества. Экспорт и ссылка
-          появятся после завершения.
+          Черновики вариантов готовы — идёт проверка качества. Экспорт и
+          «Поделиться» на карточках появятся после завершения.
         </p>
       ) : null}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {exportReady ? (
-          <Link href={`/tasks/${taskId}/present`} target="_blank">
-            <Button variant="outline" size="sm" className="gap-2">
-              <ProductIcon name="layout-grid" size="sm" />
-              На экран
-            </Button>
-          </Link>
+          <>
+            <AssignToClassButton variantSetId={variantSet.id} />
+            <Link href={`/tasks/${taskId}/present`} target="_blank">
+              <Button variant="outline" size="sm" className="gap-2">
+                <ProductIcon name="layout-grid" size="sm" />
+                На экран
+              </Button>
+            </Link>
+          </>
         ) : null}
         <ExportDownloadMenu
           variantSetId={variantSet.id}
           title={taskTitle}
           disabled={!exportReady}
         />
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleShare}
-          disabled={shareBusy || !exportReady}
-          className="gap-2"
-        >
-          <ProductIcon name="share-2" size="sm" />
-          {shareBusy ? "Создаём ссылку…" : "Поделиться"}
-        </Button>
       </div>
-      {shareUrl ? (
-        <p className="text-right text-xs text-muted-foreground">
-          Ссылка скопирована:{" "}
-          <a href={shareUrl} className="underline" target="_blank" rel="noreferrer">
-            {shareUrl}
-          </a>
-        </p>
-      ) : null}
       {exportReady ? (
         <>
           <VerdictHeader variantSet={variantSet} />
@@ -569,6 +544,7 @@ function GenerationResult({
               onUpdated={() => onReload(variantSet.id)}
               isRegenerating={regeneratingIdx === v.idx}
               isJudging={!exportReady}
+              exportReady={exportReady}
               fastMode={fastMode}
             />
           ))}

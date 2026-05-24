@@ -126,6 +126,18 @@ benchmark-pipeline: ## Wall-clock + LLM metrics on goldset YAMLs (LLM_BACKEND=fa
 ##  Ops / sanity                                                       ##
 ## ------------------------------------------------------------------ ##
 
+.PHONY: smoke-classes
+smoke-classes: ## Integration smoke: classes + assign + share (fake LLM, no network)
+	RATE_LIMIT_ENABLED=false LLM_BACKEND=fake $(PYTEST) -q \
+		tests/integration/test_share.py \
+		tests/integration/test_classes.py \
+		tests/integration/test_assignments.py \
+		tests/unit/test_assign_algorithm.py \
+		tests/unit/test_assignment_export_payload.py \
+		tests/unit/test_pseudonyms.py \
+		tests/unit/test_share_routes.py \
+		-m "not slow"
+
 .PHONY: smoke
 smoke: ## Hit /healthz + /readyz on the running stack. Vars: API_URL=http://localhost:8000
 	$(PYTHON) scripts/smoke.py

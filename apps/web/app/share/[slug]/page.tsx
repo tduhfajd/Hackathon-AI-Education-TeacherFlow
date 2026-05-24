@@ -7,7 +7,12 @@ import { SiteLogo } from "@/components/brand/site-logo";
 import { AppPage, AppPageContainer } from "@/components/layout/app-page";
 import { HtmlContentView } from "@/components/tasks/html-content-view";
 import { TaskContentView } from "@/components/tasks/task-content-view";
-import { ApiError, share as shareApi, type PublicShare } from "@/lib/api-client";
+import {
+  ApiError,
+  isPublicShareCard,
+  share as shareApi,
+  type PublicShare,
+} from "@/lib/api-client";
 
 export default function PublicSharePage() {
   const params = useParams<{ slug: string }>();
@@ -57,55 +62,70 @@ export default function PublicSharePage() {
     );
   }
 
+  if (isPublicShareCard(data)) {
+    return (
+      <AppPage>
+        <AppPageContainer className="max-w-3xl py-10">
+          <SiteLogo />
+          <p className="mt-4 text-xs uppercase tracking-wide text-muted-foreground">
+            Задание для самостоятельной работы
+          </p>
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight">
+            {data.title}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {data.subject} · вариант {data.variant_index}
+            {data.student_label ? ` · ${data.student_label}` : ""}
+          </p>
+
+          <section className="mt-8 rounded-lg border bg-card p-6">
+            <div>
+              {data.content_html ? (
+                <HtmlContentView html={data.content_html} />
+              ) : (
+                <TaskContentView text={data.content} />
+              )}
+            </div>
+          </section>
+
+          <p className="mt-10 text-center text-xs text-muted-foreground">
+            TeacherFlow · только просмотр
+          </p>
+        </AppPageContainer>
+      </AppPage>
+    );
+  }
+
   return (
     <AppPage>
       <AppPageContainer className="max-w-3xl py-10">
-      <SiteLogo />
-      <p className="mt-4 text-xs uppercase tracking-wide text-muted-foreground">
-        Только просмотр
-      </p>
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight">{data.title}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        {data.subject} · policy {data.policy_version}
-      </p>
+        <SiteLogo />
+        <p className="mt-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+          {data.deprecated_notice}
+        </p>
+        <h1 className="mt-4 text-2xl font-semibold tracking-tight">
+          {data.title}
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">{data.subject}</p>
 
-      <section className="mt-8 rounded-lg border bg-card p-6">
-        <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
-          Эталон
-        </h2>
-        <div className="mt-3">
-          {data.original_text_html ? (
-            <HtmlContentView html={data.original_text_html} />
-          ) : (
-            <TaskContentView text={data.original_text} />
-          )}
+        <div className="mt-8 space-y-6">
+          {data.variants.map((v) => (
+            <section key={v.idx} className="rounded-lg border bg-card p-6">
+              <h2 className="font-medium">Вариант {v.idx}</h2>
+              <div className="mt-3">
+                {v.content_html ? (
+                  <HtmlContentView html={v.content_html} />
+                ) : (
+                  <TaskContentView text={v.content} />
+                )}
+              </div>
+            </section>
+          ))}
         </div>
-      </section>
 
-      <div className="mt-8 space-y-6">
-        {data.variants.map((v) => (
-          <section key={v.idx} className="rounded-lg border bg-card p-6">
-            <h2 className="font-medium">Вариант {v.idx}</h2>
-            <div className="mt-3">
-              {v.content_html ? (
-                <HtmlContentView html={v.content_html} />
-              ) : (
-                <TaskContentView text={v.content} />
-              )}
-            </div>
-            {v.answer ? (
-              <p className="mt-4 border-t pt-3 text-sm text-muted-foreground">
-                <span className="font-medium text-foreground">Ответ: </span>
-                {v.answer}
-              </p>
-            ) : null}
-          </section>
-        ))}
-      </div>
-
-      <p className="mt-10 text-center text-xs text-muted-foreground">
-        Просмотров: {data.view_count}
-      </p>
+        <p className="mt-10 text-center text-xs text-muted-foreground">
+          Просмотров: {data.view_count}
+        </p>
       </AppPageContainer>
     </AppPage>
   );

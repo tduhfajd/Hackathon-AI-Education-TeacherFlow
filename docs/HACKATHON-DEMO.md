@@ -62,6 +62,7 @@ Production: <https://teacherflow.ru> · API docs: <https://api.teacherflow.ru/do
 
 ```bash
 make smoke                    # health + fast tests
+make smoke-classes            # classes + assign + share (integration, fake LLM)
 pytest -m fast                # <5 s gate
 # при изменении промптов:
 make goldset                  # LLM_BACKEND=gigachat

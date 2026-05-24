@@ -32,6 +32,7 @@ export default function DashboardPage() {
           title="Рабочий стол"
           subtitle={state.user.email}
         >
+          <NavLinkButton href="/classes" label="Классы" icon="users" />
           <NavLinkButton href="/library" label="Библиотека" icon="library" />
           <NavLinkButton href="/stats" label="Статистика" icon="sigma" />
           <LogoutButton />

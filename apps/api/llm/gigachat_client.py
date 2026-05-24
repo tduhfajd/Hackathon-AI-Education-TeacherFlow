@@ -51,7 +51,7 @@ from pydantic import BaseModel, ValidationError
 
 from apps.api.config import get_settings
 from apps.api.llm.base import LLMError, render_messages
-from apps.api.llm.metrics import record_llm_call
+from apps.api.llm.metrics import record_llm_call, record_llm_tokens
 from apps.api.llm.json_utils import extract_json_object, normalize_json_like
 
 T = TypeVar("T", bound=BaseModel)
@@ -117,6 +117,22 @@ def _resolve_ssl_verify(raw: str) -> bool | str:
         return str(_SYSTEM_CA_BUNDLE)
     logger.warning("GIGACHAT_CA_BUNDLE %r not found; using default SSL verify", raw)
     return True
+
+
+def _usage_tokens(body: dict[str, Any]) -> int:
+    """OpenAI-compatible usage block from GigaChat chat/completions."""
+    usage = body.get("usage")
+    if not isinstance(usage, dict):
+        return 0
+    total = usage.get("total_tokens")
+    if isinstance(total, int) and total > 0:
+        return total
+    prompt = usage.get("prompt_tokens") or 0
+    completion = usage.get("completion_tokens") or 0
+    try:
+        return max(0, int(prompt) + int(completion))
+    except (TypeError, ValueError):
+        return 0
 
 
 def _retry_after_seconds(resp: httpx.Response, attempt: int) -> float:
@@ -329,6 +345,7 @@ class GigaChatClient:
             raise LLMError(f"GigaChat returned {resp.status_code}: {resp.text[:500]}")
 
         body = resp.json()
+        record_llm_tokens(_usage_tokens(body))
         try:
             content = body["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError) as exc:

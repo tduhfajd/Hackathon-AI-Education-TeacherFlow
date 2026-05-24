@@ -99,6 +99,7 @@ class CreateVariantSetResponse(BaseModel):
 
 
 class VariantResponse(BaseModel):
+    id: int
     idx: int
     content: str
     content_html: str | None = None
@@ -120,6 +121,7 @@ class LatestJobResponse(BaseModel):
     llm_wallclock_ms: int
     llm_calls_total: int = 0
     llm_calls_skipped: int = 0
+    llm_tokens_total: int = 0
 
     model_config = {"from_attributes": True}
 

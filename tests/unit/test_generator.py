@@ -268,7 +268,7 @@ def test_generate_gigachat_backend_calls_client_with_prompt_variables(
     assert seen["variables"]["task_text"] == "3+3="  # type: ignore[index]
     assert seen["variables"]["expected_answer"] == "6"  # type: ignore[index]
     assert "первичная генерация" in seen["variables"]["repair_notes"]  # type: ignore[index]
-    assert "все три стратегии" in seen["variables"]["variation_types"]  # type: ignore[index]
+    assert "три базовые стратегии" in seen["variables"]["variation_types"]  # type: ignore[index]
 
 
 @pytest.mark.fast

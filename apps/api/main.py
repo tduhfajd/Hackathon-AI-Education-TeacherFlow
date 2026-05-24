@@ -26,7 +26,9 @@ from apps.api.config import get_settings
 from apps.api.middleware import RequestIDMiddleware
 from apps.api.ratelimit import RateLimitMiddleware
 from apps.api.routes import (
+    assignments,
     auth,
+    classes,
     exports,
     health,
     jobs,
@@ -86,8 +88,10 @@ def create_app() -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(auth.router)
+    app.include_router(classes.router)
     app.include_router(tasks.router)
     app.include_router(variants.router)
+    app.include_router(assignments.router)
     app.include_router(jobs.router)
     app.include_router(exports.router)
     app.include_router(share.router)

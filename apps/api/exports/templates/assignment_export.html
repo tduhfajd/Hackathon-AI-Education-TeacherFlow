@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>{{ title }}</title>
+  {% if katex_stylesheet %}
+  <link rel="stylesheet" href="katex.min.css">
+  {% endif %}
+  <style>
+    @page {
+      size: A4;
+      margin: 20mm 18mm;
+      @bottom-right {
+        content: "стр. " counter(page) " / " counter(pages);
+        font-family: "DejaVu Sans", sans-serif;
+        font-size: 9pt;
+        color: #888;
+      }
+      @bottom-left {
+        content: "TeacherFlow · policy {{ policy_version }}";
+        font-family: "DejaVu Sans", sans-serif;
+        font-size: 9pt;
+        color: #888;
+      }
+    }
+
+    body {
+      font-family: "DejaVu Sans", "Liberation Sans", sans-serif;
+      font-size: 11pt;
+      line-height: 1.5;
+      color: #1a1a1a;
+    }
+
+    header.doc-header {
+      border-bottom: 2px solid #1a1a1a;
+      padding-bottom: 8mm;
+      margin-bottom: 8mm;
+    }
+
+    h1 { font-size: 18pt; margin: 0 0 4mm 0; }
+
+    .subject-tag {
+      display: inline-block;
+      background: #e5e7eb;
+      padding: 1mm 3mm;
+      border-radius: 3mm;
+      font-size: 9pt;
+      text-transform: uppercase;
+    }
+
+    .variant-handout {
+      page-break-after: always;
+    }
+
+    .variant-handout:last-of-type {
+      page-break-after: auto;
+    }
+
+    .student-header {
+      margin-bottom: 8mm;
+      padding: 4mm 5mm;
+      border: 1px solid #bbb;
+      border-radius: 2mm;
+      font-size: 11pt;
+    }
+
+    .student-header .row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 3mm;
+    }
+
+    .variant-header {
+      font-weight: bold;
+      font-size: 13pt;
+      margin-bottom: 5mm;
+    }
+
+    .content ol.task-items {
+      margin: 0;
+      padding-left: 7mm;
+    }
+
+  .answer-key h2 {
+      font-size: 14pt;
+      border-bottom: 1px solid #1a1a1a;
+      padding-bottom: 2mm;
+      margin-bottom: 6mm;
+    }
+
+    table.key-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 10pt;
+    }
+
+    table.key-table th,
+    table.key-table td {
+      border: 1px solid #ccc;
+      padding: 2.5mm 3mm;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    table.key-table th {
+      background: #f3f4f6;
+      font-weight: bold;
+    }
+
+    .key-note {
+      margin-top: 6mm;
+      font-size: 9pt;
+      color: #555;
+    }
+  </style>
+</head>
+<body>
+  {% if mode == 'handouts' %}
+    {% for row in rows %}
+    <section class="variant-handout">
+      <header class="doc-header">
+        <h1>{{ title }}</h1>
+        <span class="subject-tag">{{ subject }}</span>
+      </header>
+      <div class="student-header">
+        <div class="row">
+          <span><strong>{{ row.display_name }}</strong></span>
+          <span>Класс: {{ class_name }}</span>
+        </div>
+        <div class="row">
+          <span><strong>Вариант {{ row.variant_index }}</strong></span>
+        </div>
+      </div>
+      <div class="variant-header">Задание</div>
+      <div class="content">{{ row.content_html | safe }}</div>
+    </section>
+    {% endfor %}
+  {% else %}
+    <header class="doc-header">
+      <h1>{{ title }}</h1>
+      <span class="subject-tag">{{ subject }} · {{ class_name }}</span>
+    </header>
+    <section class="answer-key">
+      <h2>Ключ для учителя</h2>
+      <table class="key-table">
+        <thead>
+          <tr>
+            <th>Ученик</th>
+            <th>Вариант</th>
+            <th>Ответ</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <td>{{ row.display_name }}</td>
+            <td>{{ row.variant_index }}</td>
+            <td>{{ row.answer }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="key-note">Только для учителя. Не раздавать ученикам.</p>
+    </section>
+  {% endif %}
+</body>
+</html>

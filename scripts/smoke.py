@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Smoke test against a running API instance.
 
-Hits `/healthz` and `/readyz`. Designed for two contexts:
+Hits `/healthz` and `/readyz`. For classes v1 (assign + share + PDF) use
+`make smoke-classes` or see docs/smoke-classes-v1.md.
+
+Designed for two contexts:
 
   1. Local: after `make dev` is up, `make smoke` should print OK and exit 0.
   2. Day 10: deployed-stack check — points at https://api.teacherflow.ru

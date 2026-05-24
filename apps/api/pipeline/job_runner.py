@@ -332,6 +332,7 @@ async def _persist_success(
             llm_wallclock_ms=elapsed_ms,
             llm_calls_total=result.llm_calls_total,
             llm_calls_skipped=result.llm_calls_skipped,
+            llm_tokens_total=result.llm_tokens_total,
         )
     )
     from apps.api.db.events import record_modification_event
@@ -348,6 +349,7 @@ async def _persist_success(
             "n_variants": len(result.variants.variants),
             "keep_rate": round(keep_count / max(len(result.decisions), 1), 3),
             "llm_calls_total": result.llm_calls_total,
+            "llm_tokens_total": result.llm_tokens_total,
         },
     )
     await session.commit()
@@ -490,6 +492,10 @@ async def _persist_regenerate_success(
     job_id: int,
     result: SingleRegenerateResult,
     elapsed_ms: int,
+    *,
+    llm_calls_total: int,
+    llm_calls_skipped: int,
+    llm_tokens_total: int,
 ) -> None:
     """UPDATE the existing Variant row + mark job ok."""
     await session.execute(
@@ -512,7 +518,14 @@ async def _persist_regenerate_success(
     await session.execute(
         update(GenerationJob)
         .where(GenerationJob.id == job_id)
-        .values(status="ok", finished_at=_now(), llm_wallclock_ms=elapsed_ms)
+        .values(
+            status="ok",
+            finished_at=_now(),
+            llm_wallclock_ms=elapsed_ms,
+            llm_calls_total=llm_calls_total,
+            llm_calls_skipped=llm_calls_skipped,
+            llm_tokens_total=llm_tokens_total,
+        )
     )
     await session.commit()
 
@@ -607,8 +620,18 @@ async def run_regenerate_job(
             return
 
         elapsed_ms = int((time.monotonic() - started) * 1000)
+        from apps.api.llm.metrics import get_llm_metrics
+
+        metrics = get_llm_metrics()
         await _persist_regenerate_success(
-            session, variant_id, job_id, result, elapsed_ms
+            session,
+            variant_id,
+            job_id,
+            result,
+            elapsed_ms,
+            llm_calls_total=metrics.calls_total,
+            llm_calls_skipped=metrics.calls_skipped,
+            llm_tokens_total=metrics.tokens_total,
         )
 
 

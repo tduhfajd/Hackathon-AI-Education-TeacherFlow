@@ -29,7 +29,7 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
-from apps.api.llm.metrics import record_llm_call
+from apps.api.llm.metrics import record_llm_call, record_llm_tokens
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -75,6 +75,7 @@ class FakeLLMClient:
         record_llm_call(1)
         # only live GigaChat client retries; variables unused in fixtures
         raw = self._load_raw(prompt=prompt, fixture_id=fixture_id)
+        record_llm_tokens(max(32, len(json.dumps(raw, ensure_ascii=False)) // 4))
         try:
             return schema.model_validate(raw)
         except ValidationError as exc:
