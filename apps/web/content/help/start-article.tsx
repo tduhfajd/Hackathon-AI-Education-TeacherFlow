@@ -1,0 +1,94 @@
+import Link from "next/link";
+
+export function HelpStartArticle() {
+  return (
+    <>
+      <section>
+        <h2 className="text-xl font-semibold">За 30 секунд</h2>
+        <p className="mt-2 text-muted-foreground">
+          Загрузи эталон → нажми «Сгенерировать» → просмотри карточки → скачай PDF
+          или раздай по классу. Справка ведёт по шагам ниже.
+        </p>
+      </section>
+
+      <section className="mt-8">
+        <h2 className="text-xl font-semibold">Пять шагов</h2>
+        <ol className="mt-4 list-decimal space-y-4 pl-5">
+          <li>
+            <strong className="text-foreground">Зарегистрируйся</strong> на{" "}
+            <Link href="/register" className="text-primary hover:underline">
+              teacherflow.ru
+            </Link>
+            . Вход и пароль — как в обычном сервисе.
+          </li>
+          <li>
+            <strong className="text-foreground">Создай задание</strong> на рабочем
+            столе: название, предмет (математика или английский), текст условия или
+            файл. Подробнее —{" "}
+            <Link
+              href="/help/create-task"
+              className="text-primary hover:underline"
+            >
+              Создать задание
+            </Link>
+            .
+          </li>
+          <li>
+            <strong className="text-foreground">Проверь эталон</strong> — это твоё
+            исходное условие. При необходимости отредактируй и запусти анализ.{" "}
+            <Link href="/help/reference" className="text-primary hover:underline">
+              Эталон
+            </Link>
+            .
+          </li>
+          <li>
+            <strong className="text-foreground">Сгенерируй варианты</strong> (от 2
+            до 10). Выбери режим: быстрый черновик или полный контроль.{" "}
+            <Link href="/help/generate" className="text-primary hover:underline">
+              Генерация
+            </Link>
+            .
+          </li>
+          <li>
+            <strong className="text-foreground">Раздай классу</strong>: PDF, DOCX,
+            ссылка для ученика или назначение по списку класса.{" "}
+            <Link
+              href="/help/export-and-share"
+              className="text-primary hover:underline"
+            >
+              Экспорт и раздача
+            </Link>
+            .
+          </li>
+        </ol>
+      </section>
+
+      <section className="mt-8">
+        <h2 className="text-xl font-semibold">Что дальше</h2>
+        <ul className="mt-3 list-disc space-y-2 pl-5 text-muted-foreground">
+          <li>
+            <Link href="/help/variants" className="text-primary hover:underline">
+              Карточки вариантов
+            </Link>{" "}
+            — статусы, правка, «Уточнить», «Перегенерировать».
+          </li>
+          <li>
+            <Link
+              href="/help/troubleshooting"
+              className="text-primary hover:underline"
+            >
+              Если что-то пошло не так
+            </Link>
+            .
+          </li>
+          <li>
+            <Link href="/help/glossary" className="text-primary hover:underline">
+              Словарь терминов
+            </Link>
+            .
+          </li>
+        </ul>
+      </section>
+    </>
+  );
+}

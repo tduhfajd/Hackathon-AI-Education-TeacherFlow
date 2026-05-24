@@ -73,12 +73,20 @@ export default function TaskDetailPage() {
   return (
     <AppPage>
       <AppPageContainer wide>
-        <Link href="/dashboard">
-          <Button variant="ghost" size="sm" className="-ml-3 gap-2">
-            <ProductIcon name="arrow-left" size="sm" />
-            Назад к списку
-          </Button>
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/dashboard">
+            <Button variant="ghost" size="sm" className="-ml-3 gap-2">
+              <ProductIcon name="arrow-left" size="sm" />
+              Назад к списку
+            </Button>
+          </Link>
+          <Link href="/help">
+            <Button variant="ghost" size="sm" className="gap-2">
+              <ProductIcon name="book-open" size="sm" />
+              Справка
+            </Button>
+          </Link>
+        </div>
         <TaskDetailBody taskId={taskId} />
       </AppPageContainer>
     </AppPage>

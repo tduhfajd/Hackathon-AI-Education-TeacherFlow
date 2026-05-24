@@ -6,7 +6,10 @@ import { useParams, useRouter } from "next/navigation";
 
 import { LogoutButton, useAuthGuard } from "@/components/auth/use-auth-guard";
 import { AppPage, AppPageContainer } from "@/components/layout/app-page";
-import { AppShellHeader } from "@/components/layout/app-shell-header";
+import {
+  AppShellHeader,
+  HelpNavLinkButton,
+} from "@/components/layout/app-shell-header";
 import { ProductIcon } from "@/components/icons/product-icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -205,6 +208,7 @@ function ClassDetailBody({ classId }: { classId: number }) {
         title={meta?.name ?? "Класс"}
         subtitle="Состав для раздачи вариантов"
       >
+        <HelpNavLinkButton />
         <Link href="/classes">
           <Button variant="ghost" size="sm" className="gap-2">
             <ProductIcon name="arrow-left" size="sm" />

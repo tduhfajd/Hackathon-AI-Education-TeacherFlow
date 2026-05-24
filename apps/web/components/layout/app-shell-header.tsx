@@ -56,3 +56,8 @@ export function NavLinkButton({
     </Link>
   );
 }
+
+/** Link to public help center — available without extra auth. */
+export function HelpNavLinkButton() {
+  return <NavLinkButton href="/help" label="Справка" icon="book-open" />;
+}
