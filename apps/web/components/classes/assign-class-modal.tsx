@@ -325,10 +325,12 @@ function AssignmentResultTable({
 }) {
   const { warnings, rows, class_name: className, id: assignmentId } = assignment;
   const onSiteCount = rows.filter((r) => r.on_site).length;
+  const [showVariantNumber, setShowVariantNumber] = React.useState(true);
 
   const downloadPdf = (mode: "handouts" | "answer_key") => {
     const path = assignmentsApi.exportPdf(variantSetId, assignmentId, mode, {
-      show_variant_number: mode !== "answer_key",
+      show_variant_number:
+        mode === "handouts" ? showVariantNumber : true,
     });
     const suffix = mode === "handouts" ? "handouts" : "answer_key";
     void downloadExportFile(path, `assignment_${assignmentId}_${suffix}.pdf`, {
@@ -369,6 +371,21 @@ function AssignmentResultTable({
           </tbody>
         </table>
       </div>
+      <label className="flex cursor-pointer items-start gap-2 rounded-md border border-border bg-muted/30 px-3 py-2.5 text-sm leading-snug">
+        <input
+          type="checkbox"
+          className="mt-0.5 size-4 accent-primary"
+          checked={showVariantNumber}
+          onChange={(e) => setShowVariantNumber(e.target.checked)}
+        />
+        <span>
+          Печатать номер варианта на листе ученика
+          <span className="mt-0.5 block text-xs text-muted-foreground">
+            Влияет на PDF «на уроке». По умолчанию включено — снимите, чтобы
+            усложнить сравнение заданий между учениками
+          </span>
+        </span>
+      </label>
       <div className="flex flex-wrap gap-2 pt-2">
         <Button
           variant="outline"
