@@ -11,6 +11,41 @@ type AuthState =
   | { kind: "authed"; user: User }
   | { kind: "unauthed" };
 
+export type OptionalAuthState =
+  | { kind: "loading" }
+  | { kind: "authed"; user: User }
+  | { kind: "guest" };
+
+/** For public pages (/help): detect session without redirecting to /login. */
+export function useOptionalAuth(): OptionalAuthState {
+  const [state, setState] = React.useState<OptionalAuthState>({ kind: "loading" });
+
+  React.useEffect(() => {
+    let cancelled = false;
+    const token =
+      typeof window !== "undefined"
+        ? window.localStorage.getItem("tf_access_token")
+        : null;
+    if (!token) {
+      setState({ kind: "guest" });
+      return;
+    }
+    void (async () => {
+      try {
+        const user = await auth.me();
+        if (!cancelled) setState({ kind: "authed", user });
+      } catch {
+        if (!cancelled) setState({ kind: "guest" });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return state;
+}
+
 export function useAuthGuard(): AuthState {
   const router = useRouter();
   const [state, setState] = React.useState<AuthState>({ kind: "loading" });

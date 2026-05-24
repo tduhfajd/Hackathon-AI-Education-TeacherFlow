@@ -112,7 +112,7 @@ export default function PublicSharePage() {
           </section>
 
           <p className="share-footer mt-10 text-center text-xs text-muted-foreground">
-            TeacherFlow · сохраните PDF или распечатайте для работы
+            TeacherFlow · скачайте PDF или DOCX для работы
           </p>
         </AppPageContainer>
       </AppPage>

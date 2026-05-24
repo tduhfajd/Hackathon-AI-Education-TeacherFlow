@@ -595,8 +595,9 @@ export const share = {
   createForAssignmentRow: (rowId: number) =>
     apiPost<CreateShareLinkResponse>(`/assignment_rows/${rowId}/share_links`, {}),
   getPublic: (slug: string) => apiGet<PublicShare>(`/share/${slug}`),
-  /** Public handout PDF — no auth (student share page). */
+  /** Public handout exports — no auth (student share page). */
   pdfPath: (slug: string) => `/api/share/${slug}/pdf`,
+  docxPath: (slug: string) => `/api/share/${slug}/docx`,
 };
 
 export interface ClassSummary {

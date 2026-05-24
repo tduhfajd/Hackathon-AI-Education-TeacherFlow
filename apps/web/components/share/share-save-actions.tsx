@@ -13,43 +13,61 @@ type Props = {
   variantIndex?: number;
 };
 
-function pdfFilename(title: string, variantIndex?: number): string {
+function exportBasename(title: string, variantIndex?: number): string {
   const base =
     title.replace(/[^\w\u0400-\u04FF-]+/g, "_").slice(0, 40) || "worksheet";
-  return variantIndex != null
-    ? `${base}_variant_${variantIndex}.pdf`
-    : `${base}.pdf`;
+  return variantIndex != null ? `${base}_variant_${variantIndex}` : base;
 }
 
 export function ShareSaveActions({ slug, title, variantIndex }: Props) {
-  const [downloading, setDownloading] = React.useState(false);
+  const [downloading, setDownloading] = React.useState<"pdf" | "docx" | null>(
+    null
+  );
+  const [error, setError] = React.useState<string | null>(null);
 
-  const onDownloadPdf = async () => {
-    setDownloading(true);
+  const basename = exportBasename(title, variantIndex);
+
+  const runDownload = async (format: "pdf" | "docx") => {
+    setError(null);
+    setDownloading(format);
+    const path =
+      format === "pdf" ? shareApi.pdfPath(slug) : shareApi.docxPath(slug);
+    const filename = `${basename}.${format}`;
     try {
-      await downloadExportFile(
-        shareApi.pdfPath(slug),
-        pdfFilename(title, variantIndex)
-      );
+      await downloadExportFile(path, filename, {
+        onError: (msg) => setError(msg),
+      });
     } finally {
-      setDownloading(false);
+      setDownloading(null);
     }
   };
 
   return (
-    <div className="share-actions mt-6 flex flex-wrap gap-2">
-      <Button
-        type="button"
-        onClick={() => void onDownloadPdf()}
-        disabled={downloading}
-      >
-        <ProductIcon name="download" size="sm" className="mr-2" />
-        {downloading ? "Готовим PDF…" : "Скачать PDF"}
-      </Button>
-      <Button type="button" variant="outline" onClick={() => window.print()}>
-        <ProductIcon name="file-text" size="sm" className="mr-2" />
-        Распечатать
-      </Button>
+    <div className="share-actions mt-6 space-y-2">
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          onClick={() => void runDownload("pdf")}
+          disabled={downloading !== null}
+        >
+          <ProductIcon name="download" size="sm" className="mr-2" />
+          {downloading === "pdf" ? "Готовим PDF…" : "Скачать PDF"}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => void runDownload("docx")}
+          disabled={downloading !== null}
+        >
+          <ProductIcon name="file-text" size="sm" className="mr-2" />
+          {downloading === "docx" ? "Готовим DOCX…" : "Скачать DOCX"}
+        </Button>
+      </div>
+      {error ? (
+        <p className="text-sm text-destructive" role="alert">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }
