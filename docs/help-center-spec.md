@@ -1,6 +1,6 @@
 # База знаний TeacherFlow — ТЗ и план реализации
 
-> Статус: **согласовано** (2026-05-24).  
+> Статус: **v1 на проде** (2026-05-24). Эксплуатация и синхронизация PDF: [`help-center.md`](help-center.md).  
 > Аудитория: **учитель** с базовым уровнем владения компьютером.  
 > Не для: жюри, разработчиков, методологов.
 
@@ -323,6 +323,10 @@ apps/web/
 
 **Критерий:** PDF открывается на телефоне, читаемый шрифт ≥11pt, поля для печати A4.
 
+**Реализовано (v1):** `scripts/build_help_pdf.py` + `scripts/help_pdf_bodies.py` → `apps/web/public/help/teacherflow-help.pdf`, `make help-pdf`. WeasyPrint, оглавление с номерами страниц.
+
+**Синхронизация при правках (обязательно):** веб-текст в `apps/web/content/help/*.tsx` и PDF-текст в `help_pdf_bodies.py` — **два источника**. После изменения статьи обновить соответствующий ключ в `BODIES`, выполнить `make help-pdf`, закоммитить PDF. Gate: `pytest tests/unit/test_help_pdf.py -m fast`. Подробный чеклист: [`help-center.md`](help-center.md).
+
 ### 6.7. Видео
 
 Не входит в v1. При запросе позже — отдельный backlog, не блокирует справку.
@@ -374,62 +378,56 @@ apps/web/
 
 **Выход:** этот файл в `main`.
 
-### Фаза 1 — Каркас (1–2 дня)
+### Фаза 1 — Каркас (1–2 дня) ✅
 
-- [ ] Маршруты `/help`, layout с боковым оглавлением.
-- [ ] `HelpUiDemo`, `HelpArticleLayout`.
-- [ ] Пункт «Справка» в `AppShellHeader`.
-- [ ] Hub-страница + вступление (§2.3).
-- [ ] Поиск по заголовкам (заглушка).
+- [x] Маршруты `/help`, layout с боковым оглавлением.
+- [x] `HelpUiDemo`, `HelpArticleLayout`.
+- [x] Пункт «Справка» в `AppShellHeader`.
+- [x] Hub-страница + вступление (§2.3).
+- [x] Поиск по заголовкам.
 
-**Выход:** можно открыть `/help`, навигация работает, контент пустой.
-
-### Фаза 2 — Библиотека демо-компонентов (2–3 дня)
+### Фаза 2 — Библиотека демо-компонентов (2–3 дня) ✅
 
 Приоритетные демо (используются в нескольких статьях):
 
-- [ ] `QualityModePicker`
-- [ ] `VariationPresets` + `VariationStrategyPicker`
-- [ ] `NumberRangePicker`, `LockedFragmentsInput`
-- [ ] `VariantCard` (урезанный: шапка + кнопки без API)
-- [ ] `GenerationProgressRail` (demo states)
-- [ ] `JudgeBadges` / статусы вердикта
-- [ ] `TaskCreateForm` (статичный шаг 1)
-- [ ] `ExportDownloadMenu` (disabled)
-- [ ] Фрагмент share-действий
+- [x] `QualityModePicker`
+- [x] `VariationPresets` + `VariationStrategyPicker`
+- [ ] `NumberRangePicker`, `LockedFragmentsInput` (в статьях текстом; отдельные демо — backlog)
+- [x] `VariantCard` (шапка + кнопки)
+- [x] `GenerationProgressRail` (demo states)
+- [x] `JudgeBadges` / статусы вердикта
+- [x] `TaskCreateForm` (статичный макет)
+- [x] `ExportDownloadMenu` (disabled)
+- [x] Фрагмент share / «Раздать классу»
 
 При необходимости — **микрорефакторинг** prod-компонентов: prop `readOnly` / `demo`.
 
 **Выход:** Storybook не обязателен; демо видны на `/help/_demos` (dev-only) или внизу hub для проверки.
 
-### Фаза 3 — Контент: критический путь (3–4 дня)
+### Фаза 3 — Контент: критический путь (3–4 дня) ✅
 
-Порядок написания (совпадает с путём учителя):
+1. [x] `/help/start`
+2. [x] `/help/create-task`
+3. [x] `/help/reference`
+4. [x] `/help/generate`
+5. [x] `/help/variants`
+6. [x] `/help/export-and-share`
+7. [x] `/help/troubleshooting`
 
-1. [ ] `/help/start`
-2. [ ] `/help/create-task`
-3. [ ] `/help/reference`
-4. [ ] `/help/generate`
-5. [ ] `/help/variants`
-6. [ ] `/help/export-and-share`
-7. [ ] `/help/troubleshooting` (черновик FAQ)
+### Фаза 4 — Контент: классы и библиотека (1–2 дня) ✅
 
-**Выход:** новый пользователь закрывает 80% вопросов без поддержки.
+- [x] `/help/classes`
+- [x] `/help/library`
+- [x] `/help/stats`
+- [x] `/help/glossary`
 
-### Фаза 4 — Контент: классы и библиотека (1–2 дня)
+### Фаза 5 — Полировка и PDF (1–2 дня) ✅
 
-- [ ] `/help/classes`
-- [ ] `/help/library`
-- [ ] `/help/stats`
-- [ ] `/help/glossary`
-
-### Фаза 5 — Полировка и PDF (1–2 дня)
-
-- [ ] Редактура тона на «ты» (вычитка «человечности»).
-- [ ] Мобильная вёрстка, якоря, meta description.
-- [ ] Подвал статей: Telegram + ссылка на PDF.
-- [ ] `scripts/build_help_pdf.py` + `public/help/teacherflow-help.pdf` + кнопка на hub.
-- [ ] Контекстные ссылки с `/tasks/[id]` (если успеваем).
+- [x] Редактура тона на «ты».
+- [x] Мобильная вёрстка, meta description.
+- [x] Подвал статей: Telegram + ссылка на PDF.
+- [x] `scripts/build_help_pdf.py` + `public/help/teacherflow-help.pdf` + кнопка на hub.
+- [ ] Контекстные ссылки с `/tasks/[id]` (`?` → якоря) — backlog.
 - [ ] Короткий чеклист для ручного UAT с учителем (1 человек, 30 мин).
 
 **Оценка суммарно:** ~8–12 рабочих дней до v1 (включая PDF).
@@ -458,8 +456,5 @@ apps/web/
 
 ## 12. Следующий шаг
 
-1. Закоммитить обновлённый `docs/help-center-spec.md`.
-2. Старт **Фазы 1** — каркас `/help` (публичный, без auth).
-3. Контент и демо — фазы 2–4; PDF — фаза 5.
-
-*Остаётся на усмотрение команды: MDX vs TSX-only (§6.3); если нет возражений — MDX.*
+1. Правки контента — по чеклисту [`help-center.md`](help-center.md) (синхронизация TSX + `help_pdf_bodies.py` + `make help-pdf`).
+2. Backlog: якоря `?` с `/tasks/[id]`, отдельные демо для number range / locked fragments, MDX (§6.3), UAT с учителем.

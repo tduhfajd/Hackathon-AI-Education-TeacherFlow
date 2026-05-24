@@ -1,7 +1,10 @@
 """HTML bodies for help PDF export.
 
-Keep prose in sync with apps/web/content/help/*-article.tsx.
-Interactive demos are replaced with short notes — PDF is static.
+Dual source with web: apps/web/content/help/*-article.tsx (live demos) vs BODIES
+here (static HTML for WeasyPrint). After editing article prose, update the matching
+slug, run `make help-pdf`, commit apps/web/public/help/teacherflow-help.pdf.
+
+Checklist: docs/help-center.md
 """
 
 from __future__ import annotations
