@@ -90,6 +90,7 @@ async def _seed_variant_set(
     session_factory: async_sessionmaker,
     user_id: int,
     *,
+    title: str = "Seeded share test",
     status: str = "ok",
     draft: bool = False,
 ) -> tuple[int, list[int]]:
@@ -105,7 +106,7 @@ async def _seed_variant_set(
     async with session_factory() as session:
         task = Task(
             user_id=user_id,
-            title="Seeded share test",
+            title=title,
             subject="math",
             original_text="2+2",
             source_type="text",
@@ -252,6 +253,37 @@ async def test_create_and_read_variant_card_share_seeded(client: AsyncClient) ->
     # PDF download must not inflate view_count (only the next JSON GET adds +1).
     public_r3 = await client.get(f"/share/{slug}")
     assert public_r3.json()["view_count"] == views_before_pdf + 1
+
+
+async def test_share_pdf_cyrillic_title_in_filename(client: AsyncClient) -> None:
+    """Regression: Cyrillic task titles must not 500 Content-Disposition encoding."""
+    session_factory = client.session_factory  # type: ignore[attr-defined]
+    email = "sharecyr@example.com"
+    token = await _signup(client, email)
+    headers = await _auth(token)
+    user_id = await _user_id_for_email(session_factory, email)
+    _vs_id, variant_ids = await _seed_variant_set(
+        session_factory, user_id, title="Английский 5 класс"
+    )
+    variant_id = variant_ids[0]
+
+    create_r = await client.post(
+        f"/variants/{variant_id}/share_links",
+        headers=headers,
+        json={},
+    )
+    assert create_r.status_code == 201, create_r.text
+    slug = create_r.json()["slug"]
+
+    pdf_r = await client.get(f"/share/{slug}/pdf")
+    assert pdf_r.status_code == 200, pdf_r.text
+    assert pdf_r.content[:4] == b"%PDF"
+    cd = pdf_r.headers.get("content-disposition", "")
+    assert "filename" in cd.lower()
+
+    docx_r = await client.get(f"/share/{slug}/docx")
+    assert docx_r.status_code == 200, docx_r.text
+    assert docx_r.content[:2] == b"PK"
 
 
 @pytest.mark.skip(reason="sqlite job_runner lock; run manually when needed")

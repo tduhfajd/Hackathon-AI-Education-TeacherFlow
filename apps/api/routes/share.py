@@ -22,6 +22,7 @@ from sqlalchemy.orm import selectinload
 
 from apps.api.auth.dependencies import get_current_user
 from apps.api.config import get_settings
+from apps.api.http_headers import attachment_disposition
 from apps.api.db.models import (
     SHARE_KIND_VARIANT_CARD,
     AssignmentRow,
@@ -384,7 +385,7 @@ async def get_public_share_pdf(
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers=attachment_disposition(filename),
     )
 
 
@@ -406,5 +407,5 @@ async def get_public_share_docx(
     return Response(
         content=docx_bytes,
         media_type=_DOCX_MEDIA,
-        headers={"Content-Disposition": f'attachment; filename="{docx_filename}"'},
+        headers=attachment_disposition(docx_filename),
     )
