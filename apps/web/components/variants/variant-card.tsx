@@ -15,8 +15,14 @@ import {
 import { humanizeVerdictReasons } from "@/lib/verdict-reasons";
 import { ModificationHistory } from "@/components/variants/modification-history";
 import { RefineModal } from "@/components/variants/refine-modal";
+import { ProductIcon } from "@/components/icons/product-icon";
 import { downloadExportFile } from "@/lib/export-download";
-import { isDraftVariant, variantSets, type VariantPayload } from "@/lib/api-client";
+import {
+  isDraftVariant,
+  share as shareApi,
+  variantSets,
+  type VariantPayload,
+} from "@/lib/api-client";
 
 interface Props {
   variant: VariantPayload;
@@ -28,6 +34,8 @@ interface Props {
   isRegenerating?: boolean;
   /** True while judges run after progressive draft (P4-B). */
   isJudging?: boolean;
+  /** When false, hide share (pipeline still judging). */
+  exportReady?: boolean;
   fastMode?: boolean;
 }
 
@@ -40,8 +48,11 @@ export function VariantCard({
   onUpdated,
   isRegenerating,
   isJudging = false,
+  exportReady = true,
   fastMode = false,
 }: Props) {
+  const [shareBusy, setShareBusy] = React.useState(false);
+  const [shareUrl, setShareUrl] = React.useState<string | null>(null);
   const [expanded, setExpanded] = React.useState(false);
   const [isEditing, setIsEditing] = React.useState(false);
   const [editContent, setEditContent] = React.useState(variant.content);
@@ -97,6 +108,19 @@ export function VariantCard({
     [variantSetId, variant.idx, editAnswer, onUpdated]
   );
 
+  const handleShare = async () => {
+    setShareBusy(true);
+    try {
+      const link = await shareApi.createForVariant(variant.id);
+      setShareUrl(link.url);
+      await navigator.clipboard.writeText(link.url);
+    } catch {
+      setShareUrl(null);
+    } finally {
+      setShareBusy(false);
+    }
+  };
+
   const saveAnswer = async (answer: string) => {
     setEditAnswer(answer);
     setSaveStatus("saving");
@@ -147,6 +171,16 @@ export function VariantCard({
             <Button
               variant="ghost"
               size="sm"
+              disabled={shareBusy || isJudging || !exportReady}
+              onClick={() => void handleShare()}
+              title="Ссылка для ученика: только это задание, без ответа"
+            >
+              <ProductIcon name="share-2" size="sm" className="mr-1" />
+              {shareBusy ? "…" : "Поделиться"}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
               disabled={isJudging}
               onClick={() =>
                 downloadExportFile(
@@ -179,6 +213,23 @@ export function VariantCard({
             </Button>
           </div>
         </header>
+
+        {shareUrl ? (
+          <p className="text-xs text-muted-foreground">
+            Ссылка скопирована:{" "}
+            <a
+              href={shareUrl}
+              className="underline"
+              target="_blank"
+              rel="noreferrer"
+            >
+              открыть
+            </a>
+            <span className="block text-[11px]">
+              Ученик увидит только этот вариант, без ответа.
+            </span>
+          </p>
+        ) : null}
 
         {isRegenerating && (
           <div className="flex items-center gap-2 rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">

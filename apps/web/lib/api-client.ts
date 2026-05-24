@@ -283,6 +283,7 @@ export interface VariantJudgeResults {
 }
 
 export interface VariantPayload {
+  id: number;
   idx: number;
   content: string;
   content_html?: string | null;
@@ -302,6 +303,7 @@ export interface LatestJob {
   llm_wallclock_ms: number;
   llm_calls_total?: number;
   llm_calls_skipped?: number;
+  llm_tokens_total?: number;
 }
 
 export interface VariantSet {
@@ -388,6 +390,7 @@ export interface GenerationJob {
   llm_wallclock_ms: number;
   llm_calls_total?: number;
   llm_calls_skipped?: number;
+  llm_tokens_total?: number;
 }
 
 export interface RegenerateResponse {
@@ -418,6 +421,60 @@ export interface StatsSummary {
 
 export const stats = {
   summary: () => apiGet<StatsSummary>("/stats/summary"),
+};
+
+export interface AssignmentWarnings {
+  variants_repeat: boolean;
+  unused_variants: boolean;
+  active_count: number;
+  variant_count: number;
+}
+
+export interface AssignmentRow {
+  id: number;
+  member_id: number;
+  display_name: string;
+  variant_id: number;
+  variant_index: number;
+  on_site: boolean;
+  remote: boolean;
+}
+
+export interface VariantSetAssignment {
+  id: number;
+  variant_set_id: number;
+  class_id: number;
+  class_name: string;
+  algorithm: string;
+  seed: string;
+  warnings: AssignmentWarnings;
+  rows: AssignmentRow[];
+}
+
+export interface CreateAssignmentRequest {
+  class_id: number;
+  members?: { member_id: number; on_site: boolean; remote: boolean }[];
+  seed?: string;
+}
+
+export const assignments = {
+  create: (variantSetId: number, body: CreateAssignmentRequest) =>
+    apiPost<VariantSetAssignment>(`/variant_sets/${variantSetId}/assignments`, body),
+  latest: (variantSetId: number) =>
+    apiGet<VariantSetAssignment | null>(
+      `/variant_sets/${variantSetId}/assignments/latest`
+    ),
+  shuffle: (variantSetId: number, assignmentId: number) =>
+    apiPost<VariantSetAssignment>(
+      `/variant_sets/${variantSetId}/assignments/${assignmentId}/shuffle`,
+      {}
+    ),
+  exportPdf: (
+    variantSetId: number,
+    assignmentId: number,
+    mode: "handouts" | "answer_key"
+  ): string =>
+    `${BASE}/variant_sets/${variantSetId}/assignments/${assignmentId}/export?mode=${mode}`,
 };
 
 export const variantSets = {
@@ -499,23 +556,116 @@ export interface PublicShareVariant {
   idx: number;
   content: string;
   content_html?: string | null;
-  answer: string | null;
 }
 
-export interface PublicShare {
+export interface PublicShareCard {
+  kind: "variant_card";
   title: string;
   subject: string;
-  policy_version: string;
-  original_text: string;
-  original_text_html?: string | null;
-  variants: PublicShareVariant[];
+  variant_index: number;
+  student_label: string | null;
+  content: string;
+  content_html?: string | null;
   view_count: number;
 }
 
+export interface PublicShareLegacy {
+  kind: "variant_set_legacy";
+  title: string;
+  subject: string;
+  variants: PublicShareVariant[];
+  view_count: number;
+  deprecated_notice: string;
+}
+
+export type PublicShare = PublicShareCard | PublicShareLegacy;
+
+export function isPublicShareCard(
+  data: PublicShare
+): data is PublicShareCard {
+  return data.kind === "variant_card";
+}
+
 export const share = {
-  create: (variantSetId: number) =>
-    apiPost<CreateShareLinkResponse>("/share_links", { variant_set_id: variantSetId }),
+  createForVariant: (variantId: number) =>
+    apiPost<CreateShareLinkResponse>(`/variants/${variantId}/share_links`, {}),
+  createForAssignmentRow: (rowId: number) =>
+    apiPost<CreateShareLinkResponse>(`/assignment_rows/${rowId}/share_links`, {}),
   getPublic: (slug: string) => apiGet<PublicShare>(`/share/${slug}`),
+};
+
+export interface ClassSummary {
+  id: number;
+  name: string;
+  member_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SchoolClass {
+  id: number;
+  name: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ClassMember {
+  id: number;
+  display_name: string;
+  sort_order: number;
+}
+
+export interface ImportMembersResult {
+  names: string[];
+  count: number;
+  applied: boolean;
+  members?: ClassMember[];
+}
+
+export const classes = {
+  list: () => apiGet<ClassSummary[]>("/classes"),
+  create: (name: string) => apiPost<SchoolClass>("/classes", { name }),
+  update: (id: number, name: string) =>
+    apiPatch<SchoolClass>(`/classes/${id}`, { name }),
+  delete: (id: number) => apiDelete<void>(`/classes/${id}`),
+  listMembers: (id: number) => apiGet<ClassMember[]>(`/classes/${id}/members`),
+  replaceMembers: (id: number, members: { display_name: string }[]) =>
+    apiPut<ClassMember[]>(`/classes/${id}/members`, { members }),
+  generateNames: (id: number, count: number) =>
+    apiPost<ClassMember[]>(`/classes/${id}/members/generate-names`, { count }),
+  importMembers: (id: number, text: string, apply: boolean) =>
+    apiPost<ImportMembersResult>(`/classes/${id}/members/import`, {
+      text,
+      apply,
+    }),
+  importMembersDocx: async (
+    id: number,
+    file: File,
+    apply: boolean
+  ): Promise<ImportMembersResult> => {
+    const form = new FormData();
+    form.append("file", file);
+    const token =
+      typeof window !== "undefined"
+        ? window.localStorage.getItem("tf_access_token")
+        : null;
+    const res = await fetch(
+      `${BASE}/classes/${id}/members/import-docx?apply=${apply ? "true" : "false"}`,
+      {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: form,
+      }
+    );
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new ApiError(
+        (body as { detail?: string }).detail ?? res.statusText,
+        res.status
+      );
+    }
+    return res.json() as Promise<ImportMembersResult>;
+  },
 };
 
 export interface LibraryListParams {

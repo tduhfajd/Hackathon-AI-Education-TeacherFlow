@@ -31,6 +31,16 @@ _env = Environment(
 )
 
 
+def render_assignment_pdf(payload: dict) -> bytes:
+    """Render assignment handouts or answer-key PDF (payload from assignment_payload.py)."""
+    template = _env.get_template("assignment_export.html")
+    katex_dir = katex_static_dir()
+    html = template.render(**payload, katex_stylesheet=katex_dir is not None)
+    if katex_dir:
+        return HTML(string=html, base_url=str(katex_dir) + "/").write_pdf()
+    return HTML(string=html).write_pdf()
+
+
 def render_variant_set_pdf(payload: dict) -> bytes:
     """Render a variant-set handout to PDF bytes.
 
@@ -60,4 +70,9 @@ def render_variant_set_pdf(payload: dict) -> bytes:
 from apps.api.exports.docx import render_variant_set_docx  # noqa: E402
 from apps.api.exports.zip_export import render_variant_set_zip  # noqa: E402
 
-__all__ = ["render_variant_set_pdf", "render_variant_set_docx", "render_variant_set_zip"]
+__all__ = [
+    "render_assignment_pdf",
+    "render_variant_set_pdf",
+    "render_variant_set_docx",
+    "render_variant_set_zip",
+]

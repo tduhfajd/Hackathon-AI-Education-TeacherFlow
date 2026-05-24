@@ -70,6 +70,7 @@ class PipelineResult:
     repair_attempts: int
     llm_calls_total: int = 0
     llm_calls_skipped: int = 0
+    llm_tokens_total: int = 0
     analyze_cache_hit: bool = False
     generation_path: Literal["llm", "template_numbers"] = "llm"
     judge_sources: JudgeSources | None = None
@@ -251,6 +252,7 @@ def run_pipeline(
         repair_attempts=repair_attempts,
         llm_calls_total=metrics.calls_total,
         llm_calls_skipped=metrics.calls_skipped,
+        llm_tokens_total=metrics.tokens_total,
         analyze_cache_hit=cache_hit,
         generation_path=generation_path,
         judge_sources=judge_sources,
@@ -367,6 +369,8 @@ def run_single_regenerate(
     def _step(name: str) -> None:
         if on_step is not None:
             on_step(name)
+
+    reset_llm_metrics()
 
     _step("generate")
     new_variant = generate_single(

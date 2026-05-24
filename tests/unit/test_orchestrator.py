@@ -249,6 +249,7 @@ def test_fast_quality_mode_skips_llm_judges(monkeypatch: pytest.MonkeyPatch) -> 
     m = llm_metrics.get_llm_metrics()
     assert m.calls_skipped >= 3
     assert result.llm_calls_total <= 3
+    assert result.llm_tokens_total == m.tokens_total
 
 
 @pytest.mark.fast

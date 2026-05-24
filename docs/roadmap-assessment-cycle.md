@@ -127,15 +127,16 @@ assignment_rows
 | `GET/POST /classes` | CRUD классов пользователя |
 | `PUT /classes/{id}/members` | Заменить список членов |
 | `POST /classes/{id}/members/generate-names?count=20` | Псевдонимы |
-| `POST /variant_sets/{id}/assignments` | body: `{ class_id, present_member_ids?, seed? }` → rows |
+| `POST /variant_sets/{id}/assignments` | body: `{ class_id, members?, seed? }` (`members`: on_site/remote) |
 | `GET /variant_sets/{id}/assignments/latest` | Таблица для UI |
-| `POST /variant_sets/{id}/assignments/export` | PDF/DOCX пакет (расширение `exports.py`) |
+| `POST /variant_sets/{id}/assignments/{aid}/export?mode=handouts\|answer_key` | PDF для класса: листы + ключ |
+| `POST /assignment_rows/{id}/share_links` | Персональная ссылка для дистанта (без ответа) |
 
 ### 3.6 UI
 
 - Новая вкладка/модал **«Класс»** на `/tasks/[id]` после генерации.
 - Список классов в сайдбаре или `/classes` (минимум: выбор существующего + «новый класс»).
-- Таблица назначений + кнопки «Перемешать заново» (новый seed) / «Экспорт пакета».
+- Таблица назначений + кнопки «Перемешать заново» / «Скачать PDF (на уроке)» / «Скачать ключ» + «Поделиться» для дистанта.
 
 ### 3.7 Критерии готовности Phase 1
 

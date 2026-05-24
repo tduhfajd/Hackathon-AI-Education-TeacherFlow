@@ -39,6 +39,10 @@ def test_all_tables_registered() -> None:
         "variants",
         "share_links",
         "modification_events",
+        "classes",
+        "class_members",
+        "variant_set_assignments",
+        "assignment_rows",
     }
     assert set(Base.metadata.tables.keys()) == expected
 

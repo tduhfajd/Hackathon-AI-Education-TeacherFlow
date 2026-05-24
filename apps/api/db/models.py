@@ -1,7 +1,8 @@
 """SQLAlchemy 2.0 models — schema from plan §1.3.
 
-Six tables: users, tasks, variant_sets, generation_jobs, variants,
-share_links. Dropped per plan: variant_versions (regenerate overwrites),
+Core tables: users, tasks, variant_sets, generation_jobs, variants,
+share_links, classes, class_members. Dropped per plan: variant_versions
+(regenerate overwrites),
 library_items (folded into tasks.tags+pinned), rate_limit_log (in-proc
 counter).
 
@@ -67,6 +68,10 @@ VARIANT_SET_STATUSES = ("pending", "ok", "partial", "failed")
 GENERATION_JOB_STATUSES = ("queued", "running", "ok", "failed", "cancelled")
 TASK_SOURCE_TYPES = ("text", "pdf", "docx", "pptx", "img")
 
+SHARE_KINDS = ("variant_card", "variant_set_legacy")
+SHARE_KIND_VARIANT_CARD = "variant_card"
+SHARE_KIND_VARIANT_SET_LEGACY = "variant_set_legacy"
+
 
 class User(Base):
     __tablename__ = "users"
@@ -85,6 +90,59 @@ class User(Base):
     )
 
     tasks: Mapped[list[Task]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    classes: Mapped[list[SchoolClass]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+
+
+class SchoolClass(Base):
+    """Teacher's class roster (plan §5.1) — table name `classes`."""
+
+    __tablename__ = "classes"
+    __table_args__ = (Index("ix_classes_user_id_updated_at", "user_id", "updated_at"),)
+
+    id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    user: Mapped[User] = relationship(back_populates="classes")
+    members: Mapped[list[ClassMember]] = relationship(
+        back_populates="school_class",
+        cascade="all, delete-orphan",
+        order_by="ClassMember.sort_order",
+    )
+    assignments: Mapped[list[VariantSetAssignment]] = relationship(
+        back_populates="school_class",
+    )
+
+
+class ClassMember(Base):
+    __tablename__ = "class_members"
+    __table_args__ = (Index("ix_class_members_class_id_sort_order", "class_id", "sort_order"),)
+
+    id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"), primary_key=True
+    )
+    class_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("classes.id", ondelete="CASCADE"), nullable=False
+    )
+    display_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    school_class: Mapped[SchoolClass] = relationship(back_populates="members")
 
 
 class Task(Base):
@@ -171,6 +229,77 @@ class VariantSet(Base):
     share_links: Mapped[list[ShareLink]] = relationship(
         back_populates="variant_set", cascade="all, delete-orphan"
     )
+    assignments: Mapped[list[VariantSetAssignment]] = relationship(
+        back_populates="variant_set", cascade="all, delete-orphan"
+    )
+
+
+class VariantSetAssignment(Base):
+    __tablename__ = "variant_set_assignments"
+    __table_args__ = (
+        Index(
+            "ix_variant_set_assignments_variant_set_id_created_at",
+            "variant_set_id",
+            "created_at",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"), primary_key=True
+    )
+    variant_set_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("variant_sets.id", ondelete="CASCADE"), nullable=False
+    )
+    class_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("classes.id", ondelete="CASCADE"), nullable=False
+    )
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    algorithm: Mapped[str] = mapped_column(String(32), nullable=False, default="random_uniform")
+    seed: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    variant_set: Mapped[VariantSet] = relationship(back_populates="assignments")
+    school_class: Mapped[SchoolClass] = relationship(back_populates="assignments")
+    rows: Mapped[list[AssignmentRow]] = relationship(
+        back_populates="assignment",
+        cascade="all, delete-orphan",
+    )
+
+
+class AssignmentRow(Base):
+    __tablename__ = "assignment_rows"
+    __table_args__ = (
+        UniqueConstraint("assignment_id", "member_id", name="uq_assignment_rows_assignment_id_member_id"),
+        Index("ix_assignment_rows_assignment_id", "assignment_id"),
+    )
+
+    id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"), primary_key=True
+    )
+    assignment_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("variant_set_assignments.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    member_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("class_members.id", ondelete="CASCADE"), nullable=False
+    )
+    variant_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("variants.id", ondelete="CASCADE"), nullable=False
+    )
+    variant_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    on_site: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
+    remote: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+
+    assignment: Mapped[VariantSetAssignment] = relationship(back_populates="rows")
+    member: Mapped[ClassMember] = relationship()
+    variant: Mapped[Variant] = relationship()
 
 
 class GenerationJob(Base):
@@ -227,12 +356,27 @@ class Variant(Base):
     )
 
     variant_set: Mapped[VariantSet] = relationship(back_populates="variants")
+    share_links: Mapped[list[ShareLink]] = relationship(
+        back_populates="variant", cascade="all, delete-orphan"
+    )
 
 
 class ShareLink(Base):
     __tablename__ = "share_links"
     __table_args__ = (
         UniqueConstraint("slug", name="uq_share_links_slug"),
+        CheckConstraint(
+            f"share_kind IN {SHARE_KINDS!r}",
+            name="share_kind_enum",
+        ),
+        CheckConstraint(
+            "(share_kind != 'variant_card') OR (variant_id IS NOT NULL)",
+            name="variant_card_has_variant",
+        ),
+        CheckConstraint(
+            "(share_kind != 'variant_card') OR (include_answers = false)",
+            name="variant_card_no_answers",
+        ),
     )
 
     id: Mapped[int] = mapped_column(
@@ -240,6 +384,20 @@ class ShareLink(Base):
     )
     variant_set_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("variant_sets.id", ondelete="CASCADE"), nullable=False
+    )
+    variant_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("variants.id", ondelete="CASCADE"), nullable=True
+    )
+    assignment_row_id: Mapped[int | None] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"),
+        ForeignKey("assignment_rows.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    share_kind: Mapped[str] = mapped_column(
+        String(32), nullable=False, server_default=SHARE_KIND_VARIANT_SET_LEGACY
+    )
+    include_answers: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
     )
     slug: Mapped[str] = mapped_column(String(32), nullable=False)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -252,6 +410,8 @@ class ShareLink(Base):
     )
 
     variant_set: Mapped[VariantSet] = relationship(back_populates="share_links")
+    variant: Mapped[Variant | None] = relationship(back_populates="share_links")
+    assignment_row: Mapped[AssignmentRow | None] = relationship()
 
 
 MODIFICATION_EVENT_TYPES = (

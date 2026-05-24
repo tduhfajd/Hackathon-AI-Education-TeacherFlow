@@ -43,6 +43,7 @@ export default function LibraryPage() {
             label="Рабочий стол"
             icon="clipboard-list"
           />
+          <NavLinkButton href="/classes" label="Классы" icon="users" />
           <LogoutButton />
         </AppShellHeader>
 

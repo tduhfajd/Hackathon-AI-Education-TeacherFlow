@@ -100,6 +100,29 @@ def test_render_messages_raises_when_prompt_missing() -> None:
         render_messages(prompt="does-not-exist-day-1", fixture_id="m01")
 
 
+# ---------------------------------------------------------------- metrics / usage
+
+
+@pytest.mark.fast
+def test_usage_tokens_from_openai_style_body() -> None:
+    from apps.api.llm.gigachat_client import _usage_tokens
+
+    assert _usage_tokens({}) == 0
+    assert _usage_tokens({"usage": {"total_tokens": 120}}) == 120
+    assert _usage_tokens({"usage": {"prompt_tokens": 80, "completion_tokens": 40}}) == 120
+
+
+@pytest.mark.fast
+def test_llm_metrics_accumulate_tokens() -> None:
+    from apps.api.llm import metrics as llm_metrics
+
+    llm_metrics.reset_llm_metrics()
+    llm_metrics.record_llm_tokens(100)
+    llm_metrics.record_llm_tokens(50)
+    m = llm_metrics.get_llm_metrics()
+    assert m.tokens_total == 150
+
+
 # ---------------------------------------------------------------- gigachat
 
 
@@ -140,12 +163,15 @@ def test_gigachat_oauth_and_chat(monkeypatch: pytest.MonkeyPatch) -> None:
             json={
                 "choices": [
                     {"message": {"content": "```json\n{\"verdict\": \"pass\",}\n```"}}
-                ]
+                ],
+                "usage": {"prompt_tokens": 42, "completion_tokens": 18, "total_tokens": 60},
             },
         )
 
     from apps.api.llm import gigachat_client as gc_mod
+    from apps.api.llm import metrics as llm_metrics
 
+    llm_metrics.reset_llm_metrics()
     _patch_httpx_client(monkeypatch, gc_mod, handler)
     # Freeze time well before the token expiry so `is_fresh` returns True.
     monkeypatch.setattr(gc_mod.time, "time", lambda: 1_700_000_000.0)
@@ -158,6 +184,7 @@ def test_gigachat_oauth_and_chat(monkeypatch: pytest.MonkeyPatch) -> None:
         variables={"task_text": "2+2="},
     )
     assert result.model_dump()["verdict"] == "pass"
+    assert llm_metrics.get_llm_metrics().tokens_total == 60
     # 2 requests: oauth + chat
     assert len(requests_seen) == 2
     assert "oauth" in str(requests_seen[0].url)
