@@ -235,6 +235,17 @@ async def test_create_and_read_variant_card_share_seeded(client: AsyncClient) ->
     public_r2 = await client.get(f"/share/{slug}")
     assert public_r2.json()["view_count"] == 2
 
+    views_before_pdf = public_r2.json()["view_count"]
+    pdf_r = await client.get(f"/share/{slug}/pdf")
+    assert pdf_r.status_code == 200, pdf_r.text
+    assert pdf_r.headers["content-type"] == "application/pdf"
+    assert pdf_r.content[:4] == b"%PDF"
+    assert "attachment" in pdf_r.headers.get("content-disposition", "")
+
+    # PDF download must not inflate view_count (only the next JSON GET adds +1).
+    public_r3 = await client.get(f"/share/{slug}")
+    assert public_r3.json()["view_count"] == views_before_pdf + 1
+
 
 @pytest.mark.skip(reason="sqlite job_runner lock; run manually when needed")
 async def test_create_and_read_variant_card_share_pipeline(client: AsyncClient) -> None:

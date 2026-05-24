@@ -19,7 +19,6 @@ from __future__ import annotations
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
-from weasyprint import HTML
 
 from apps.api.exports.math_render import katex_static_dir
 
@@ -33,6 +32,8 @@ _env = Environment(
 
 def render_assignment_pdf(payload: dict) -> bytes:
     """Render assignment handouts or answer-key PDF (payload from assignment_payload.py)."""
+    from weasyprint import HTML
+
     template = _env.get_template("assignment_export.html")
     katex_dir = katex_static_dir()
     html = template.render(**payload, katex_stylesheet=katex_dir is not None)
@@ -59,6 +60,8 @@ def render_variant_set_pdf(payload: dict) -> bytes:
           ],
         }
     """
+    from weasyprint import HTML
+
     template = _env.get_template("variant_set.html")
     katex_dir = katex_static_dir()
     html = template.render(**payload, katex_stylesheet=katex_dir is not None)

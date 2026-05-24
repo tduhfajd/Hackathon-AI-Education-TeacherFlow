@@ -191,7 +191,11 @@
       </header>
       <div class="student-header">
         <div class="row">
+          {% if student_label %}
+          <span>Фамилия, имя: <strong>{{ student_label }}</strong></span>
+          {% else %}
           <span>Фамилия, имя: <span class="line">&nbsp;</span></span>
+          {% endif %}
           <span>Класс: <span class="line" style="min-width: 25mm">&nbsp;</span></span>
         </div>
         <div class="row">

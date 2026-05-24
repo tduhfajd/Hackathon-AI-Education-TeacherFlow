@@ -1,6 +1,6 @@
 ---
-version: "1.6"
-last_updated: "2026-05-22"
+version: "1.7"
+last_updated: "2026-05-24"
 target_subjects: ["math", "english"]
 description: "Generator prompt — N variants, per-variant profiles, locked fragments, number range."
 ---
@@ -67,6 +67,11 @@ description: "Generator prompt — N variants, per-variant profiles, locked frag
    - Никаких "и затем", "после чего", "также".
    - Никаких дополнительных вопросов.
 
+7. **В `text` только тело задания — без шапки листа:**
+   - Не включай название работы, предмет/класс, «Вариант N», поля «Фамилия/имя», «Дата», «Класс», время работы.
+   - Шапку и маркировку варианта добавит интерфейс и PDF при печати.
+   - В `text` — только подзаголовки частей (если были в оригинале) и сами пункты заданий (1), 2), …).
+
 **Формат ответа** — строго JSON:
 
 ```json
@@ -93,7 +98,7 @@ description: "Generator prompt — N variants, per-variant profiles, locked frag
 ```
 
 - `idx` — порядковый номер варианта (от 0 до N-1).
-- `text` — полный текст задания (как ученик увидит).
+- `text` — только пункты задания (без шапки листа; см. правило 7).
 - `answer` — ожидаемый ответ (строка). Для math — численный ответ или выражение. Для english — ожидаемый перевод / форма / ответ.
 - `profile` — **обязательный** снимок профиля сложности **этого** варианта (те же поля, что в профиле оригинала, без `subject` и `invariants`). Значения должны соответствовать фактической сложности `text`/`answer`, а не копировать оригинал слепо. Для math заполняй `numeric_range_class` и `solution_uniqueness`; для english — `cefr_level` и `grammar_targets`; неиспользуемые поля — `null`.
 
