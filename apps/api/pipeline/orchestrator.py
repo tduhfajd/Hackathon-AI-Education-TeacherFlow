@@ -318,8 +318,21 @@ def _surgical_repair(
     notes = format_repair_notes(repair_decisions, variants)
     cluster = _semantic_repair_cluster(semantic_result, repair_idxs)
     set_level_uniqueness = bool(
-        semantic_result.trivial_copies or semantic_result.duplicate_pairs
+        semantic_result.trivial_copies
+        or semantic_result.duplicate_pairs
+        or semantic_result.answer_collisions
     )
+    if semantic_result.answer_collisions:
+        collision_lines = [
+            "Каждый вариант должен иметь **уникальный** численный/текстовый ответ.",
+            "Запрещённые повторы из прошлого набора:",
+        ]
+        for collision in semantic_result.answer_collisions:
+            collision_lines.append(
+                f"- ответ {collision.answer!r} у вариантов {sorted(collision.ids)} — "
+                "не используй этот ответ в других вариантах"
+            )
+        notes = notes + "\n\n" + "\n".join(collision_lines)
     if len(cluster) >= 2 and set_level_uniqueness:
         out = generate(
             task_text=task_text,

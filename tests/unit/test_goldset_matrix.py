@@ -18,7 +18,15 @@ def test_collect_includes_math_and_english_dirs() -> None:
     dirs = {e.subject_dir for e in entries}
     assert "math" in dirs
     assert "english" in dirs
-    assert len(entries) >= 30
+    assert len(entries) >= 47
+
+
+def test_every_catalog_subject_has_goldset_dir() -> None:
+    from apps.api.subjects import get_catalog
+
+    catalog_slugs = {s.slug for s in get_catalog().subjects}
+    dirs = {e.subject_dir for e in collect_goldset_entries()}
+    assert catalog_slugs == dirs
 
 
 def test_smoke_tier_one_per_method_family() -> None:
@@ -44,20 +52,22 @@ def test_smoke_tier_one_per_method_family() -> None:
     assert families == expected
 
 
-def test_blocking_subject_dirs_includes_russian_language() -> None:
+def test_blocking_subject_dirs_covers_full_catalog() -> None:
     from apps.api.eval.goldset_matrix import blocking_subject_dirs
+    from apps.api.subjects import get_catalog
 
-    assert blocking_subject_dirs() == frozenset(
-        {"math", "english", "russian_language"}
-    )
+    catalog_slugs = {s.slug for s in get_catalog().subjects}
+    assert blocking_subject_dirs() == catalog_slugs
 
 
 def test_coverage_tier_only_blocking_dirs() -> None:
+    from apps.api.eval.goldset_matrix import blocking_subject_dirs
+
     all_entries = collect_goldset_entries()
     coverage = filter_entries_by_tier(all_entries, "coverage")
-    blocking = {"math", "english", "russian_language"}
+    blocking = blocking_subject_dirs()
     assert all(e.subject_dir in blocking for e in coverage)
-    assert len(coverage) == sum(1 for e in all_entries if e.subject_dir in blocking)
+    assert len(coverage) == len(all_entries)
 
 
 def test_strict_tier_equals_all_entries() -> None:

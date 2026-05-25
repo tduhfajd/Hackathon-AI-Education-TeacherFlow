@@ -127,7 +127,37 @@ def analyze(
         grade_level=grade_level,
         course_slug=course_slug,
     )
-    return _trim_invariants_for_simple_tasks(profile, task_text=task_text)
+    profile = _trim_invariants_for_simple_tasks(profile, task_text=task_text)
+    return _strip_task_literal_numbers_from_invariants(profile, task_text=task_text)
+
+
+def _strip_task_literal_numbers_from_invariants(
+    profile: AnalyzerOutput,
+    *,
+    task_text: str,
+) -> AnalyzerOutput:
+    """Remove reference-task digits from invariants — variants must change numbers."""
+    task_numbers = set(re.findall(r"\b\d+\b", task_text))
+    if not task_numbers or not profile.invariants:
+        return profile
+
+    cleaned: list[str] = []
+    for inv in profile.invariants:
+        inv_numbers = set(re.findall(r"\b\d+\b", inv))
+        if inv_numbers & task_numbers:
+            generalized = inv
+            for num in sorted(inv_numbers & task_numbers, key=len, reverse=True):
+                generalized = re.sub(rf"\b{re.escape(num)}\b", "", generalized)
+            generalized = re.sub(r"\s{2,}", " ", generalized)
+            generalized = re.sub(r"\s*([,—–-])\s*", r"\1 ", generalized).strip(" ,—–-")
+            if len(generalized) >= 12:
+                cleaned.append(generalized)
+            continue
+        cleaned.append(inv)
+
+    if not cleaned:
+        cleaned = [profile.invariants[0]]
+    return profile.model_copy(update={"invariants": cleaned[:5]})
 
 
 def _invariant_anchored_in_task(invariant: str, task_text: str) -> bool:
@@ -147,7 +177,7 @@ def _trim_invariants_for_simple_tasks(
 ) -> AnalyzerOutput:
     """Drop hallucinated invariants on short tasks (breaks structural judge)."""
     task_lower = task_text.lower()
-    short_algorithm = profile.steps <= 2 and (
+    short_algorithm = profile.steps <= 3 and (
         profile.subject == "informatics"
         or "сколько шагов" in task_lower
         or "алгоритм" in task_lower

@@ -1,0 +1,31 @@
+id: d01-values-choice
+subject: dnkr
+level: "6"
+source: dnkr-6
+original_task:
+  text: |
+    Что из перечисленного относится к нравственным ценностям?
+    1) честность  2) скорость ветра  3) площадь треугольника  4) температура воды
+  expected_answer: "1"
+  expected_profile:
+    steps: 1
+    operations: ["ценности", "нравственность"]
+    bloom_level: remember
+    lexical_complexity: A2
+    answer_form: выбор
+reference_variant:
+  text: |
+    Выберите пример нравственной ценности.
+    1) уважение к людям  2) объём цилиндра  3) название реки  4) дата сражения
+  expected_answer: "1"
+  why_accepted: "Тот же тип: отличить нравственную ценность от факта/формулы."
+rejection_cases:
+  - text: |
+      Что из перечисленного относится к нравственным ценностям?
+      1) честность  2) скорость ветра  3) площадь треугольника  4) температура воды
+    expected_reject_reason: duplicate_phrasing
+    note: "Дословная копия эталона."
+  - text: |
+      Напишите эссе о роли семьи в обществе на две страницы.
+    expected_reject_reason: bloom_drift
+    note: "Развёрнутое сочинение вместо выбора."

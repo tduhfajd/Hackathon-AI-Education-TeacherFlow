@@ -31,7 +31,8 @@ Out-of-scope for MVP: 7+ класс math, B1+ English, physics, chemistry, histo
 ```
 docs/goldset/
 ├── README.md              ← this file
-├── matrix.yaml            ← eval tiers + blocking subject dirs (phase 7)
+├── QUALITY-GUARANTEE.md   ← policy: CI по всем предметам каталога
+├── matrix.yaml            ← eval tiers + blocking subject dirs (v2.0 = full catalog)
 ├── schema.md              ← YAML schema spec (single source of truth)
 ├── math/
 │   ├── m01-fractions-mult.yaml
@@ -53,9 +54,9 @@ docs/goldset/
 └── elective_profile/      ← smoke, generic
 ```
 
-Future subjects add a sibling directory (`docs/goldset/<subject_slug>/`). The gate
-walks every subdirectory; only `blocking_subject_dirs` in `matrix.yaml` fail CI today.
-Others are report-only until fixtures and cassettes exist.
+Future subjects add a sibling directory (`docs/goldset/<subject_slug>/`) and must be
+listed in `blocking_subject_dirs` in `matrix.yaml`. As of v2.0, **all 26 catalog slugs**
+are blocking — see `QUALITY-GUARANTEE.md`.
 
 Filename convention: `{subject-prefix}{NN}-{slug}.yaml`. Prefix `m` math, `e` english, `r` russian_language. NN is zero-padded — gold-set order is stable across runs.
 
@@ -114,7 +115,7 @@ A new reason = new column in the antipattern bench AND a new test case here. Don
 | Tier | Command | Scope |
 |---|---|---|
 | `smoke` | `GOLDSET_TIER=smoke pytest tests/goldset.py` | One fixture per `method_family` present |
-| `coverage` | default / `make goldset` (live) | All YAMLs under blocking dirs (`math`, `english`, `russian_language`) |
+| `coverage` | default / `make goldset` (live) | All YAMLs under blocking dirs (26 catalog slugs, 47 fixtures) |
 | `strict` | `GOLDSET_TIER=strict pytest tests/goldset.py` | Every subject directory |
 
 After the run, pytest prints a per-family table (pass / skip / report-only fail).

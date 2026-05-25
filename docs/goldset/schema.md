@@ -30,12 +30,14 @@ the live pipeline.
 | `coverage` | All fixtures in `blocking_subject_dirs` | Blocking dirs only |
 | `strict` | Every fixture in every subject dir | Blocking dirs only |
 
-**Blocking today:** `math/`, `english/`, `russian_language/` (≥80% pass rate required on PR).
+**Blocking today (matrix v2.0):** all 26 catalog slugs — each dir has ≥1 fixture;
+≥80% pass rate required on PR for every entry in `coverage` tier.
 
-**Report-only:** all other subject dirs when `SUBJECTS_REPORT_ONLY_GOLDSET=1`
-(default). Failures are tracked in the session report but do not fail pytest.
+**Report-only:** only dirs *not* listed in `blocking_subject_dirs` when
+`SUBJECTS_REPORT_ONLY_GOLDSET=1` (default). With full catalog blocking, new failures
+fail CI — see `QUALITY-GUARANTEE.md`.
 
-Promote a directory to blocking only after stable live `make goldset` on that dir.
+Add fixtures before adding a new catalog slug; run live `make goldset` before merge.
 
 ## Top-level fields
 

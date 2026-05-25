@@ -1,30 +1,28 @@
 # Goldset expansion roadmap (post phase 7)
 
-Phase 7 wired discovery and tiers; **new YAML fixtures** are added per
-`docs/plan-all-russian-school-subjects-2026.md` §7 table as human-curated pairs.
+Phase 7 wired discovery and tiers. **Catalog coverage (2026-05-25):** every slug in
+`apps/api/subjects/catalog.yaml` has ≥1 fixture; all 26 dirs are **blocking** in
+`matrix.yaml` v2.0.
 
-## Blocking today (`matrix.yaml`)
+## Blocking today (`matrix.yaml` v2.0)
 
-- `math/` — 10 entries
-- `english/` — 5 entries
-- `russian_language/` — 5 entries (promoted 2026-05-25 after live 5/5 @ 100%)
+All 26 catalog subject directories — **47 fixtures** total. See `QUALITY-GUARANTEE.md`.
 
-## Next waves (report-only until stable)
+| Slug | Entries (approx.) |
+|------|-------------------|
+| math | 10 |
+| english | 5 |
+| russian_language | 5 |
+| biology, history, literature, … | 1–3 each |
+| *(11 new slugs 2026-05-25)* | 1 each |
 
-| method_family | Target dir | Planned count |
-|---|---|---:|
-| language_native | `russian_language/` | 5 (**blocking** — see above) |
-| literature | `literature/` | 4 (3 landed: l01–l03) |
-| social_science | `history/`, `geography/`, `social_studies/` | 6 (3 landed: h01–h02, g01) |
-| natural_science | `biology/`, `geography/`, `physics/` | 8 (4 landed: b01, g01, p01) |
-| informatics | `informatics/` | 4 |
-| arts | `music/`, `visual_art/` | 4 |
-| technology / safety / pe / project | mixed | 8 |
+## Growing depth (not blocking scope)
 
-After each wave: run `make goldset` live, then add dir to `blocking_subject_dirs` in
-`matrix.yaml`.
+Add more YAML per subject (target counts in
+`docs/plan-all-russian-school-subjects-2026.md` §7) without removing slug from
+`blocking_subject_dirs`.
 
-## Release checklist (before `SUBJECTS_ALL_ENABLED=1` in prod)
+## Release checklist (before prod flag changes)
 
 1. `curl …/config/public` — flags match intent (`subjects_all_enabled`, catalog on).
 2. `pytest tests/unit/test_subject_rollout.py tests/unit/test_subjects_api.py -m fast -q`
@@ -32,20 +30,19 @@ After each wave: run `make goldset` live, then add dir to `blocking_subject_dirs
    ```bash
    GOLDSET_TIER=smoke TF_ALLOW_LIVE_LLM=1 LLM_BACKEND=gigachat GIGACHAT_ASYNC=1 pytest tests/goldset.py -q
    ```
-   Blocking dirs must pass; note report-only failures in the session table.
-4. **Coverage (CI gate — blocking dirs only):**
+4. **Coverage (CI gate — full catalog):**
    ```bash
    make goldset
    # or: GOLDSET_TIER=coverage LLM_BACKEND=gigachat GIGACHAT_ASYNC=1 pytest tests/goldset.py -q
    ```
-   Requires ≥80% pass rate on `math`, `english`, `russian_language` (see `matrix.yaml`).
-5. **Strict (full catalog — before prompt/policy bumps):**
+   Requires ≥80% pass rate on **all** fixtures in blocking dirs (26 subjects).
+5. **Strict (same as coverage when all dirs blocking):**
    ```bash
    GOLDSET_TIER=strict TF_ALLOW_LIVE_LLM=1 LLM_BACKEND=gigachat GIGACHAT_ASYNC=1 pytest tests/goldset.py -q
    ```
-   Runs every fixture under `docs/goldset/*/`; failures in non-blocking dirs are report-only
-   when `SUBJECTS_REPORT_ONLY_GOLDSET=1` (default). Use to triage new YAML waves before promotion.
+
+After prompt/policy changes: `scripts/regen_goldset.py` + commit `tests/cassettes/`.
 
 Fixture authoring rules: `docs/goldset/schema.md`.
 
-Smoke pins: `matrix.yaml` → `smoke_representatives` (see `docs/plan-maximum-hardening-2026.md` Phase A).
+Smoke pins: `matrix.yaml` → `smoke_representatives`.

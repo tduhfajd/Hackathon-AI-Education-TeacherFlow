@@ -1,9 +1,34 @@
-# Goldset evaluation tiers (phase 7). Consumed by tests/goldset.py and scripts.
-version: "1.3"
+# Goldset evaluation tiers (phase 7+). Consumed by tests/goldset.py and scripts.
+# blocking_subject_dirs = full catalog coverage: every subject slug has ≥1 fixture;
+# CI requires ≥80% pass rate per entry on PR (LLM_BACKEND=gigachat).
+version: "2.0"
 blocking_subject_dirs:
-  - math
+  - biology
+  - chemistry
+  - dnkr
+  - elective_profile
   - english
+  - geography
+  - history
+  - individual_project
+  - informatics
+  - literature
+  - literary_reading
+  - math
+  - music
+  - native_language
+  - native_literary_reading
+  - native_literature
+  - obzr
+  - orkse
+  - physical_education
+  - physics
   - russian_language
+  - second_foreign_language
+  - social_studies
+  - technology
+  - visual_arts
+  - world_around
 # Override default smoke pick (lowest entry_id per family). Use stable MC / passing reps.
 smoke_representatives:
   language_native: r02-spelling-stress
@@ -21,6 +46,6 @@ tiers:
   smoke:
     description: One fixture per method_family present under docs/goldset/*
   coverage:
-    description: All fixtures in blocking_subject_dirs (legacy CI gate scope)
+    description: All fixtures in blocking_subject_dirs (full catalog gate on PR)
   strict:
     description: Every fixture in every subject directory

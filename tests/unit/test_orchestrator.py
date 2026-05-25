@@ -86,6 +86,7 @@ def test_repair_loop_exhausts_retries_then_needs_review(
 ) -> None:
     """Two judges fail → pass_count=1 → repair on attempts 0..3, needs_review on attempt 4."""
     monkeypatch.setenv("LLM_BACKEND", "fake")
+    monkeypatch.setenv("JUDGE_BATCH_MODE", "0")
 
     bad_structural = StructuralJudgeOutput.model_validate({
         "pass": False,
@@ -276,6 +277,7 @@ def test_incremental_rejudge_only_changed_variants(
     from apps.api.pipeline.schemas import VotingDecision
 
     monkeypatch.setenv("LLM_BACKEND", "fake")
+    monkeypatch.setenv("JUDGE_BATCH_MODE", "0")
 
     calls: dict[str, list[int]] = {"structural": [], "difficulty": []}
     real_structural = judge_runner.structural_judge

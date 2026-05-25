@@ -1,0 +1,31 @@
+id: ss01-law-choice
+subject: social_studies
+level: "9"
+source: social-studies-9
+original_task:
+  text: |
+    Какой документ является основным источником права в Российской Федерации?
+    1) Конституция РФ  2) школьный устав  3) расписание уроков  4) дневник ученика
+  expected_answer: "1"
+  expected_profile:
+    steps: 1
+    operations: ["право", "конституция"]
+    bloom_level: remember
+    lexical_complexity: A2
+    answer_form: выбор
+reference_variant:
+  text: |
+    Укажите главный закон государства, обязательный для всех граждан.
+    1) Конституция РФ  2) правила дорожного движения  3) учебник истории  4) коллективный договор школы
+  expected_answer: "1"
+  why_accepted: "Тот же факт (Конституция), переформулированный вопрос."
+rejection_cases:
+  - text: |
+      Какой документ является основным источником права в Российской Федерации?
+      1) Конституция РФ  2) школьный устав  3) расписание уроков  4) дневник ученика
+    expected_reject_reason: duplicate_phrasing
+    note: "Дословная копия эталона."
+  - text: |
+      Проанализируйте три ветви власти и их взаимодействие в эссе.
+    expected_reject_reason: step_delta
+    note: "Развёрнутый анализ вместо одного факта."

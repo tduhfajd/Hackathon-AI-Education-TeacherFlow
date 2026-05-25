@@ -78,6 +78,9 @@ Before setting `SUBJECTS_ALL_ENABLED=1` in production: run `GOLDSET_TIER=smoke`
 with live GigaChat locally or on runner; see `docs/goldset/schema.md` and
 `docs/goldset/ROADMAP.md`.
 
+Full rollout guide (flags vs goldset tiers): [subject-rollout.md](subject-rollout.md).
+Quick check: `make rollout-check` or `API_URL=https://api.teacherflow.ru make rollout-check`.
+
 Optional overrides:
 
 ```env

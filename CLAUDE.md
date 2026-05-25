@@ -37,6 +37,7 @@
 | Inner-loop CLI (single prompt × single fixture, <3 sec) | `scripts/eval_prompt.py` |
 | Fixture regeneration after methodology change | `scripts/regen_goldset.py` |
 | Smoke / health / readiness checks | `scripts/smoke.py` (Day 1+) |
+| Subject rollout flags (no live goldset) | `docs/subject-rollout.md`, `make rollout-check` |
 | Production deploy (nginx + LE, pet-server) | `docs/deploy.md`, `infra/docker-compose.prod.yml` |
 | Help center (public `/help`, PDF export) | `docs/help-center.md`, `docs/help-center-spec.md` |
 | Help article bodies (web) | `apps/web/content/help/*.tsx` |

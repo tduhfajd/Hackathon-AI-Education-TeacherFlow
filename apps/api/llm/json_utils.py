@@ -394,6 +394,15 @@ def escape_control_chars_in_strings(s: str) -> str:
     return "".join(out)
 
 
+def repair_dangling_latex_commas(s: str) -> str:
+    """Fix GigaChat glitch ``$29$.$,`` before the next JSON key (unclosed string)."""
+    return re.sub(
+        r'(\$[^"\n]*\$)\.\$?,(\s*"\s*\w+)',
+        r'\1",\2',
+        s,
+    )
+
+
 def strip_latex_json_noise(s: str) -> str:
     """Unwrap LaTeX ``\\text{...}`` wrappers GigaChat sometimes emits around JSON keys."""
     s = re.sub(r"\\text\{([^}]*)\}", r"\1", s)
@@ -457,6 +466,7 @@ def normalize_unicode_spaces(s: str) -> str:
 
 def normalize_json_like(s: str) -> str:
     """Apply safe normalizations for common LLM JSON response mistakes."""
+    s = repair_dangling_latex_commas(s)
     s = strip_latex_json_noise(s)
     s = strip_line_comments(s)
     s = normalize_unicode_spaces(s)
