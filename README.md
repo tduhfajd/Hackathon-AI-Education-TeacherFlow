@@ -32,7 +32,9 @@
 | **Контакты** | [@vadim_evgrafov](https://t.me/vadim_evgrafov) |
 | **Репозиторий** | https://gitlab.vadimevgrafov.ru/learning/teacherflow |
 
-Демо-предметы: **математика 5–9 класс** и **английский A2–B1**. Архитектура **subject-agnostic** — ядро рассчитано на расширение на другие предметы.
+Каталог **всех обязательных предметов РФ (1–11 класс)** в UI; goldset gate на
+**математике** и **английском** (демо-качество). Остальные предметы — family-policies
+и бета-метки; расширение goldset — [`docs/goldset/ROADMAP.md`](docs/goldset/ROADMAP.md).
 
 ---
 
