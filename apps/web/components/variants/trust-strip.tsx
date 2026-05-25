@@ -27,7 +27,12 @@ const GOLDSET_TOOLTIP =
 interface Props {
   variantSet: Pick<
     VariantSet,
-    "policy_name" | "policy_version" | "variants" | "n_variants" | "quality_mode"
+    | "policy_name"
+    | "policy_version"
+    | "profile"
+    | "variants"
+    | "n_variants"
+    | "quality_mode"
   >;
 }
 
