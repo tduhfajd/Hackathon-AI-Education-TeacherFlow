@@ -17,10 +17,26 @@ export function searchZakazchik(query: string): ZakazchikSearchHit[] {
       section.meta.title,
       section.meta.description,
       section.meta.audience ?? "",
+      section.body ?? "",
       ...section.meta.keywords,
     ]
       .join(" ")
       .toLowerCase();
+
+    if (section.format === "article" && section.body) {
+      if (sectionHaystack.includes(q)) {
+        hits.push({
+          sectionSlug: section.meta.slug,
+          sectionTitle: section.meta.title,
+          item: {
+            id: "article",
+            question: section.meta.title,
+            answer: section.meta.description,
+          },
+        });
+      }
+      continue;
+    }
 
     if (sectionHaystack.includes(q)) {
       for (const item of section.faq) {
@@ -55,5 +71,8 @@ export function searchZakazchik(query: string): ZakazchikSearchHit[] {
 }
 
 export function countZakazchikFaq(): number {
-  return ZAKAZCHIK_SECTIONS.reduce((n, s) => n + s.faq.length, 0);
+  return ZAKAZCHIK_SECTIONS.reduce((n, s) => {
+    if (s.format === "article") return n + 1;
+    return n + s.faq.length;
+  }, 0);
 }

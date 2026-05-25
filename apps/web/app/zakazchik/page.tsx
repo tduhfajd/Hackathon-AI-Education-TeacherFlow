@@ -3,7 +3,10 @@ import Link from "next/link";
 import { ZakazchikFooter } from "@/components/zakazchik/zakazchik-footer";
 import { ZakazchikSearch } from "@/components/zakazchik/zakazchik-search";
 import { ZakazchikSidebar } from "@/components/zakazchik/zakazchik-sidebar";
-import { ZAKAZCHIK_ARTICLES } from "@/lib/zakazchik/catalog";
+import {
+  ZAKAZCHIK_ARTICLES,
+  ZAKAZCHIK_MATERIALS_ARTICLE_SLUGS,
+} from "@/lib/zakazchik/catalog";
 import { countZakazchikFaq } from "@/lib/zakazchik/search";
 
 const HIGHLIGHT_CARDS = [
@@ -25,7 +28,7 @@ const HIGHLIGHT_CARDS = [
   {
     title: "Материалы",
     href: "/zakazchik/materials",
-    hint: "Документация, API, репозиторий, план развития",
+    hint: "Полные статьи: прототип, методика, исследование, roadmap",
   },
   {
     title: "Ключевые тезисы",
@@ -34,8 +37,11 @@ const HIGHLIGHT_CARDS = [
   },
 ] as const;
 
+const MATERIALS_CHILDREN = new Set<string>(ZAKAZCHIK_MATERIALS_ARTICLE_SLUGS);
+
 export default function ZakazchikHubPage() {
   const topicCount = countZakazchikFaq();
+  const hubArticles = ZAKAZCHIK_ARTICLES.filter((a) => !MATERIALS_CHILDREN.has(a.slug));
 
   return (
     <div className="max-w-3xl">
@@ -92,7 +98,7 @@ export default function ZakazchikHubPage() {
       <section className="mt-10">
         <h2 className="text-xl font-semibold">Все разделы</h2>
         <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-          {ZAKAZCHIK_ARTICLES.map((article) => (
+          {hubArticles.map((article) => (
             <li key={article.slug}>
               <Link
                 href={`/zakazchik/${article.slug}`}
