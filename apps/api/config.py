@@ -87,8 +87,11 @@ class Settings(BaseSettings):
         description="Expose GET /subjects/catalog and validate tasks against catalog.",
     )
     subjects_all_enabled: bool = Field(
-        default=True,
-        description="When false, API/UI only offer demo subjects (math, english).",
+        default=False,
+        description=(
+            "When false, API/UI only offer demo subjects (math, english). "
+            "Set SUBJECTS_ALL_ENABLED=1 in dev .env or prod after rollout sign-off."
+        ),
     )
     subjects_report_only_goldset: bool = Field(
         default=True,

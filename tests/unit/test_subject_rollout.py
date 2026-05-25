@@ -20,6 +20,14 @@ def _clear_settings_cache() -> None:
     get_settings.cache_clear()
 
 
+def test_subjects_all_enabled_defaults_false(monkeypatch: pytest.MonkeyPatch) -> None:
+    get_settings.cache_clear()
+    monkeypatch.delenv("SUBJECTS_ALL_ENABLED", raising=False)
+    from apps.api.subjects.rollout import subjects_all_enabled
+
+    assert subjects_all_enabled() is False
+
+
 def test_filter_subjects_demo_only(monkeypatch: pytest.MonkeyPatch) -> None:
     get_settings.cache_clear()
     monkeypatch.setenv("SUBJECTS_ALL_ENABLED", "0")
