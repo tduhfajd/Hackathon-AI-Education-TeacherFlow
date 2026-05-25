@@ -1,0 +1,8 @@
+# Foreign languages except demo english (which uses english.yaml)
+policy_name: language_foreign
+policy_version: "1.0"
+extends: _base
+description: Иностранные языки (кроме demo english)
+strict_axes:
+  - bloom_level
+  - answer_form

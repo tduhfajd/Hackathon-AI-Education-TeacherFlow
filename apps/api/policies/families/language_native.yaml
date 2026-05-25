@@ -1,0 +1,13 @@
+# Russian language and other native-language subjects
+policy_name: language_native
+policy_version: "1.0"
+extends: _base
+description: Родной язык / русский язык
+strict_axes:
+  - bloom_level
+  - answer_form
+thresholds:
+  lexical_complexity:
+    text_length:
+      type: relative
+      max_delta: 0.35

@@ -1,0 +1,7 @@
+policy_name: literature
+policy_version: "1.0"
+extends: _base
+description: Литература
+strict_axes:
+  - bloom_level
+  - answer_form

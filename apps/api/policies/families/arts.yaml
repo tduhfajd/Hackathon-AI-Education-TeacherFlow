@@ -1,0 +1,7 @@
+policy_name: arts
+policy_version: "1.0"
+extends: _base
+description: Искусство (ИЗО, музыка)
+strict_axes:
+  - bloom_level
+  - answer_form

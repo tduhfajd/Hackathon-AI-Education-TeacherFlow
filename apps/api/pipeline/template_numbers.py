@@ -87,6 +87,7 @@ def try_template_generate(
         answer_form=profile.answer_form,
         numeric_range_class=profile.numeric_range_class,
         solution_uniqueness=profile.solution_uniqueness,
+        method_family=profile.method_family,
     )
 
     for idx in range(n_variants):

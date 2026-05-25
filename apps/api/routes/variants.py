@@ -309,7 +309,11 @@ async def create_variant_set(
             idempotent_replay=True,
         )
 
-    policy = resolve_policy_for_subject(task.subject)
+    policy = resolve_policy_for_subject(
+        task.subject,
+        course_slug=task.course_slug,
+        method_family=None,
+    )
 
     vs = VariantSet(
         task_id=task.id,

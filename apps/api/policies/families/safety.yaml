@@ -1,0 +1,7 @@
+policy_name: safety
+policy_version: "1.0"
+extends: _base
+description: ОБЖ и безопасность жизнедеятельности
+strict_axes:
+  - bloom_level
+  - answer_form

@@ -1,0 +1,8 @@
+# History, social studies, geography — method family policy
+policy_name: social_science
+policy_version: "1.0"
+extends: _base
+description: Обществознание, история, география
+strict_axes:
+  - bloom_level
+  - answer_form

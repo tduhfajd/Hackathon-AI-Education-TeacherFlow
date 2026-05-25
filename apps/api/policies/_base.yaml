@@ -2,6 +2,12 @@
 policy_name: base
 policy_version: "1.0"
 description: Базовая политика для любого школьного предмета
+strict_axes:
+  - bloom_level
+  - answer_form
+  - numeric_range_class
+  - solution_uniqueness
+  - cefr_level
 thresholds:
   steps:
     type: absolute

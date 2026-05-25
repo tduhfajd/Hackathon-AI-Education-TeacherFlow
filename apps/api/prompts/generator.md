@@ -1,8 +1,8 @@
 ---
-version: "1.11"
+version: "1.12"
 last_updated: "2026-05-25"
-target_subjects: ["math", "english"]
-description: "Generator prompt — N variants, per-variant profiles, locked fragments, number range."
+target_subjects: ["all_school_subjects_ru_2026"]
+description: "Generator prompt — N variants with subject pack and method-family rules."
 ---
 
 Ты — эксперт по созданию учебных заданий. Твоя задача: сгенерировать **N вариантов** одного и того же задания, сохраняющих **дидактическую цель** и **профиль сложности** оригинала, но имеющих **разные числовые/текстовые параметры** (чтобы ученик не мог списать ответ).
@@ -18,6 +18,14 @@ description: "Generator prompt — N variants, per-variant profiles, locked frag
 ```json
 {profile_json}
 ```
+
+**Пакет предмета из каталога (авторитетный контекст):**
+```json
+{subject_pack_json}
+```
+
+**Правила по предметной области (method_family):**
+{subject_family_rules}
 
 **Сколько вариантов сгенерировать:** {n_variants}
 
@@ -39,13 +47,15 @@ description: "Generator prompt — N variants, per-variant profiles, locked frag
 **Правила:**
 
 1. **Сохраняй инварианты задания:**
-   - Тот же предмет (subject) и тип задачи.
+   - Тот же предмет (`subject` из профиля/пакета) и тип задачи.
+   - Тот же `method_family`, если указан в профиле.
    - То же количество шагов решения (steps).
    - Те же операции (operations) — нельзя добавлять новые типы действий.
    - Тот же уровень Блума (bloom_level).
    - Та же форма ответа (answer_form) — если оригинал требует число, вариант тоже требует число.
-   - Для math: тот же numeric_range_class (если оригинал на сотнях, вариант тоже на сотнях; если на дробях — на дробях).
-   - Для english: те же grammar_targets.
+   - Для **math**: тот же numeric_range_class и solution_uniqueness.
+   - Для **english** (demo): те же grammar_targets и cefr_level.
+   - Для **остальных предметов** (история, физика, русский язык и т.д.): следуй блоку method_family выше; не заполняй math/english-поля в variant.profile.
 
 2. **Формулы в тексте (обязательно для math):**
    - Каждое уравнение и формула — только в LaTeX-обёртках: `$x^2 + 5x - 14 = 0$` (в строке) или `$$D = b^2 - 4ac$$` (отдельной строкой).
@@ -101,7 +111,8 @@ description: "Generator prompt — N variants, per-variant profiles, locked frag
         "numeric_range_class": "int_0_100",
         "solution_uniqueness": "unique",
         "cefr_level": null,
-        "grammar_targets": null
+        "grammar_targets": null,
+        "method_family": "math"
       }
     }
   ]
@@ -110,7 +121,7 @@ description: "Generator prompt — N variants, per-variant profiles, locked frag
 
 - `idx` — порядковый номер варианта (от 0 до N-1).
 - `text` — только пункты задания (без шапки листа; см. правило 7).
-- `answer` — ожидаемый ответ (строка). Для math — численный ответ или выражение. Для english — ожидаемый перевод / форма / ответ.
-- `profile` — **обязательный** снимок профиля сложности **этого** варианта (те же поля, что в профиле оригинала, без `subject` и `invariants`). Значения должны соответствовать фактической сложности `text`/`answer`, а не копировать оригинал слепо. Для math заполняй `numeric_range_class` и `solution_uniqueness`; для english — `cefr_level` и `grammar_targets`; неиспользуемые поля — `null`.
+- `answer` — ожидаемый ответ (строка). Для math — численный ответ или выражение. Для english — ожидаемый перевод / форма / ответ. Для гуманитарных/естественных предметов — краткий текстовый ответ в форме `answer_form`.
+- `profile` — **обязательный** снимок профиля сложности **этого** варианта (без `subject` и `invariants`). Всегда укажи `method_family` как в оригинале. Значения должны соответствовать фактической сложности `text`/`answer`. Для math — `numeric_range_class` + `solution_uniqueness`; для english — `cefr_level` + `grammar_targets`; для остальных предметов эти поля — `null`.
 
 Верни **только** валидный JSON, без дополнительных комментариев и markdown-обёрток.
