@@ -16,7 +16,7 @@ Phase 7 wired discovery and tiers; **new YAML fixtures** are added per
 | language_native | `russian_language/` | 5 (**blocking** — see above) |
 | literature | `literature/` | 4 (3 landed: l01–l03) |
 | social_science | `history/`, `geography/`, `social_studies/` | 6 (3 landed: h01–h02, g01) |
-| natural_science | `biology/`, `geography/`, … | 8 |
+| natural_science | `biology/`, `geography/`, `physics/` | 8 (4 landed: b01, g01, p01) |
 | informatics | `informatics/` | 4 |
 | arts | `music/`, `visual_art/` | 4 |
 | technology / safety / pe / project | mixed | 8 |

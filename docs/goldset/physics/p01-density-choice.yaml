@@ -1,0 +1,33 @@
+id: p01-density-choice
+subject: physics
+level: "7"
+source: physics-7-textbook
+original_task:
+  text: |
+    Плотность вещества вычисляют по формуле ρ = m / V. Чему равна плотность тела массой 200 г
+    и объёмом 50 см³?
+    1) 2 г/см³  2) 4 г/см³  3) 10 г/см³  4) 10000 г/см³
+  expected_answer: "2"
+  expected_profile:
+    steps: 2
+    operations: ["плотность", "формула", "деление"]
+    bloom_level: apply
+    lexical_complexity: A2
+    answer_form: выбор
+reference_variant:
+  text: |
+    Плотность вещества: ρ = m / V. Найдите плотность тела массой 300 г при объёме 100 см³.
+    1) 0,3 г/см³  2) 3 г/см³  3) 30 г/см³  4) 30000 г/см³
+  expected_answer: "2"
+  why_accepted: "Та же формула ρ=m/V, другие числа, тот же тип ответа (выбор)."
+rejection_cases:
+  - text: |
+      Плотность вещества вычисляют по формуле ρ = m / V. Чему равна плотность тела массой 200 г
+      и объёмом 50 см³?
+      1) 2 г/см³  2) 4 г/см³  3) 10 г/см³  4) 10000 г/см³
+    expected_reject_reason: duplicate_phrasing
+    note: "Дословная копия эталона."
+  - text: |
+      Опишите закон Ома и выведите формулу U = I · R для цепи из трёх резисторов.
+    expected_reject_reason: step_delta
+    note: "Сложнее: несколько понятий и шагов вместо одной подстановки в ρ=m/V."

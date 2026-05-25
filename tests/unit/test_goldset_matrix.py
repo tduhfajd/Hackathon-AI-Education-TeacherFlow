@@ -103,3 +103,23 @@ def test_smoke_pins_arts_to_mu02_mc() -> None:
     smoke = filter_entries_by_tier(all_entries, "smoke")
     arts = next(e for e in smoke if e.method_family == "arts")
     assert arts.entry_id == "mu02-note-duration-choice"
+
+
+def test_smoke_pins_natural_science_to_b01() -> None:
+    all_entries = collect_goldset_entries()
+    smoke = filter_entries_by_tier(all_entries, "smoke")
+    entry = next(e for e in smoke if e.method_family == "natural_science")
+    assert entry.entry_id == "b01-kingdom-fungi"
+
+
+def test_smoke_pins_social_science_to_h01() -> None:
+    all_entries = collect_goldset_entries()
+    smoke = filter_entries_by_tier(all_entries, "smoke")
+    entry = next(e for e in smoke if e.method_family == "social_science")
+    assert entry.entry_id == "h01-event-order"
+
+
+def test_physics_dir_discovered() -> None:
+    entries = [e for e in collect_goldset_entries() if e.subject_dir == "physics"]
+    assert len(entries) == 1
+    assert entries[0].entry_id == "p01-density-choice"

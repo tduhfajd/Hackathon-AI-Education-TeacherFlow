@@ -69,7 +69,7 @@ make smoke
 | D1 | Policy loader `lru_cache` | test cache hit / same object | S |
 | D2 | Extract `useSubjectCatalogSelection` hook | form ≤200 lines logic moved | M | ✅ |
 | D3 | E2E: create task grade 6 + biology | integration test | M | ✅ |
-| D4 | Subject metrics dashboard / log queries | success rate by subject_slug | L |
+| D4 | Subject metrics dashboard / log queries | success rate by subject_slug | L | ✅ (API + /stats table) |
 
 ### Phase E: Docs & help (P2)
 
