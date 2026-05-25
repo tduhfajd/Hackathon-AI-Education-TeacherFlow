@@ -14,6 +14,7 @@ docs). DOCX via python-docx. Image OCR via pytesseract (mocked in tests).
 from __future__ import annotations
 
 from io import BytesIO
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -178,6 +179,29 @@ def test_parse_pdf_multipage_blank_counts_pages() -> None:
 def test_parse_pdf_corrupt_raises_parser_error() -> None:
     with pytest.raises(ParserError, match="corrupt PDF"):
         parse(b"not a pdf at all", "application/pdf")
+
+
+_KATEX_TEST_PDF = (
+    Path(__file__).resolve().parents[2]
+    / "docs"
+    / "test-artifacts"
+    / "math"
+    / "math_01_katex_algebra.pdf"
+)
+
+
+@pytest.mark.fast
+def test_parse_pdf_repairs_katex_test_artifact() -> None:
+    """pypdf pulls KaTeX-rendered math to page tail; repair merges into tasks."""
+    if not _KATEX_TEST_PDF.is_file():
+        pytest.skip("test artifact PDF not generated yet")
+    doc = parse(_KATEX_TEST_PDF.read_bytes(), "application/pdf")
+    assert "1) Решите уравнение x² − 7x + 12 = 0. Запишите оба корня." in doc.text
+    assert (
+        "2) Для уравнения 2x² − 3x + 1 = 0 вычислите дискриминант по формуле "
+        "D = b² − 4ac и укажите, сколько корней имеет уравнение."
+    ) in doc.text
+    assert "x −2 7x+12=0" not in doc.text
 
 
 # --- docx -----------------------------------------------------------------

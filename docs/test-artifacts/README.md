@@ -1,23 +1,27 @@
 # Тестовые артефакты для загрузки
 
-Реалистичные **самостоятельные работы** (по **7–10 заданий** в каждом файле) для теста `POST /tasks/upload`, парсера PDF/DOCX и OCR.
+Комплект **демонстрационных листов**: в каждом файле **ровно 2 задания** — удобно как эталон для генерации вариантов и для проверки загрузки `POST /tasks/upload`.
 
 ## Комплекты
 
-| ID | Предмет | Заданий | Эталон для генерации (пример) |
-|----|---------|---------|-------------------------------|
-| `math_01_fractions` | Мат. 5 кл., дроби | 10 | Задание 2: «Найдите 3/4 от числа 60» |
-| `math_02_mixed_grade6` | Мат. 6 кл., смешанная | 10 | Задание 5: задача на движение 12 км/ч, 36 км |
-| `english_01_present_simple` | English A2 | 10 | Задание 1: She (play) tennis… |
-| `english_02_past_simple` | English A2 | 10 | Задание 1: Yesterday we (visit)… |
+| ID | Предмет | Содержание | KaTeX / LaTeX |
+|----|---------|------------|----------------|
+| `math_01_katex_algebra` | Мат. 8 кл. | Квадратное уравнение + дискриминант | Да (`$$...$$`, `$...$`) |
+| `math_02_katex_geometry` | Мат. 7–8 кл. | Пифагор + площадь круга | Да |
+| `english_01_reading_a2` | English A2 | Текст + 2 вопроса по тексту | — |
+| `english_02_grammar_b1` | English B1 | First conditional (2 задания) | — |
 
-Форматы каждого комплекта: `.txt`, `.docx`, `.pdf`, `.png`, `.jpeg`.
+Форматы каждого комплекта: `.txt`, `.docx`, `.pdf`, `.png`.
+
+- **PDF (математика):** формулы отрисованы через **KaTeX** (как в экспорте TeacherFlow).
+- **TXT / DOCX:** LaTeX-разметка в тексте — для проверки загрузки и редактора.
+- **PNG:** «скан» листа (формулы упрощены до Unicode для читаемости OCR).
 
 ## Использование в UI
 
-1. Загрузите любой файл с дашборда.
-2. Проверьте распознанный текст (особенно для фото).
-3. Для генерации вариантов можно вставить **одно** задание из листа в поле текста или загрузить файл целиком — analyzer увидит весь лист.
+1. Создайте задание → загрузите любой файл или вставьте текст из `.txt`.
+2. Для математики с формулами лучше проверить **PDF** и повторно открыть эталон в редакторе (KaTeX).
+3. Для генерации вариантов можно взять **одно** из двух заданий как эталон или весь лист целиком.
 
 ## Проверка парсера
 
@@ -27,11 +31,11 @@ from pathlib import Path
 from apps.api.pipeline.parser import parse
 root = Path('docs/test-artifacts')
 for p in sorted(root.rglob('*.*')):
-    if p.suffix not in {'.txt','.pdf','.docx','.png','.jpeg'}: continue
+    if p.suffix not in {'.txt','.pdf','.docx','.png'}: continue
     mime = {
         '.txt':'text/plain', '.pdf':'application/pdf',
         '.docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        '.png':'image/png', '.jpeg':'image/jpeg',
+        '.png':'image/png',
     }[p.suffix]
     d = parse(p.read_bytes(), mime)
     print(p.name, d.char_count, 'chars')
