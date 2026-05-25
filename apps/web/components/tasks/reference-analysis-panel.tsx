@@ -19,6 +19,7 @@ type Props = {
   error: string | null;
   onAnalyze: () => void;
   analyzeDisabled?: boolean;
+  subjectLabels?: Record<string, string>;
 };
 
 export function ReferenceAnalysisPanel({
@@ -27,6 +28,7 @@ export function ReferenceAnalysisPanel({
   error,
   onAnalyze,
   analyzeDisabled,
+  subjectLabels,
 }: Props) {
   if (!profile && !loading && !error) {
     return (
@@ -78,18 +80,29 @@ export function ReferenceAnalysisPanel({
         <p className="text-sm text-muted-foreground">Запускаем анализатор…</p>
       ) : null}
 
-      {profile ? <ProfileGrid profile={profile} /> : null}
+      {profile ? (
+        <ProfileGrid profile={profile} subjectLabels={subjectLabels} />
+      ) : null}
     </div>
   );
 }
 
-function ProfileGrid({ profile }: { profile: AnalyzerProfile }) {
+function ProfileGrid({
+  profile,
+  subjectLabels,
+}: {
+  profile: AnalyzerProfile;
+  subjectLabels?: Record<string, string>;
+}) {
   const variable = variableElements(profile);
   const invariant = invariantElements(profile);
 
   return (
     <dl className="grid gap-4 sm:grid-cols-2">
-      <ProfileItem label="Предметная область" value={subjectLabel(profile.subject)} />
+      <ProfileItem
+        label="Предметная область"
+        value={subjectLabel(profile.subject, subjectLabels)}
+      />
       <ProfileItem label="Тип задания" value={taskTypeLabel(profile)} />
       <ProfileItem label="Уровень сложности эталона" value={difficultySummary(profile)} />
       <div className="sm:col-span-2">
