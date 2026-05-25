@@ -5,6 +5,8 @@ import pytest
 from apps.api.exports.math_delimiters import (
     normalize_caret_math_delimiters,
     reference_uses_latex_delimiters,
+    repair_json_latex_escapes,
+    wrap_bare_latex_expressions,
 )
 
 
@@ -38,3 +40,24 @@ def test_reference_uses_latex_delimiters() -> None:
     assert reference_uses_latex_delimiters("Решите $$x^2 - 1 = 0$$")
     assert reference_uses_latex_delimiters("Найдите $x+1$")
     assert not reference_uses_latex_delimiters("Решите x^2 - 1 = 0")
+
+
+@pytest.mark.fast
+def test_repair_json_latex_escapes_fixes_form_feed_frac() -> None:
+    broken = "Вычислите \x0crac{4x + 7}{2} при x=3"
+    assert repair_json_latex_escapes(broken) == "Вычислите \\frac{4x + 7}{2} при x=3"
+
+
+@pytest.mark.fast
+def test_normalize_wraps_bare_frac_after_json_repair() -> None:
+    raw = "2) Значение \x0crac{4x + 3}{3} при $x = 5$."
+    out = normalize_caret_math_delimiters(raw)
+    assert "$\\frac{4x + 3}{3}$" in out
+
+
+@pytest.mark.fast
+def test_wrap_bare_latex_expressions_skips_already_wrapped() -> None:
+    raw = "Уже $\\\\frac{1}{2}$ и голый \\frac{2}{3}."
+    out = wrap_bare_latex_expressions(raw)
+    assert out.count("$") == 4
+    assert "$\\frac{2}{3}$" in out
