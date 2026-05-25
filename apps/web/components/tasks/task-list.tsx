@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import { ProductIcon } from "@/components/icons/product-icon";
-import type { Subject, Task } from "@/lib/api-client";
+import type { Task } from "@/lib/api-client";
 import { SUBJECT_ICONS } from "@/lib/icon-semantics";
 
 interface Props {
@@ -42,7 +42,7 @@ export function TaskList({ tasks }: Props) {
               <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-secondary-foreground">
                 <ProductIcon
                   name={
-                    SUBJECT_ICONS[task.subject as Subject] ?? "file-text"
+                    SUBJECT_ICONS[task.subject] ?? "file-text"
                   }
                   size="xs"
                 />

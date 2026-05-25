@@ -37,6 +37,7 @@ from apps.api.routes import (
     root,
     share,
     stats,
+    subjects,
     tasks,
     variants,
 )
@@ -95,6 +96,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(classes.router)
+    app.include_router(subjects.router)
     app.include_router(tasks.router)
     app.include_router(variants.router)
     app.include_router(assignments.router)

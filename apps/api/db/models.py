@@ -162,7 +162,10 @@ class Task(Base):
         BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     title: Mapped[str] = mapped_column(String(500), nullable=False)
-    subject: Mapped[str] = mapped_column(String(50), nullable=False)  # math|english|...
+    subject: Mapped[str] = mapped_column(String(50), nullable=False)  # catalog slug
+    grade_level: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    course_slug: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    subject_catalog_version: Mapped[str | None] = mapped_column(String(20), nullable=True)
     source_type: Mapped[str] = mapped_column(String(20), nullable=False)
     source_blob_ref: Mapped[str | None] = mapped_column(String(500), nullable=True)
     original_text: Mapped[str] = mapped_column(Text, nullable=False)
