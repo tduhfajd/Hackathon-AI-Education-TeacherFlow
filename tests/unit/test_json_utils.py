@@ -10,6 +10,7 @@ from apps.api.llm.json_utils import (
     close_truncated_json_object,
     extract_json_object,
     normalize_json_like,
+    salvage_variants_array_json,
 )
 
 
@@ -136,3 +137,38 @@ def test_normalize_json_like_replaces_nbsp_between_tokens() -> None:
     scrubbed = normalize_json_like(extract_json_object(content))
     data = json.loads(scrubbed)
     assert data == {"delta_estimate": 2, "pass": False, "score": 5}
+
+
+@pytest.mark.fast
+def test_salvage_variants_array_json_recovers_complete_objects() -> None:
+    truncated = """```json
+{
+  "variants": [
+    {
+      "idx": 0,
+      "text": "1) Task A\\n2) Task B",
+      "answer": "10\\n20",
+      "profile": {"steps": 4, "operations": ["сложение", "умножение"]}
+    },
+    {
+      "idx": 1,
+      "text": "1) Task C",
+      "answer": "5",
+      "profile": {"steps": 2, "operations": ["деление"]}
+    },
+    {
+      "idx": 2,
+      "text": "1) Task D",
+      "answer": "7",
+      "profile": {"steps": 3, "operations": ["вычит"""
+    salvaged = salvage_variants_array_json(truncated)
+    assert salvaged is not None
+    assert len(salvaged["variants"]) == 2
+    assert salvaged["variants"][0]["idx"] == 0
+    assert salvaged["variants"][0]["answer"] == "10\n20"
+
+
+@pytest.mark.fast
+def test_extract_json_object_returns_from_first_brace_when_unclosed() -> None:
+    raw = '{"variants": [{"idx": 0, "text": "x"'
+    assert extract_json_object(raw).startswith('{"variants"')

@@ -56,9 +56,37 @@ from apps.api.llm.json_utils import (
     close_truncated_json_object,
     extract_json_object,
     normalize_json_like,
+    salvage_variants_array_json,
 )
 
 T = TypeVar("T", bound=BaseModel)
+
+
+def _parse_chat_json(content: str) -> dict[str, Any]:
+    """Parse LLM JSON with fence stripping, truncation repair, and variant salvage."""
+    extracted = extract_json_object(content)
+    scrubbed = normalize_json_like(extracted)
+
+    try:
+        return json.loads(scrubbed)
+    except json.JSONDecodeError:
+        pass
+
+    for candidate in (
+        normalize_json_like(close_truncated_json_object(extracted)),
+        normalize_json_like(close_truncated_json_object(content)),
+        extracted,
+    ):
+        try:
+            return json.loads(candidate)
+        except json.JSONDecodeError:
+            continue
+
+    salvaged = salvage_variants_array_json(content)
+    if salvaged is not None:
+        return salvaged
+
+    raise LLMError(f"GigaChat content is not valid JSON: {content[:500]}") from None
 
 
 class _CachedToken:
@@ -201,10 +229,15 @@ class GigaChatClient:
         schema: type[T],
         request_id: str | None = None,
         variables: dict[str, str] | None = None,
+        max_tokens: int | None = None,
     ) -> T:
         messages = render_messages(prompt=prompt, fixture_id=fixture_id, variables=variables)
         record_llm_call(1)
-        raw = self._post_chat(messages=messages, request_id=request_id)
+        raw = self._post_chat(
+            messages=messages,
+            request_id=request_id,
+            max_tokens=max_tokens,
+        )
         try:
             return schema.model_validate(raw)
         except ValidationError as first_err:
@@ -219,7 +252,11 @@ class GigaChatClient:
                     ),
                 },
             ]
-            raw_retry = self._post_chat(messages=retry_messages, request_id=request_id)
+            raw_retry = self._post_chat(
+                messages=retry_messages,
+                request_id=request_id,
+                max_tokens=max_tokens,
+            )
             try:
                 return schema.model_validate(raw_retry)
             except ValidationError as second_err:
@@ -278,31 +315,21 @@ class GigaChatClient:
         *,
         messages: list[dict[str, str]],
         request_id: str | None,
+        max_tokens: int | None = None,
     ) -> dict[str, Any]:
-        content = self._post_chat_content(messages=messages, request_id=request_id)
-
-        extracted = extract_json_object(content)
-        scrubbed = normalize_json_like(extracted)
-
-        try:
-            return json.loads(scrubbed)
-        except json.JSONDecodeError:
-            for candidate in (
-                normalize_json_like(close_truncated_json_object(extracted)),
-                normalize_json_like(close_truncated_json_object(content)),
-                extracted,
-            ):
-                try:
-                    return json.loads(candidate)
-                except json.JSONDecodeError:
-                    continue
-            raise LLMError(f"GigaChat content is not valid JSON: {content[:500]}") from None
+        content = self._post_chat_content(
+            messages=messages,
+            request_id=request_id,
+            max_tokens=max_tokens,
+        )
+        return _parse_chat_json(content)
 
     def _post_chat_content(
         self,
         *,
         messages: list[dict[str, Any]],
         request_id: str | None,
+        max_tokens: int | None = None,
     ) -> str:
         token = self._get_token()
         headers = {
@@ -314,7 +341,8 @@ class GigaChatClient:
             headers["X-Request-ID"] = request_id
 
         settings = get_settings()
-        max_tokens = max(256, settings.gigachat_max_tokens)
+        limit = max_tokens if max_tokens is not None else settings.gigachat_max_tokens
+        max_tokens = max(256, limit)
         payload: dict[str, Any] = {
             "model": self.model,
             "messages": messages,

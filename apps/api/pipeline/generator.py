@@ -19,6 +19,7 @@ import json
 import os
 from pathlib import Path
 
+from apps.api.config import get_settings
 from apps.api.llm.base import LLMError
 from apps.api.llm.gigachat_client import GigaChatClient
 from apps.api.llm.recorded_client import RecordedLLMClient
@@ -46,6 +47,16 @@ _NO_REPAIR_NOTES = "Нет — это первичная генерация, о�
 
 PROMPT_NAME = "generator"
 FIXTURES_DIR = Path(__file__).resolve().parent.parent / "prompts" / "fixtures" / PROMPT_NAME
+
+# GigaChat completion budget: N variants × (text + profile) overflows 2048–4096 easily.
+_GENERATOR_MAX_TOKENS_CAP = 8192
+
+
+def _generator_max_tokens(n_variants: int) -> int:
+    settings = get_settings()
+    floor = settings.gigachat_max_tokens_generator
+    scaled = 700 * n_variants + 600
+    return max(floor, min(_GENERATOR_MAX_TOKENS_CAP, scaled))
 
 
 def _strip_variant_bodies(output: GeneratorOutput) -> GeneratorOutput:
@@ -180,22 +191,37 @@ def generate(
         client = GigaChatClient(
             model=os.environ.get("GIGACHAT_MODEL_GENERATOR", os.environ.get("GIGACHAT_MODEL_PRO", "GigaChat-2-Pro"))
         )
-        out = client.call(
-            prompt=PROMPT_NAME,
-            fixture_id=cassette_key,
-            schema=GeneratorOutput,
-            request_id=request_id,
-            variables=_generator_variables(
-                task_text=task_text,
-                expected_answer=expected_answer,
-                profile=profile,
-                n_variants=n_variants,
-                repair_notes=repair_notes,
-                variation_types=variation_types,
-                locked_fragments=locked_fragments,
-                number_range=number_range,
-            ),
+        variables = _generator_variables(
+            task_text=task_text,
+            expected_answer=expected_answer,
+            profile=profile,
+            n_variants=n_variants,
+            repair_notes=repair_notes,
+            variation_types=variation_types,
+            locked_fragments=locked_fragments,
+            number_range=number_range,
         )
+        token_budget = _generator_max_tokens(n_variants)
+        try:
+            out = client.call(
+                prompt=PROMPT_NAME,
+                fixture_id=cassette_key,
+                schema=GeneratorOutput,
+                request_id=request_id,
+                variables=variables,
+                max_tokens=token_budget,
+            )
+        except LLMError as exc:
+            if "not valid JSON" not in str(exc) or token_budget >= _GENERATOR_MAX_TOKENS_CAP:
+                raise
+            out = client.call(
+                prompt=PROMPT_NAME,
+                fixture_id=cassette_key,
+                schema=GeneratorOutput,
+                request_id=request_id,
+                variables=variables,
+                max_tokens=_GENERATOR_MAX_TOKENS_CAP,
+            )
         return _strip_variant_bodies(out)
 
     raise LLMError(f"unknown LLM_BACKEND: {backend!r}")
@@ -279,6 +305,7 @@ def generate_single(
                 locked_fragments=locked_fragments,
                 number_range=number_range,
             ),
+            max_tokens=_generator_max_tokens(1),
         )
         v = out.variants[0]
         return GeneratedVariant(

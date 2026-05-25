@@ -8,7 +8,9 @@ first balanced `{...}` block and normalize the common almost-JSON shapes before
 
 from __future__ import annotations
 
+import json
 import re
+from typing import Any
 
 
 def strip_markdown_json_fence(content: str) -> str:
@@ -111,7 +113,72 @@ def extract_json_object(content: str) -> str:
             depth -= 1
             if depth == 0:
                 return s[start : i + 1]
-    return s
+    return s[start:]
+
+
+def salvage_variants_array_json(content: str) -> dict[str, Any] | None:
+    """Extract complete variant objects from a truncated generator payload.
+
+    When ``max_tokens`` cuts off mid-array, ``close_truncated_json_object`` may
+    still fail if the cut lands inside a long ``text`` string. This walks the
+    ``variants`` array and keeps only fully balanced ``{...}`` elements.
+    """
+    s = strip_markdown_json_fence(content)
+    key = '"variants"'
+    key_at = s.find(key)
+    if key_at == -1:
+        return None
+    bracket = s.find("[", key_at)
+    if bracket == -1:
+        return None
+
+    variants: list[Any] = []
+    i = bracket + 1
+    length = len(s)
+    while i < length:
+        while i < length and s[i] in " \t\n\r,":
+            i += 1
+        if i >= length or s[i] == "]":
+            break
+        if s[i] != "{":
+            break
+        depth = 0
+        in_string = False
+        escape = False
+        start_obj = i
+        for j in range(i, length):
+            c = s[j]
+            if escape:
+                escape = False
+                continue
+            if c == "\\" and in_string:
+                escape = True
+                continue
+            if c == '"':
+                in_string = not in_string
+                continue
+            if in_string:
+                continue
+            if c == "{":
+                depth += 1
+            elif c == "}":
+                depth -= 1
+                if depth == 0:
+                    chunk = s[start_obj : j + 1]
+                    try:
+                        variants.append(
+                            json.loads(normalize_json_like(chunk))
+                        )
+                    except json.JSONDecodeError:
+                        return None
+                    i = j + 1
+                    break
+        else:
+            break
+
+    if len(variants) < 2:
+        return None
+    return {"variants": variants}
 
 
 def close_truncated_json_object(content: str) -> str:
