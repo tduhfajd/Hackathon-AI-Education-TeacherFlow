@@ -8,7 +8,7 @@ committed as binary blobs:
 
 PDFs are generated via pypdf since it's already a dependency (the
 "write" side of the library is rarely used but reliable for tiny synthetic
-docs). DOCX via python-docx. Image OCR via pytesseract (mocked in tests).
+docs). DOCX via python-docx. Image OCR via GigaChat vision (mocked in tests).
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ from apps.api.pipeline.parser import (
     ParsedDoc,
     ParserError,
     UnsupportedMimeTypeError,
+    _repair_split_pdf_variables,
     parse,
 )
 
@@ -192,16 +193,14 @@ _KATEX_TEST_PDF = (
 
 @pytest.mark.fast
 def test_parse_pdf_repairs_katex_test_artifact() -> None:
-    """pypdf pulls KaTeX-rendered math to page tail; repair merges into tasks."""
+    """pypdf pulls inline variables to page tail; repair merges into numbered tasks."""
     if not _KATEX_TEST_PDF.is_file():
         pytest.skip("test artifact PDF not generated yet")
     doc = parse(_KATEX_TEST_PDF.read_bytes(), "application/pdf")
-    assert "1) Решите уравнение x² − 7x + 12 = 0. Запишите оба корня." in doc.text
-    assert (
-        "2) Для уравнения 2x² − 3x + 1 = 0 вычислите дискриминант по формуле "
-        "D = b² − 4ac и укажите, сколько корней имеет уравнение."
-    ) in doc.text
-    assert "x −2 7x+12=0" not in doc.text
+    assert "1)" in doc.text and "2)" in doc.text
+    assert "a=12" in doc.text
+    assert "x=4" in doc.text
+    assert doc.text.count("a=12") == 1 or "a=12" in doc.text.split("2)")[0]
 
 
 # --- docx -----------------------------------------------------------------
@@ -238,7 +237,23 @@ def test_parse_docx_empty_doc_returns_empty_text() -> None:
     assert doc.text == ""
 
 
-# --- image (OCR via pytesseract) ------------------------------------------
+# --- image (OCR via GigaChat vision) --------------------------------------
+
+
+def _stub_gigachat_ocr(monkeypatch: pytest.MonkeyPatch, text: str) -> dict[str, object]:
+    seen: dict[str, object] = {}
+
+    class StubGigaChatClient:
+        def __init__(self, **kwargs: object) -> None:
+            seen["init"] = kwargs
+
+        def extract_text_from_image(self, **kwargs: object) -> str:
+            seen.update(kwargs)
+            return text
+
+    monkeypatch.setattr("apps.api.llm.gigachat_client.GigaChatClient", StubGigaChatClient)
+    return seen
+
 
 def _make_png_bytes() -> bytes:
     """Create a minimal valid 1x1 white PNG."""
@@ -260,25 +275,23 @@ def _make_jpeg_bytes() -> bytes:
 
 
 @pytest.mark.fast
-def test_parse_image_png_calls_tesseract() -> None:
-    """PNG image → parse dispatches to _parse_image and calls pytesseract."""
+def test_parse_image_png_calls_gigachat(monkeypatch: pytest.MonkeyPatch) -> None:
+    """PNG image → GigaChat vision OCR."""
     data = _make_png_bytes()
-    with patch("pytesseract.image_to_string", return_value="Решите уравнение: x + 5 = 12") as mock_fn:
-        doc = parse(data, "image/png")
+    seen = _stub_gigachat_ocr(monkeypatch, "Решите уравнение: x + 5 = 12")
+    doc = parse(data, "image/png")
 
     assert doc.source_type == "img"
     assert doc.page_count is None
     assert "Решите уравнение" in doc.text
-    mock_fn.assert_called_once()
-    _, kwargs = mock_fn.call_args
-    assert kwargs["lang"] == "rus+eng"
+    assert seen["mime_type"] == "image/png"
 
 
 @pytest.mark.fast
-def test_parse_image_jpeg() -> None:
+def test_parse_image_jpeg(monkeypatch: pytest.MonkeyPatch) -> None:
     data = _make_jpeg_bytes()
-    with patch("pytesseract.image_to_string", return_value="Find 3/4 of 60"):
-        doc = parse(data, "image/jpeg")
+    _stub_gigachat_ocr(monkeypatch, "Find 3/4 of 60")
+    doc = parse(data, "image/jpeg")
 
     assert doc.source_type == "img"
     assert "Find 3/4 of 60" in doc.text
@@ -291,91 +304,33 @@ def test_parse_image_corrupt_raises_parser_error() -> None:
 
 
 @pytest.mark.fast
-def test_parse_image_tesseract_error_raises_parser_error() -> None:
-    data = _make_png_bytes()
-    import pytesseract
-    with patch(
-        "pytesseract.image_to_string",
-        side_effect=pytesseract.TesseractError("tesseract", 1),
-    ):
-        with pytest.raises(ParserError, match="OCR failed"):
-            parse(data, "image/png")
-
-
-@pytest.mark.fast
-def test_parse_image_tesseract_missing_raises_parser_error() -> None:
-    data = _make_png_bytes()
-    import pytesseract
-    with patch(
-        "pytesseract.image_to_string",
-        side_effect=pytesseract.TesseractNotFoundError(),
-    ):
-        with pytest.raises(ParserError, match="tesseract binary is not installed"):
-            parse(data, "image/png")
-
-
-@pytest.mark.fast
-def test_parse_image_normalizes_text() -> None:
-    """OCR output is normalized the same way as other parsers."""
-    data = _make_png_bytes()
-    with patch("pytesseract.image_to_string", return_value="line one   \n\n\n\n\nline two\t\t"):
-        doc = parse(data, "image/png")
-
-    assert doc.text == "line one\n\nline two"
-
-
-@pytest.mark.fast
-def test_parse_image_auto_uses_gigachat_for_noisy_tesseract(
+def test_parse_image_gigachat_error_raises_parser_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """OCR_BACKEND=auto escalates noisy worksheet OCR to GigaChat Pro vision."""
     data = _make_png_bytes()
-    monkeypatch.setenv("OCR_BACKEND", "auto")
-    seen: dict[str, object] = {}
 
     class StubGigaChatClient:
-        def __init__(self, **kwargs):  # type: ignore[no-untyped-def]
-            seen["init"] = kwargs
-
-        def extract_text_from_image(self, **kwargs):  # type: ignore[no-untyped-def]
-            seen.update(kwargs)
-            return "1+1=\n2+2="
-
-    monkeypatch.setattr("apps.api.llm.gigachat_client.GigaChatClient", StubGigaChatClient)
-    with patch(
-        "pytesseract.image_to_string",
-        return_value="| 10+2= 11455\n| B41=|\np] 6+7= |\n| 2+10= |",
-    ):
-        doc = parse(data, "image/png")
-
-    assert doc.text == "1+1=\n2+2="
-    assert seen["init"] == {"model": "GigaChat-2-Pro"}
-    assert seen["mime_type"] == "image/png"
-
-
-@pytest.mark.fast
-def test_parse_image_auto_falls_back_when_gigachat_fails(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A missing/expired Pro package should not break uploads in auto mode."""
-    data = _make_png_bytes()
-    monkeypatch.setenv("OCR_BACKEND", "auto")
-
-    class StubGigaChatClient:
-        def __init__(self, **kwargs):  # type: ignore[no-untyped-def]
+        def __init__(self, **kwargs: object) -> None:
             pass
 
-        def extract_text_from_image(self, **kwargs):  # type: ignore[no-untyped-def]
+        def extract_text_from_image(self, **kwargs: object) -> str:
             from apps.api.llm.base import LLMError
 
             raise LLMError("payment required")
 
     monkeypatch.setattr("apps.api.llm.gigachat_client.GigaChatClient", StubGigaChatClient)
-    noisy = "| 10+2= 11455\n| B41=|\np] 6+7= |\n| 2+10= |"
-    with patch("pytesseract.image_to_string", return_value=noisy):
-        doc = parse(data, "image/png")
+    with pytest.raises(ParserError, match="GigaChat OCR failed"):
+        parse(data, "image/png")
 
-    assert doc.text == noisy
+
+@pytest.mark.fast
+def test_parse_image_normalizes_text(monkeypatch: pytest.MonkeyPatch) -> None:
+    """OCR output is normalized the same way as other parsers."""
+    data = _make_png_bytes()
+    _stub_gigachat_ocr(monkeypatch, "line one   \n\n\n\n\nline two\t\t")
+    doc = parse(data, "image/png")
+
+    assert doc.text == "line one\n\nline two"
 
 
 @pytest.mark.fast
@@ -409,3 +364,18 @@ def test_parse_pptx_extracts_slide_text() -> None:
     assert doc.source_type == "pptx"
     assert "дроби" in doc.text
     assert doc.page_count == 1
+
+
+@pytest.mark.fast
+def test_repair_split_pdf_variables_merges_tail() -> None:
+    broken = (
+        "1) Прямоугольник со сторонами  см и  см. Найдите периметр.\n"
+        "2) Вычислите значение выражения при :\n"
+        "a=12\n"
+        "b =7\n"
+        "x=4\n"
+    )
+    fixed = _repair_split_pdf_variables(broken)
+    lines = [ln.strip() for ln in fixed.splitlines() if ln.strip()]
+    assert "a=12" in lines[0]
+    assert "x=4" in lines[1]

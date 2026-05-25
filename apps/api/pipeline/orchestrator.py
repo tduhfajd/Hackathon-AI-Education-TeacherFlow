@@ -198,6 +198,7 @@ def run_pipeline(
             variants=variants,
             fixture_id=fixture_id,
             request_id=request_id,
+            reference_text=task_text,
         )
         decisions: list[VotingDecision] = []
         for v in variants.variants:
@@ -205,6 +206,7 @@ def run_pipeline(
                 reference=profile,
                 variant=variant_profiles[v.idx],
                 policy=policy_doc,
+                reference_text=task_text,
             )
             voted = vote_on_variant(
                 variant_idx=v.idx,
@@ -428,6 +430,7 @@ def run_single_regenerate(
         reference=profile,
         variant=variant_profile,
         policy=policy_document_for_subject(profile.subject),
+        reference_text=task_text,
     )
     decision = apply_profile_distance_gate(
         vote_on_variant(

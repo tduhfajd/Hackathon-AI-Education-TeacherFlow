@@ -53,7 +53,7 @@
 
 ## Решение в одном абзаце
 
-1. **Парсинг входа** — текст, TXT, PDF, DOCX, фото с OCR (Tesseract + GigaChat Vision при шумном распознавании).
+1. **Парсинг входа** — текст, TXT, PDF, DOCX, фото с OCR (GigaChat Pro vision).
 2. **Анализатор** (GigaChat Pro) строит **профиль сложности** — 5 осей + предметные расширения; результат кэшируется на задаче (`tasks.analyzed_json`).
 3. **Генератор** (Pro) создаёт N вариантов за один batched-вызов; для типовых задач «доля от числа» — **шаблонный AIG-path** без LLM (`template_numbers`).
 4. **Контроль качества** — детерминированные **cheap gates** (числа, длина, дубликаты) + при режиме **«Полный»** три LLM-судьи (structural, difficulty, semantic) с **голосованием** (keep / warn / repair / needs_review). В режиме **«Быстрый»** LLM-судьи не вызываются — только gates и синтетические вердикты; UI это явно подписывает.
@@ -255,7 +255,7 @@ flowchart TB
 | Generator | `GigaChat-2-Pro` | N вариантов задания |
 | Judges (structural, difficulty, semantic) | `GigaChat-2` (Lite) | Методический контроль |
 | Refine / repair | Pro / Lite по шагу | Точечная правка варианта |
-| OCR (fallback) | `GigaChat-2-Pro` | Vision при плохом Tesseract |
+| OCR (PNG/JPG) | `GigaChat-2-Pro` | Vision OCR на upload |
 | Embeddings | `Embeddings` | Дешёвый dedup перед semantic judge |
 
 ### Биллинг и режимы
@@ -295,7 +295,7 @@ flowchart TB
 | **LLM** | GigaChat API (OAuth2, Pro + Lite + Embeddings) |
 | **БД** | PostgreSQL 16, Redis 7 |
 | **Документы** | pypdf, python-docx, WeasyPrint, Jinja2 |
-| **OCR** | Tesseract (rus+eng), Pillow |
+| **OCR** | GigaChat Pro vision, Pillow (валидация изображения) |
 | **Инфра** | Docker Compose, nginx, Let's Encrypt (pet-server) |
 | **CI** | GitLab CI, self-hosted runner (`docker`, `teacherflow`) |
 | **Качество** | pytest, ruff, goldset + antipattern gate |
@@ -319,7 +319,7 @@ flowchart TB
   end
   subgraph external [Внешние сервисы]
     GC[GigaChat API]
-    OCR[Tesseract / Vision]
+    OCR[GigaChat Vision]
   end
   WEB --> NGX --> API
   API --> PG & RD
@@ -598,7 +598,7 @@ Goldset и antipattern — **блокирующий gate** в live CI на GigaC
 | БД | `DATABASE_URL`, `REDIS_URL` |
 | Auth | `JWT_SECRET`, `JWT_EXPIRES_MINUTES` |
 | URL | `NEXT_PUBLIC_API_URL`, `CORS_ALLOW_ORIGINS` |
-| OCR | `OCR_BACKEND` (`tesseract` / `gigachat` / `auto`) |
+| OCR (PNG/JPG) | `GIGACHAT_MODEL_OCR` (GigaChat Pro vision; needs `GIGACHAT_AUTH_KEY`) |
 | Prod | `POSTGRES_PASSWORD`, `LETSENCRYPT_EMAIL`, `NGINX_PROXY_NETWORK` |
 
 ---

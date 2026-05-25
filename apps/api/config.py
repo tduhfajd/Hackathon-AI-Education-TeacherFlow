@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     gigachat_timeout_s: float = 90.0
     gigachat_max_retries: int = 3
     gigachat_min_interval_s: float = 1.5
-    gigachat_max_tokens: int = 2048
+    gigachat_max_tokens: int = 4096
 
     # --- 3. Database ----------------------------------------------------------
     # Async URL: hot path (FastAPI handlers). Sync URL: Alembic + scripts.

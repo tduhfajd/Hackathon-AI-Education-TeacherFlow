@@ -25,6 +25,7 @@ import os
 from apps.api.pipeline.analyzer import analyze
 from apps.api.pipeline.profile_batch import batch_variant_profiles_lite
 from apps.api.pipeline import teacher_reasons as tr
+from apps.api.pipeline.worksheet_strip import is_multi_item_worksheet
 from apps.api.pipeline.schemas import (
     AnalyzerOutput,
     GeneratedVariant,
@@ -77,12 +78,30 @@ class ProfileDistanceResult:
         return [e.detail for e in self.exceedances]
 
 
+def _align_worksheet_operations(
+    reference: AnalyzerOutput,
+    profiles: dict[int, AnalyzerOutput],
+    *,
+    reference_text: str | None,
+) -> dict[int, AnalyzerOutput]:
+    """On multi-item worksheets, per-item ops differ — use reference ops for gating."""
+    if not profiles or not reference_text:
+        return profiles
+    if not is_multi_item_worksheet(reference_text):
+        return profiles
+    aligned: dict[int, AnalyzerOutput] = {}
+    for idx, prof in profiles.items():
+        aligned[idx] = prof.model_copy(update={"operations": list(reference.operations)})
+    return aligned
+
+
 def profiles_for_variants(
     *,
     reference: AnalyzerOutput,
     variants: GeneratorOutput,
     fixture_id: str,
     request_id: str | None,
+    reference_text: str | None = None,
 ) -> dict[int, AnalyzerOutput]:
     """Collect per-variant profiles — generator snapshot first (plan P2).
 
@@ -103,13 +122,17 @@ def profiles_for_variants(
             missing.append(v)
 
     if not missing:
-        return profiles
+        return _align_worksheet_operations(
+            reference, profiles, reference_text=reference_text
+        )
 
     backend = os.environ.get("LLM_BACKEND", "fake")
     if backend == "fake":
         for v in missing:
             profiles[v.idx] = reference
-        return profiles
+        return _align_worksheet_operations(
+            reference, profiles, reference_text=reference_text
+        )
 
     # P2-C: one Lite batch instead of N× Pro analyze (or english reference hack).
     try:
@@ -124,7 +147,9 @@ def profiles_for_variants(
                 profiles[v.idx] = batched[v.idx]
         still_missing = [v for v in missing if v.idx not in profiles]
         if not still_missing:
-            return profiles
+            return _align_worksheet_operations(
+                reference, profiles, reference_text=reference_text
+            )
         missing = still_missing
     except LLMError:
         pass
@@ -133,7 +158,9 @@ def profiles_for_variants(
     if reference.subject == "english":
         for v in missing:
             profiles[v.idx] = reference
-        return profiles
+        return _align_worksheet_operations(
+            reference, profiles, reference_text=reference_text
+        )
 
     max_workers = max(1, min(get_settings().judge_parallelism, len(missing)))
 
@@ -149,7 +176,10 @@ def profiles_for_variants(
         for future in futures:
             idx, prof = future.result()
             profiles[idx] = prof
-    return profiles
+
+    return _align_worksheet_operations(
+        reference, profiles, reference_text=reference_text
+    )
 
 
 def analyze_variant_profiles(
@@ -203,6 +233,7 @@ def compute_profile_distance(
     reference: AnalyzerOutput,
     variant: AnalyzerOutput,
     policy: PolicyDocument | None = None,
+    reference_text: str | None = None,
 ) -> ProfileDistanceResult:
     """Compare two profiles using merged policy thresholds."""
     doc = policy or policy_document_for_subject(reference.subject)
@@ -210,7 +241,8 @@ def compute_profile_distance(
 
     thresholds = doc.thresholds
     exceedances.extend(_check_steps(reference, variant, thresholds.get("steps")))
-    exceedances.extend(_check_operations(reference, variant, thresholds.get("operations")))
+    if not (reference_text and is_multi_item_worksheet(reference_text)):
+        exceedances.extend(_check_operations(reference, variant, thresholds.get("operations")))
     exceedances.extend(_check_bloom(reference, variant, thresholds.get("bloom_level")))
     exceedances.extend(_check_answer_form(reference, variant, thresholds.get("answer_form")))
     exceedances.extend(_check_lexical_cefr(reference, variant, thresholds.get("lexical_complexity")))

@@ -24,8 +24,8 @@ _SAMPLE = """Математика, 5 класс
 def test_numbered_lines_become_ordered_list() -> None:
     html = format_plain_text_to_html(_SAMPLE)
     assert '<ol class="task-items">' in html
-    assert "<li>Найдите 1/2 от числа 48.</li>" in html
-    assert "<li>Найдите 3/4 от числа 60.</li>" in html
+    assert '<li value="1"><strong>1)</strong> Найдите 1/2 от числа 48.</li>' in html
+    assert '<li value="2"><strong>2)</strong> Найдите 3/4 от числа 60.</li>' in html
 
 
 def test_section_headings_render_bold() -> None:
@@ -49,6 +49,6 @@ B. Arrange the words
 7) played / football / we"""
     html = format_plain_text_to_html(text)
     assert html.count('<ol class="task-items">') == 2
-    assert "<li>Emma helped her brother.</li>" in html
-    assert "<li>They visited Moscow.</li>" in html
-    assert "<li>drank / water / they</li>" in html
+    assert '<li value="1"><strong>1)</strong> Emma helped her brother.</li>' in html
+    assert '<li value="2"><strong>2)</strong> They visited Moscow.</li>' in html
+    assert '<li value="6"><strong>6)</strong> drank / water / they</li>' in html

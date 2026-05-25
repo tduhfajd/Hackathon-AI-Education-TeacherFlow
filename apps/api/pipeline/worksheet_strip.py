@@ -89,6 +89,11 @@ def count_numbered_task_items(text: str) -> int:
     )
 
 
+def is_multi_item_worksheet(text: str) -> bool:
+    """True when the reference has two or more numbered task lines (demo worksheets)."""
+    return count_numbered_task_items(text) >= 2
+
+
 def strip_worksheet_boilerplate(text: str) -> str:
     """Remove leading worksheet metadata; keep numbered tasks and section labels."""
     normalized = text.replace("\r\n", "\n").strip()

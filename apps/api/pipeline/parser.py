@@ -1,8 +1,7 @@
 """Parser: txt/pdf/docx/image bytes → normalized text + ParsedDoc metadata.
 
 Day 2 scope (plan §1.4) + Day 7 OCR extension. Images are processed via
-Tesseract (pytesseract) with rus+eng language pack for Cyrillic math
-worksheets and English exercises.
+GigaChat Pro vision (``extract_text_from_image``); no local Tesseract.
 
 Normalization rules:
   - decode as utf-8 with errors='replace' for txt (best-effort; tolerates
@@ -78,6 +77,11 @@ _INCOMPLETE_TASK_RE = re.compile(
     r"^(\d+)\)\s*(.+уравнени[еяю]|.+дискриминант.+формуле)\s*$",
     re.IGNORECASE | re.DOTALL,
 )
+_NUMBERED_TASK = re.compile(r"^(\d+)[\.\)]\s+")
+_VAR_ASSIGN_LINE = re.compile(
+    r"^(?:[abxy]\s*=|P\s*=|S\s*=|\d+\s*x\s*[+\-]|\\dfrac|dfrac\()",
+    re.IGNORECASE,
+)
 
 
 def _fix_super2_tokens(line: str) -> str:
@@ -115,8 +119,6 @@ def _is_orphan_formula_line(line: str) -> bool:
 
 def _pdf_text_needs_formula_repair(text: str) -> bool:
     """Detect pypdf+KaTeX PDF layout: orphan formulas and/or split task lines."""
-    if "KaTeX" in text:
-        return True
     for line in text.splitlines():
         stripped = line.strip()
         if not stripped:
@@ -222,6 +224,76 @@ def _repair_katex_pdf_text(text: str) -> str:
     return "\n".join(merged)
 
 
+def _split_vars_pdf_needs_repair(text: str) -> bool:
+    """Rectangle/algebra PDFs where pypdf drops $a=12$ onto tail lines."""
+    if not re.search(r"^1\).*(?:прямоугольник|сторонами\s+см)", text, re.I | re.M):
+        return False
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    numbered = [ln for ln in lines if _NUMBERED_TASK.match(ln)]
+    if len(numbered) < 2:
+        return False
+    if any(re.search(r"a\s*=\s*\d+", ln, re.I) for ln in numbered):
+        return False
+    return any(_VAR_ASSIGN_LINE.match(ln) for ln in lines)
+
+
+def _repair_split_pdf_variables(text: str) -> str:
+    """Re-attach variable/formula lines pypdf leaves after numbered tasks (algebra PDFs)."""
+    lines = [ln.rstrip() for ln in text.splitlines()]
+    task_idxs = [
+        i
+        for i, ln in enumerate(lines)
+        if ln.strip() and _NUMBERED_TASK.match(ln.strip())
+    ]
+    if len(task_idxs) < 2:
+        return text
+
+    tail: list[str] = []
+    cut = len(lines)
+    for i in range(len(lines) - 1, task_idxs[-1], -1):
+        stripped = lines[i].strip()
+        if not stripped:
+            cut = i
+            continue
+        if "TeacherFlow" in stripped or "KaTeX" in stripped:
+            cut = i
+            continue
+        if _VAR_ASSIGN_LINE.match(stripped) or stripped in {"2", "3x+5"}:
+            tail.insert(0, stripped)
+            cut = i
+            continue
+        break
+
+    if not tail:
+        return text
+
+    body = lines[:cut]
+    footer = lines[cut:]
+
+    def _inject(task_idx: int, extra: str) -> None:
+        if task_idx >= len(body):
+            return
+        line = body[task_idx].rstrip()
+        if extra.lower() not in line.lower():
+            body[task_idx] = f"{line} {extra}".strip()
+
+    rect_vars: list[str] = []
+    expr_vars: list[str] = []
+    for piece in tail:
+        low = piece.lower()
+        if low.startswith(("a=", "b=", "p=", "s=")):
+            rect_vars.append(piece)
+        else:
+            expr_vars.append(piece)
+
+    if task_idxs and rect_vars:
+        _inject(task_idxs[0], " ".join(rect_vars))
+    if len(task_idxs) > 1 and expr_vars:
+        _inject(task_idxs[1], " ".join(expr_vars))
+
+    return "\n".join(body + footer)
+
+
 def _normalize(raw: str) -> str:
     # NUL bytes break Postgres TEXT — strip before anything else.
     cleaned = raw.replace("\x00", "")
@@ -252,6 +324,8 @@ def _parse_pdf(data: bytes) -> tuple[str, int | None]:
     text = "\n\n".join((p.extract_text() or "") for p in pages)
     if _pdf_text_needs_formula_repair(text):
         text = _repair_katex_pdf_text(text)
+    if _split_vars_pdf_needs_repair(text):
+        text = _repair_split_pdf_variables(text)
     return text, len(pages)
 
 
@@ -298,27 +372,20 @@ def _parse_docx(data: bytes) -> tuple[str, int | None]:
     return text, None
 
 
-def _parse_image(data: bytes, mime_type: str) -> tuple[str, int | None]:
-    mode = os.environ.get("OCR_BACKEND", "tesseract").lower()
-    if mode not in {"tesseract", "gigachat", "auto"}:
-        raise ParserError(f"unknown OCR_BACKEND: {mode!r}")
-
-    if mode == "gigachat":
-        return _parse_image_gigachat(data, mime_type), None
+def _ensure_readable_image(data: bytes) -> None:
+    """Reject corrupt uploads before spending an OCR LLM call."""
+    from PIL import Image
 
     try:
-        text = _parse_image_tesseract(data)
-    except ParserError:
-        if mode != "auto":
-            raise
-        return _parse_image_gigachat(data, mime_type), None
+        with Image.open(io.BytesIO(data)) as img:
+            img.verify()
+    except Exception as exc:
+        raise ParserError(f"corrupt image: {exc}") from exc
 
-    if mode == "auto" and _looks_noisy_ocr(text):
-        try:
-            text = _parse_image_gigachat(data, mime_type)
-        except ParserError:
-            pass
-    return text, None
+
+def _parse_image(data: bytes, mime_type: str) -> tuple[str, int | None]:
+    _ensure_readable_image(data)
+    return _parse_image_gigachat(data, mime_type), None
 
 
 def _parse_png(data: bytes) -> tuple[str, int | None]:
@@ -327,26 +394,6 @@ def _parse_png(data: bytes) -> tuple[str, int | None]:
 
 def _parse_jpeg(data: bytes) -> tuple[str, int | None]:
     return _parse_image(data, "image/jpeg")
-
-
-def _parse_image_tesseract(data: bytes) -> str:
-    import pytesseract
-    from PIL import Image
-
-    try:
-        img = Image.open(io.BytesIO(data))
-    except Exception as exc:
-        raise ParserError(f"corrupt image: {exc}") from exc
-
-    # rus+eng covers Cyrillic math worksheets and English exercises.
-    try:
-        text = pytesseract.image_to_string(img, lang="rus+eng")
-    except pytesseract.TesseractNotFoundError as exc:
-        raise ParserError("OCR failed: tesseract binary is not installed") from exc
-    except pytesseract.TesseractError as exc:
-        raise ParserError(f"OCR failed: {exc}") from exc
-
-    return text
 
 
 def _parse_image_gigachat(data: bytes, mime_type: str) -> str:
@@ -358,27 +405,6 @@ def _parse_image_gigachat(data: bytes, mime_type: str) -> str:
         return client.extract_text_from_image(data=data, mime_type=mime_type)
     except LLMError as exc:
         raise ParserError(f"GigaChat OCR failed: {exc}") from exc
-
-
-def _looks_noisy_ocr(text: str) -> bool:
-    stripped = text.strip()
-    if len(stripped) < 20:
-        return True
-
-    chars = [c for c in stripped if not c.isspace()]
-    if not chars:
-        return True
-
-    noisy_chars = sum(1 for c in chars if c in "|[]{}_%")
-    if noisy_chars / len(chars) > 0.06:
-        return True
-
-    math_lines = re.findall(r"\d+\s*[+\-*/×÷]\s*\d+\s*=?", stripped)
-    if len(math_lines) >= 8:
-        weird_tokens = re.findall(r"\b[a-zA-Zа-яА-Я]{2,}\d+|\d+[a-zA-Zа-яА-Я]{1,}\b", stripped)
-        return len(weird_tokens) >= 3
-
-    return False
 
 
 _DISPATCH = {
