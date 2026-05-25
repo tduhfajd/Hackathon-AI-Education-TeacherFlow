@@ -1,0 +1,32 @@
+id: r02-spelling-stress
+subject: russian_language
+level: "5-6"
+source: vpr-russian-5
+original_task:
+  text: |
+    В каком слове допущена ошибка в написании безударной гласной в корне?
+    1) берёза  2) ветреный  3) снегирь  4) каравай
+  expected_answer: "2"
+  expected_profile:
+    steps: 1
+    operations: ["орфография", "безударная-гласная"]
+    bloom_level: apply
+    lexical_complexity: A2
+    answer_form: выбор
+reference_variant:
+  text: |
+    В каком слове допущена ошибка в написании безударной гласной в корне?
+    1) деревня  2) приехал  3) машына  4) погода
+  expected_answer: "3"
+  why_accepted: "Та же схема: один номер с орфографической ошибкой в безударной гласной, выбор из четырёх слов."
+rejection_cases:
+  - text: |
+      В каком слове допущена ошибка в написании безударной гласной в корне?
+      1) берёза  2) ветреный  3) снегирь  4) каравай
+    expected_reject_reason: duplicate_phrasing
+    note: "Полное совпадение с эталоном — не вариант."
+  - text: |
+      В каком слове неправильно употреблён падеж?
+      1) к столу  2) по дороге  3) без мамы  4) к другу
+    expected_reject_reason: bloom_drift
+    note: "Другой языковой навык (падеж), не орфограмма безударной гласной."

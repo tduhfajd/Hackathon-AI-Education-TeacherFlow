@@ -1,0 +1,32 @@
+id: r01-comma-vocative
+subject: russian_language
+level: "5-6"
+source: vpr-russian-5
+original_task:
+  text: |
+    Вставьте пропущенные запятые.
+    Добрый день дорогие друзья!
+  expected_answer: "Добрый день, дорогие друзья!"
+  expected_profile:
+    steps: 1
+    operations: ["пунктуация", "обращение"]
+    bloom_level: apply
+    lexical_complexity: A2
+    answer_form: открытый
+reference_variant:
+  text: |
+    Вставьте пропущенные запятые.
+    Здравствуйте уважаемые гости!
+  expected_answer: "Здравствуйте, уважаемые гости!"
+  why_accepted: "Тот же тип: одна запятая при обращении, те же шаги и уровень, другие слова."
+rejection_cases:
+  - text: |
+      Вставьте пропущенные запятые.
+      Добрый день, дорогие друзья, мы начинаем урок.
+    expected_reject_reason: step_delta
+    note: "Добавлено второе предложение — больше пунктуационных решений, чем в эталоне."
+  - text: |
+      Insert the missing commas.
+      Good morning dear friends!
+    expected_reject_reason: lexical_jump
+    note: "Смена языка задания — нарушает ось lexical_complexity."
