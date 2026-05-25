@@ -71,40 +71,38 @@ class AnalyzerOutput(BaseModel):
     cefr_level: Literal["A1", "A2", "B1", "B2", "C1"] | None = None
     grammar_targets: list[str] | None = None
 
+    @model_validator(mode="before")
+    @classmethod
+    def _coerce_subject_extensions(cls, data: object) -> object:
+        """Drop cross-subject fields the LLM sometimes copies by mistake."""
+        if not isinstance(data, dict):
+            return data
+        subject = data.get("subject")
+        out = dict(data)
+        if subject == "math":
+            out["cefr_level"] = None
+            out["grammar_targets"] = None
+        elif subject == "english":
+            out["numeric_range_class"] = None
+            out["solution_uniqueness"] = None
+        elif subject == "unknown":
+            out["numeric_range_class"] = None
+            out["solution_uniqueness"] = None
+            out["cefr_level"] = None
+            out["grammar_targets"] = None
+        return out
+
     @model_validator(mode="after")
     def _check_subject_extensions(self) -> "AnalyzerOutput":
-        # subject=unknown means we couldn't classify — both extension blocks
-        # must be null (we can't trust either set of fields).
         if self.subject == "math":
             if self.numeric_range_class is None or self.solution_uniqueness is None:
                 raise ValueError(
                     "subject=math requires numeric_range_class and solution_uniqueness"
                 )
-            if self.cefr_level is not None or self.grammar_targets is not None:
-                raise ValueError(
-                    "subject=math: cefr_level and grammar_targets must be null"
-                )
         elif self.subject == "english":
-            if self.cefr_level is None or self.grammar_targets is None:
+            if self.cefr_level is None or not self.grammar_targets:
                 raise ValueError(
                     "subject=english requires cefr_level and grammar_targets"
-                )
-            if self.numeric_range_class is not None or self.solution_uniqueness is not None:
-                raise ValueError(
-                    "subject=english: numeric_range_class and solution_uniqueness must be null"
-                )
-        else:  # unknown
-            if any(
-                v is not None
-                for v in (
-                    self.numeric_range_class,
-                    self.solution_uniqueness,
-                    self.cefr_level,
-                    self.grammar_targets,
-                )
-            ):
-                raise ValueError(
-                    "subject=unknown: all subject-specific fields must be null"
                 )
         return self
 
