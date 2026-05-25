@@ -23,6 +23,11 @@ const HIGHLIGHT_CARDS = [
     hint: "Профиль сложности, проверки, эталонный набор",
   },
   {
+    title: "Материалы",
+    href: "/zakazchik/materials",
+    hint: "Документация, API, репозиторий, план развития",
+  },
+  {
     title: "Ключевые тезисы",
     href: "/zakazchik/key-points",
     hint: "Четыре принципа, на которых строится решение",

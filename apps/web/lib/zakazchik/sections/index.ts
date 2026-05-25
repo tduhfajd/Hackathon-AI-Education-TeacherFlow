@@ -6,6 +6,7 @@ import { problemValueSection } from "@/lib/zakazchik/sections/problem-value";
 import { researchEvidenceSection } from "@/lib/zakazchik/sections/research-evidence";
 import { solutionDemoSection } from "@/lib/zakazchik/sections/solution-demo";
 import { keyPointsSection } from "@/lib/zakazchik/sections/key-points";
+import { materialsSection } from "@/lib/zakazchik/sections/materials";
 import { techStackSection } from "@/lib/zakazchik/sections/tech-stack";
 import type { ZakazchikSection, ZakazchikSectionMeta } from "@/lib/zakazchik/types";
 
@@ -18,6 +19,7 @@ export const ZAKAZCHIK_SECTIONS: ZakazchikSection[] = [
   techStackSection,
   organizersLimitsSection,
   perspectiveScaleSection,
+  materialsSection,
   keyPointsSection,
 ].sort((a, b) => a.meta.order - b.meta.order);
 
