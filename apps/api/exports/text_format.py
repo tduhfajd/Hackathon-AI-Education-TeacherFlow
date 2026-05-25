@@ -5,6 +5,8 @@ from __future__ import annotations
 import html
 import re
 
+from apps.api.exports.math_delimiters import normalize_caret_math_delimiters
+
 _NUMBERED = re.compile(r"^(\d+)[\.\)]\s+(.+)$")
 _SECTION = re.compile(
     r"^(?:часть\s+[a-zа-я0-9]+|part\s+[a-z0-9]+|exercise\s+[a-z0-9]+|задание\s+\d+)",
@@ -14,7 +16,7 @@ _SECTION = re.compile(
 
 def format_plain_text_to_html(text: str) -> str:
     """Turn school worksheet plain text into paragraphs and ordered lists."""
-    normalized = text.replace("\r\n", "\n").strip()
+    normalized = normalize_caret_math_delimiters(text.replace("\r\n", "\n").strip())
     if not normalized:
         return "<p></p>"
 

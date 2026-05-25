@@ -3,6 +3,8 @@
  * Keep numbering / section heuristics in sync when changing either file.
  */
 
+import { normalizeCaretMathDelimiters } from "@/lib/math/normalize-caret-math";
+
 export type TaskContentBlock =
   | { kind: "paragraph"; lines: string[] }
   | { kind: "section"; text: string }
@@ -75,7 +77,7 @@ function escapeHtml(s: string): string {
 
 /** Plain text → HTML for display when no stored rich-text column exists. */
 export function formatPlainTextToHtml(text: string): string {
-  const blocks = parseTaskContent(text);
+  const blocks = parseTaskContent(normalizeCaretMathDelimiters(text));
   if (!blocks.length) return "<p></p>";
 
   const parts: string[] = [];

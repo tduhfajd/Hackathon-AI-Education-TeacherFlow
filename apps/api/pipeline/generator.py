@@ -32,6 +32,7 @@ from apps.api.pipeline.variation_types import (
     format_variation_types_for_prompt,
     normalize_variation_types,
 )
+from apps.api.exports.math_delimiters import normalize_caret_math_delimiters
 from apps.api.pipeline.worksheet_strip import strip_worksheet_boilerplate
 from apps.api.pipeline.schemas import (
     AnalyzerOutput,
@@ -51,7 +52,13 @@ def _strip_variant_bodies(output: GeneratorOutput) -> GeneratorOutput:
     return output.model_copy(
         update={
             "variants": [
-                v.model_copy(update={"text": strip_worksheet_boilerplate(v.text)})
+                v.model_copy(
+                    update={
+                        "text": normalize_caret_math_delimiters(
+                            strip_worksheet_boilerplate(v.text)
+                        )
+                    }
+                )
                 for v in output.variants
             ]
         }
