@@ -158,6 +158,7 @@ make smoke        # API_URL=http://localhost:8000
 | `make smoke` | `/healthz` + `/readyz` on `API_URL` (default `http://localhost:8000`) |
 | `make smoke-deploy` | Same, defaults to `https://api.teacherflow.ru` |
 | `pytest -m smoke` | CI/manual gate against live stack; requires `API_URL` |
+| `GET /stats/subject-metrics` | In-process counters by subject (auth); also on `/stats` in web UI |
 
 `/readyz` returns **503** if Postgres is unreachable (`database: fail`). Redis and GigaChat stay `skipped` — goldset CI covers LLM quality.
 

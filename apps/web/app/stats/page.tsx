@@ -5,7 +5,11 @@ import Link from "next/link";
 
 import { useAuthGuard } from "@/components/auth/use-auth-guard";
 import { AppPage, AppPageContainer } from "@/components/layout/app-page";
-import { stats as statsApi, type StatsSummary } from "@/lib/api-client";
+import {
+  stats as statsApi,
+  type StatsSummary,
+  type SubjectMetricRow,
+} from "@/lib/api-client";
 
 function StatCard({
   label,
@@ -32,13 +36,16 @@ function StatCard({
 export default function StatsPage() {
   const authState = useAuthGuard();
   const [data, setData] = React.useState<StatsSummary | null>(null);
+  const [subjectRows, setSubjectRows] = React.useState<SubjectMetricRow[]>([]);
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (authState.kind !== "authed") return;
-    void statsApi
-      .summary()
-      .then(setData)
+    void Promise.all([statsApi.summary(), statsApi.subjectMetrics()])
+      .then(([summary, metrics]) => {
+        setData(summary);
+        setSubjectRows(metrics.rows);
+      })
       .catch(() => setError("Не удалось загрузить статистику"));
   }, [authState]);
 
@@ -104,6 +111,55 @@ export default function StatsPage() {
         ) : (
           <p className="text-sm text-muted-foreground">Загрузка…</p>
         )}
+        {data && subjectRows.length > 0 ? (
+          <section className="space-y-3">
+            <div>
+              <h2 className="text-lg font-semibold">Генерации по предметам</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Счётчики с момента последнего перезапуска API (для отладки и
+                мониторинга бета-предметов).
+              </p>
+            </div>
+            <div className="overflow-x-auto rounded-lg border">
+              <table className="w-full min-w-[640px] text-left text-sm">
+                <thead className="border-b bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
+                  <tr>
+                    <th className="px-3 py-2 font-medium">Предмет</th>
+                    <th className="px-3 py-2 font-medium">Семья</th>
+                    <th className="px-3 py-2 font-medium tabular-nums">OK</th>
+                    <th className="px-3 py-2 font-medium tabular-nums">Частично</th>
+                    <th className="px-3 py-2 font-medium tabular-nums">Ошибки</th>
+                    <th className="px-3 py-2 font-medium tabular-nums">Repair</th>
+                    <th className="px-3 py-2 font-medium tabular-nums">Успех</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {subjectRows.map((row) => (
+                    <tr key={`${row.subject_slug}-${row.method_family}`} className="border-b last:border-0">
+                      <td className="px-3 py-2 font-medium">{row.subject_slug}</td>
+                      <td className="px-3 py-2 text-muted-foreground">
+                        {row.method_family}
+                      </td>
+                      <td className="px-3 py-2 tabular-nums">{row.generations_ok}</td>
+                      <td className="px-3 py-2 tabular-nums">
+                        {row.generations_partial}
+                      </td>
+                      <td className="px-3 py-2 tabular-nums">
+                        {row.generations_failed}
+                      </td>
+                      <td className="px-3 py-2 tabular-nums">{row.repair_total}</td>
+                      <td className="px-3 py-2 tabular-nums">
+                        {row.success_rate != null
+                          ? `${Math.round(row.success_rate * 100)}%`
+                          : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ) : null}
       </AppPageContainer>
     </AppPage>
   );

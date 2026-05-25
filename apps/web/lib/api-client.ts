@@ -488,8 +488,28 @@ export interface StatsSummary {
   total_llm_calls: number;
 }
 
+export interface SubjectMetricRow {
+  subject_slug: string;
+  method_family: string;
+  generations_total: number;
+  generations_ok: number;
+  generations_partial: number;
+  generations_failed: number;
+  repair_total: number;
+  judge_disagreements: number;
+  json_validation_failures: number;
+  manual_edits: number;
+  success_rate: number | null;
+}
+
+export interface SubjectMetricsResponse {
+  rows: SubjectMetricRow[];
+}
+
 export const stats = {
   summary: () => apiGet<StatsSummary>("/stats/summary"),
+  subjectMetrics: () =>
+    apiGet<SubjectMetricsResponse>("/stats/subject-metrics"),
 };
 
 export interface AssignmentWarnings {

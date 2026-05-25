@@ -1,5 +1,5 @@
 # Goldset evaluation tiers (phase 7). Consumed by tests/goldset.py and scripts.
-version: "1.2"
+version: "1.3"
 blocking_subject_dirs:
   - math
   - english
@@ -8,6 +8,15 @@ blocking_subject_dirs:
 smoke_representatives:
   language_native: r02-spelling-stress
   arts: mu02-note-duration-choice
+  natural_science: b01-kingdom-fungi
+  social_science: h01-event-order
+  literature: l02-fable-choice
+  informatics: i01-sequence-output
+  technology: t01-tool-material
+  safety: s01-fire-extinguisher
+  physical_education: pe01-lap-count
+  project: p01-research-topic
+  generic: ep01-research-question
 tiers:
   smoke:
     description: One fixture per method_family present under docs/goldset/*
