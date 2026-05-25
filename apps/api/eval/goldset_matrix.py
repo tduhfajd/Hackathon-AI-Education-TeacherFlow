@@ -131,9 +131,15 @@ def filter_entries_by_tier(
 
 def should_block_on_failure(entry: GoldsetEntry) -> bool:
     """Blocking subjects fail CI; others are report-only unless forced."""
-    env = os.environ
-    if env.get("GOLDSET_BLOCK_ALL_SUBJECTS") == "1":
+    if os.environ.get("GOLDSET_BLOCK_ALL_SUBJECTS") == "1":
         return True
-    if env.get("SUBJECTS_REPORT_ONLY_GOLDSET") == "1":
-        return entry.blocking
+    try:
+        from apps.api.subjects.rollout import subjects_report_only_goldset
+
+        if subjects_report_only_goldset():
+            return entry.blocking
+    except Exception:  # noqa: BLE001 — settings optional in bare pytest imports
+        pass
+    if os.environ.get("SUBJECTS_REPORT_ONLY_GOLDSET", "1") == "0":
+        return True
     return entry.blocking

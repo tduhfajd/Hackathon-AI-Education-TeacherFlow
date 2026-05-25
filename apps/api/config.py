@@ -81,6 +81,20 @@ class Settings(BaseSettings):
     rate_limit_generate_per_hour: int = 20
     rate_limit_api_per_minute: int = 100
 
+    # --- 8. Subject catalog rollout (plan phase 8) ----------------------------
+    subject_catalog_enabled: bool = Field(
+        default=True,
+        description="Expose GET /subjects/catalog and validate tasks against catalog.",
+    )
+    subjects_all_enabled: bool = Field(
+        default=True,
+        description="When false, API/UI only offer demo subjects (math, english).",
+    )
+    subjects_report_only_goldset: bool = Field(
+        default=True,
+        description="Non-blocking goldset dirs fail as report-only, not CI gate.",
+    )
+
     @property
     def cors_origins_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_allow_origins.split(",") if origin.strip()]

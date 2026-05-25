@@ -248,6 +248,26 @@ async def patch_task(
         text_changed = True
     if text_changed:
         task.analyzed_json = None
+        from apps.api.observability.subject_metrics import (
+            build_generation_context,
+            record_manual_edit,
+        )
+        from apps.api.policies import resolve_policy_for_subject
+
+        policy = resolve_policy_for_subject(
+            task.subject, course_slug=task.course_slug
+        )
+        record_manual_edit(
+            build_generation_context(
+                subject_slug=task.subject,
+                grade_level=task.grade_level,
+                course_slug=task.course_slug,
+                method_family=None,
+                policy_name=policy.policy_name,
+                policy_version=policy.policy_version,
+            ),
+            event_type="task_reference_edit",
+        )
     await session.commit()
     await session.refresh(task)
     return TaskResponse.from_task(task)

@@ -29,6 +29,7 @@ from apps.api.routes import (
     assignments,
     auth,
     classes,
+    config_public,
     exports,
     health,
     jobs,
@@ -93,6 +94,7 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(root.router)
+    app.include_router(config_public.router)
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(classes.router)
