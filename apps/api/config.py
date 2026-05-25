@@ -43,11 +43,11 @@ class Settings(BaseSettings):
     pipeline_wallclock_seconds: float = 300.0
     judge_parallelism: int = 1
     judge_batch_mode: bool = False
-    gigachat_timeout_s: float = 90.0
+    gigachat_timeout_s: float = 120.0
     gigachat_max_retries: int = 3
     gigachat_min_interval_s: float = 1.5
-    gigachat_max_tokens: int = 4096
-    gigachat_max_tokens_generator: int = 8192
+    gigachat_max_tokens: int = 6144
+    gigachat_max_tokens_generator: int = 16384
 
     # --- 3. Database ----------------------------------------------------------
     # Async URL: hot path (FastAPI handlers). Sync URL: Alembic + scripts.
