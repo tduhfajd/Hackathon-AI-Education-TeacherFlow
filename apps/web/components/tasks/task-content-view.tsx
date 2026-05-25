@@ -32,8 +32,8 @@ export function TaskContentView({ text, className }: Props) {
               className="list-decimal space-y-2 pl-6 marker:font-medium"
             >
               {block.items.map((item, j) => (
-                <li key={j} className="pl-1">
-                  {item}
+                <li key={j} value={item.number} className="pl-1">
+                  <span className="font-medium">{item.number})</span> {item.text}
                 </li>
               ))}
             </ol>

@@ -8,7 +8,6 @@ WORKDIR /app
 #   libcairo2 — WeasyPrint vector/PDF backend
 #   libharfbuzz0b — complex script shaping (used by Pango)
 #   fonts-dejavu-core — guaranteed Cyrillic + math glyphs (template default)
-#   tesseract-ocr + rus/eng packs — OCR for uploaded PNG/JPG worksheets
 #   ca-certificates — trust store used by GigaChat CA bundle
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
@@ -19,9 +18,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libcairo2 \
     libharfbuzz0b \
     fonts-dejavu-core \
-    tesseract-ocr \
-    tesseract-ocr-rus \
-    tesseract-ocr-eng \
     nodejs \
     npm \
     && rm -rf /var/lib/apt/lists/*

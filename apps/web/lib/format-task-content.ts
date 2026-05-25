@@ -5,10 +5,12 @@
 
 import { normalizeCaretMathDelimiters } from "@/lib/math/normalize-caret-math";
 
+export type NumberedTaskItem = { number: number; text: string };
+
 export type TaskContentBlock =
   | { kind: "paragraph"; lines: string[] }
   | { kind: "section"; text: string }
-  | { kind: "items"; items: string[] };
+  | { kind: "items"; items: NumberedTaskItem[] };
 
 const NUMBERED = /^(\d+)[.)]\s+(.+)$/;
 const SECTION =
@@ -20,7 +22,7 @@ export function parseTaskContent(text: string): TaskContentBlock[] {
 
   const blocks: TaskContentBlock[] = [];
   let paragraph: string[] = [];
-  let items: string[] = [];
+  let items: NumberedTaskItem[] = [];
 
   const flushParagraph = () => {
     if (paragraph.length) {
@@ -47,7 +49,7 @@ export function parseTaskContent(text: string): TaskContentBlock[] {
     const numbered = stripped.match(NUMBERED);
     if (numbered) {
       flushParagraph();
-      items.push(numbered[2]);
+      items.push({ number: Number.parseInt(numbered[1], 10), text: numbered[2] });
       continue;
     }
 
@@ -89,7 +91,12 @@ export function formatPlainTextToHtml(text: string): string {
     } else if (block.kind === "items") {
       parts.push(
         '<ol class="task-items">' +
-          block.items.map((it) => `<li>${escapeHtml(it)}</li>`).join("") +
+          block.items
+            .map(
+              (it) =>
+                `<li value="${it.number}"><strong>${it.number})</strong> ${escapeHtml(it.text)}</li>`
+            )
+            .join("") +
           "</ol>"
       );
     } else {

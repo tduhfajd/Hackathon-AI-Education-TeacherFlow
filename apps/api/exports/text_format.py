@@ -52,7 +52,11 @@ def format_plain_text_to_html(text: str) -> str:
             if not in_list:
                 parts.append('<ol class="task-items">')
                 in_list = True
-            parts.append(f"<li>{html.escape(numbered.group(2))}</li>")
+            num = int(numbered.group(1))
+            body = numbered.group(2)
+            parts.append(
+                f'<li value="{num}"><strong>{num})</strong> {html.escape(body)}</li>'
+            )
             continue
 
         if _SECTION.match(stripped):

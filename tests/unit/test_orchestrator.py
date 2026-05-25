@@ -121,6 +121,7 @@ def test_repair_loop_exhausts_retries_then_needs_review(
             text_near_duplicates=GateVerdict(passed=True),
             invariant_hints=fail,
             math_answer_class=fail,
+            numbered_item_count=GateVerdict(passed=True),
         )
 
     monkeypatch.setattr(judge_runner, "run_cheap_gates", _force_llm_judges)

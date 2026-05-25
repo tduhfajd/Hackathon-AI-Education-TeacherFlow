@@ -139,6 +139,19 @@ def test_english_policy_loads_cefr_threshold() -> None:
 
 
 @pytest.mark.fast
+def test_multi_item_worksheet_skips_operations_distance() -> None:
+    ref = _math_profile(operations=["умножение", "сложение", "деление"])
+    var = _math_profile(operations=["умножение"])
+    worksheet = "1) First task.\n2) Second task."
+    with_ops = compute_profile_distance(reference=ref, variant=var)
+    assert any(e.axis == "operations" for e in with_ops.exceedances)
+    skipped = compute_profile_distance(
+        reference=ref, variant=var, reference_text=worksheet
+    )
+    assert not any(e.axis == "operations" for e in skipped.exceedances)
+
+
+@pytest.mark.fast
 def test_profiles_for_variants_handles_batch_llm_error(monkeypatch) -> None:
     """except LLMError must not raise NameError when batch profile call fails."""
 

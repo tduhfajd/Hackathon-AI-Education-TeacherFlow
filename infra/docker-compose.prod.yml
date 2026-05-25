@@ -58,7 +58,6 @@ services:
       GIGACHAT_MODEL_ANALYZER: ${GIGACHAT_MODEL_ANALYZER:-GigaChat-2-Pro}
       GIGACHAT_MODEL_GENERATOR: ${GIGACHAT_MODEL_GENERATOR:-GigaChat-2-Pro}
       GIGACHAT_MODEL_JUDGE: ${GIGACHAT_MODEL_JUDGE:-GigaChat-2}
-      OCR_BACKEND: ${OCR_BACKEND:-auto}
       JUDGE_BATCH_MODE: ${JUDGE_BATCH_MODE:-1}
       # jwilder/nginx-proxy + acme-companion (adjust network name on your host)
       VIRTUAL_HOST: ${API_VIRTUAL_HOST:-api.teacherflow.ru}

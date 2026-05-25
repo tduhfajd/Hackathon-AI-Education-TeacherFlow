@@ -254,7 +254,14 @@ async def test_upload_image_creates_task(client: AsyncClient) -> None:
     img.save(buf, format="PNG")
     buf.seek(0)
 
-    with patch("pytesseract.image_to_string", return_value="Решите уравнение: x + 5 = 12"):
+    class StubGigaChatClient:
+        def __init__(self, **kwargs: object) -> None:
+            pass
+
+        def extract_text_from_image(self, **kwargs: object) -> str:
+            return "Решите уравнение: x + 5 = 12"
+
+    with patch("apps.api.llm.gigachat_client.GigaChatClient", StubGigaChatClient):
         r = await client.post(
             "/tasks/upload",
             headers=headers,
