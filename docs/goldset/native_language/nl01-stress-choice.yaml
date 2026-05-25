@@ -1,0 +1,31 @@
+id: nl01-stress-choice
+subject: native_language
+level: "6"
+source: native-language-6
+original_task:
+  text: |
+    В каком слове ударение падает на первый слог?
+    1) звонит  2) звонИт  3) звОнит  4) звонитъ
+  expected_answer: "1"
+  expected_profile:
+    steps: 1
+    operations: ["ударение", "орфоэпия"]
+    bloom_level: remember
+    lexical_complexity: A2
+    answer_form: выбор
+reference_variant:
+  text: |
+    Укажите вариант с ударением на первом слоге (слово «торты»).
+    1) тОрты  2) торты  3) тортЫ  4) тортам
+  expected_answer: "1"
+  why_accepted: "Тот же навык: выбор варианта ударения, другая лексема."
+rejection_cases:
+  - text: |
+      В каком слове ударение падает на первый слог?
+      1) звонит  2) звонИт  3) звОнит  4) звонитъ
+    expected_reject_reason: duplicate_phrasing
+    note: "Дословная копия эталона."
+  - text: |
+      Составьте рассказ о своей семье на 10 предложений.
+    expected_reject_reason: bloom_drift
+    note: "Сочинение вместо орфоэпии."

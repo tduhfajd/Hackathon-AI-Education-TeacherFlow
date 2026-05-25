@@ -37,7 +37,7 @@ Production: <https://teacherflow.ru> · API docs: <https://api.teacherflow.ru/do
 
 **Что показать за 2 минуты:** класс **6** → прокрутить список предметов → создать задание по **математике** (эталон 1 ниже) → при желании второй кадр: **биология** или **русский язык** с коротким эталоном (§ ниже).
 
-**Честность для жюри:** «полная проверка» сейчас = **математика** и **английский** (demo policies + goldset gate). Остальные предметы работают через **family-policy** (например `natural_science v1.0`); в trust strip видно имя policy, на карточке — «бета-предмет». Русский язык в goldset smoke/blocking; расширение blocking — [`goldset/ROADMAP.md`](goldset/ROADMAP.md).
+**Честность для жюри:** CI goldset покрывает **все 26 предметов каталога** (47 эталонных пар, порог 80% на PR). Метка «бета-предмет» в UI = семья методики ещё не в `validated_method_families` (сейчас math + english), а не отсутствие CI-проверки. Подробнее — [`goldset/QUALITY-GUARANTEE.md`](goldset/QUALITY-GUARANTEE.md).
 
 ## Эталон 1 — математика (5–7 класс)
 
@@ -118,8 +118,8 @@ make smoke                    # health + fast tests
 make smoke-classes            # classes + assign + share (integration, fake LLM)
 pytest -m fast                # <5 s gate
 # при изменении промптов:
-make goldset                  # LLM_BACKEND=gigachat — blocking: math, english, russian_language
-make goldset-strict           # полный каталог (report-only dirs)
+make goldset                  # LLM_BACKEND=gigachat — все 26 предметов (coverage)
+make goldset-strict           # тот же полный каталог (strict tier)
 ```
 
 ## Артефакты сдачи (EPIC-0)

@@ -78,6 +78,7 @@ GIGACHAT_CA_DEFAULT := $(abspath $(CURDIR)/infra/certs/russian_trusted_root_ca.c
 goldset: ## Methodology gate (LIVE): gigachat + TF_ALLOW_LIVE_LLM=1, pass-rate ≥80%
 	@if [ -f tests/goldset.py ] && [ -f tests/antipattern.py ]; then \
 		_ca_bundle="$${GIGACHAT_CA_BUNDLE:-$(GIGACHAT_CA_DEFAULT)}"; \
+		[ -f "$$_ca_bundle" ] || _ca_bundle="$(GIGACHAT_CA_DEFAULT)"; \
 		TF_ALLOW_LIVE_LLM=1 LLM_BACKEND=gigachat GIGACHAT_ASYNC=1 \
 		GIGACHAT_CA_BUNDLE="$$_ca_bundle" \
 		$(PYTEST) -q tests/goldset.py tests/antipattern.py; \
@@ -87,9 +88,10 @@ goldset: ## Methodology gate (LIVE): gigachat + TF_ALLOW_LIVE_LLM=1, pass-rate �
 	fi
 
 .PHONY: goldset-strict
-goldset-strict: ## Full catalog sweep (LIVE): all docs/goldset dirs, report-only for non-blocking
+goldset-strict: ## Full catalog sweep (LIVE): strict tier — same 26-subject gate as goldset
 	@if [ -f tests/goldset.py ] && [ -f tests/antipattern.py ]; then \
 		_ca_bundle="$${GIGACHAT_CA_BUNDLE:-$(GIGACHAT_CA_DEFAULT)}"; \
+		[ -f "$$_ca_bundle" ] || _ca_bundle="$(GIGACHAT_CA_DEFAULT)"; \
 		TF_ALLOW_LIVE_LLM=1 LLM_BACKEND=gigachat GIGACHAT_ASYNC=1 GOLDSET_TIER=strict \
 		GIGACHAT_CA_BUNDLE="$$_ca_bundle" \
 		$(PYTEST) -q tests/goldset.py tests/antipattern.py; \
@@ -160,6 +162,10 @@ smoke-deploy: ## Smoke against production API. Vars: API_URL=https://api.teacher
 	API_URL=$${API_URL:-https://api.teacherflow.ru} \
 	WEB_URL=$${WEB_URL:-https://teacherflow.ru} \
 	$(PYTHON) scripts/smoke.py --web-url "$${WEB_URL:-https://teacherflow.ru}"
+
+.PHONY: rollout-check
+rollout-check: ## Subject flags from /config/public + fast rollout tests (no live goldset)
+	$(PYTHON) scripts/rollout_check.py
 
 .PHONY: prod-up
 prod-up: ## Production stack (pet-server / jwilder proxy). Requires .env + external proxy network

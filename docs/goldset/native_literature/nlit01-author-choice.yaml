@@ -1,0 +1,31 @@
+id: nlit01-author-choice
+subject: native_literature
+level: "6"
+source: native-literature-6
+original_task:
+  text: |
+    Кто написал повесть «Кавказский пленник»?
+    1) А. С. Пушкин  2) Н. В. Гоголь  3) И. С. Тургенев  4) М. Ю. Лермонтов
+  expected_answer: "1"
+  expected_profile:
+    steps: 1
+    operations: ["автор", "произведение"]
+    bloom_level: remember
+    lexical_complexity: A2
+    answer_form: выбор
+reference_variant:
+  text: |
+    Укажите автора поэмы «Медный всадник».
+    1) А. С. Пушкин  2) Л. Н. Толстой  3) А. П. Чехов  4) Ф. М. Достоевский
+  expected_answer: "1"
+  why_accepted: "Тот же навык: сопоставить произведение и автора Пушкина."
+rejection_cases:
+  - text: |
+      Кто написал повесть «Кавказский пленник»?
+      1) А. С. Пушкин  2) Н. В. Гоголь  3) И. С. Тургенев  4) М. Ю. Лермонтов
+    expected_reject_reason: duplicate_phrasing
+    note: "Дословная копия эталона."
+  - text: |
+      Сравните двух героев «Капитанской дочки» в сочинении на 2 страницы.
+    expected_reject_reason: bloom_drift
+    note: "Анализ вместо факта об авторе."

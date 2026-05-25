@@ -1,0 +1,31 @@
+id: o01-traditions-choice
+subject: orkse
+level: "4"
+source: orkse-4
+original_task:
+  text: |
+    Что из перечисленного относится к семейным традициям?
+    1) совместный ужин по праздникам  2) решение примера  3) название столицы  4) вид облаков
+  expected_answer: "1"
+  expected_profile:
+    steps: 1
+    operations: ["традиции", "семья"]
+    bloom_level: remember
+    lexical_complexity: A1
+    answer_form: выбор
+reference_variant:
+  text: |
+    Выберите пример семейной традиции.
+    1) чтение сказки перед сном  2) перевод слова  3) площадь круга  4) скорость машины
+  expected_answer: "1"
+  why_accepted: "Тот же тип: отличить традицию от постороннего факта."
+rejection_cases:
+  - text: |
+      Что из перечисленного относится к семейным традициям?
+      1) совместный ужин по праздникам  2) решение примера  3) название столицы  4) вид облаков
+    expected_reject_reason: duplicate_phrasing
+    note: "Дословная копия эталона."
+  - text: |
+      Опишите все мировые религии и сравните их священные книги.
+    expected_reject_reason: bloom_drift
+    note: "Слишком объёмно для 4 класса."

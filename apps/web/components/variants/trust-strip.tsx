@@ -12,17 +12,18 @@ import {
 
 /**
  * Trust strip — methodology visible above the variant grid (REVIEW §6.2).
- * Gold-set line reflects the full CI gate (15 reference→variant pairs), not
+ * Gold-set line reflects the full CI gate (catalog coverage), not
  * how many recorded cassettes exist locally for replay.
  */
 
-/** Pairs in docs/goldset/ — same set `make goldset` runs on every PR. */
-const GOLDSET_TOTAL = 15;
+/** Pairs in docs/goldset/ — same set `make goldset` runs on every PR (coverage tier). */
+const GOLDSET_TOTAL = 47;
+const GOLDSET_SUBJECTS = 26;
 
 const GOLDSET_TOOLTIP =
-  "Перед каждым релизом CI прогоняет все 15 эталонных пар «задача → вариант» " +
-  "на живом GigaChat; порог прохождения — не менее 80%. Это полный эталонный набор, " +
-  "а не счётчик отдельных записей в dev-режиме.";
+  `Перед каждым релизом CI прогоняет ${GOLDSET_TOTAL} эталонных пар «задача → вариант» ` +
+  `по всем ${GOLDSET_SUBJECTS} предметам каталога на живом GigaChat; порог — не менее 80%. ` +
+  "Это полный эталонный набор, а не счётчик отдельных записей в dev-режиме.";
 
 interface Props {
   variantSet: Pick<
@@ -65,13 +66,13 @@ export function TrustStrip({ variantSet }: Props) {
       {showBeta ? (
         <Badge
           tone="warn"
-          title="Предмет вне demo math/english: качество вариантов в режиме бета, goldset по method_family."
+          title="Семья методики ещё не в validated_method_families (demo-grade policies); goldset по предмету всё равно в CI."
         >
           бета-предмет
         </Badge>
       ) : null}
       <Badge tone="neutral" title={GOLDSET_TOOLTIP}>
-        эталонный набор: {GOLDSET_TOTAL} задач (CI)
+        эталонный набор: {GOLDSET_TOTAL} задач · {GOLDSET_SUBJECTS} предметов (CI)
       </Badge>
       {fast ? (
         <Badge

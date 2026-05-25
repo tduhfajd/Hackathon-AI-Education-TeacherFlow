@@ -1,0 +1,31 @@
+id: nlr01-tale-choice
+subject: native_literary_reading
+level: "4"
+source: native-literary-reading-4
+original_task:
+  text: |
+    Это короткий устный народный рассказ с волшебными элементами. Как называется такой жанр?
+    1) сказка  2) задача  3) расписание  4) рецепт
+  expected_answer: "1"
+  expected_profile:
+    steps: 1
+    operations: ["жанр", "сказка"]
+    bloom_level: remember
+    lexical_complexity: A1
+    answer_form: выбор
+reference_variant:
+  text: |
+    Произведение с фразой «жили-были» и добрым концом — это прежде всего…
+    1) сказка  2) таблица умножения  3) погода  4) карта
+  expected_answer: "1"
+  why_accepted: "Тот же жанр (сказка), другая формулировка условия."
+rejection_cases:
+  - text: |
+      Это короткий устный народный рассказ с волшебными элементами. Как называется такой жанр?
+      1) сказка  2) задача  3) расписание  4) рецепт
+    expected_reject_reason: duplicate_phrasing
+    note: "Дословная копия эталона."
+  - text: |
+      Нарисуйте иллюстрацию к сказке и подпишите героев.
+    expected_reject_reason: bloom_drift
+    note: "Рисунок вместо жанра."

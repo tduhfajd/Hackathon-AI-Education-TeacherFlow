@@ -1,0 +1,31 @@
+id: wa01-season-choice
+subject: world_around
+level: "3"
+source: world-around-3
+original_task:
+  text: |
+    В какое время года чаще всего выпадает снег в средней полосе России?
+    1) зима  2) лето  3) весна  4) осень
+  expected_answer: "1"
+  expected_profile:
+    steps: 1
+    operations: ["времена года", "погода"]
+    bloom_level: remember
+    lexical_complexity: A1
+    answer_form: выбор
+reference_variant:
+  text: |
+    Когда обычно самые низкие температуры и метели?
+    1) зима  2) лето  3) июль  4) май
+  expected_answer: "1"
+  why_accepted: "Тот же вывод (зима), другая формулировка признаков."
+rejection_cases:
+  - text: |
+      В какое время года чаще всего выпадает снег в средней полосе России?
+      1) зима  2) лето  3) весна  4) осень
+    expected_reject_reason: duplicate_phrasing
+    note: "Дословная копия эталона."
+  - text: |
+      Объясните устройство внутренних органов человека.
+    expected_reject_reason: bloom_drift
+    note: "Биология вместо времени года."

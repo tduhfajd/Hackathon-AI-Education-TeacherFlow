@@ -16,7 +16,11 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from apps.api.pipeline.analyzer import analyze, get_fixture_task_text
+from apps.api.pipeline.analyzer import (
+    _strip_task_literal_numbers_from_invariants,
+    analyze,
+    get_fixture_task_text,
+)
 from apps.api.pipeline.profile_context import apply_task_subject_context
 from apps.api.pipeline.schemas import AnalyzerOutput
 from apps.api.subjects.pack import build_subject_pack_json
@@ -325,3 +329,28 @@ def test_analyze_gigachat_backend_calls_client_with_task_text(
     assert vars_["task_text"] == "2+2="
     assert "subject_pack" in vars_
     assert vars_["task_subject_hint"] == "не задан"
+
+
+@pytest.mark.fast
+def test_strip_task_literal_numbers_from_invariants_generalizes_digits() -> None:
+    profile = AnalyzerOutput(
+        subject="informatics",
+        steps=2,
+        operations=["алгоритм"],
+        bloom_level="apply",
+        lexical_complexity="A2",
+        answer_form="число",
+        invariants=[
+            "задано начальное нечётное число 7",
+            "описан простой алгоритм с ветвлением",
+            "целевой результат — получение числа 8",
+        ],
+    )
+    task = (
+        "Алгоритм: «Если число чётное — раздели на 2, иначе прибавь 1». "
+        "Начальное число 7. Сколько шагов нужно, чтобы получить 8?"
+    )
+    out = _strip_task_literal_numbers_from_invariants(profile, task_text=task)
+    assert "7" not in " ".join(out.invariants)
+    assert "8" not in " ".join(out.invariants)
+    assert any("алгоритм" in inv for inv in out.invariants)

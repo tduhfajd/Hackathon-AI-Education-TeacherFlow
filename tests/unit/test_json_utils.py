@@ -10,6 +10,7 @@ from apps.api.llm.json_utils import (
     close_truncated_json_object,
     extract_json_object,
     normalize_json_like,
+    repair_dangling_latex_commas,
     salvage_variants_array_json,
     salvage_verdicts_array_json,
 )
@@ -187,3 +188,31 @@ def test_salvage_verdicts_array_json_recovers_complete_objects() -> None:
 def test_extract_json_object_returns_from_first_brace_when_unclosed() -> None:
     raw = '{"variants": [{"idx": 0, "text": "x"'
     assert extract_json_object(raw).startswith('{"variants"')
+
+
+@pytest.mark.fast
+def test_repair_dangling_latex_commas_fixes_m03_style_glitch() -> None:
+    content = """```json
+{
+  "variants": [
+    {
+      "idx": 0,
+      "text": "Решите уравнение: $5x + 4 = 29$.$,
+      "answer": "5",
+      "profile": {"steps": 2, "operations": ["деление"], "bloom_level": "apply"}
+    }
+  ]
+}
+```"""
+    scrubbed = normalize_json_like(extract_json_object(content))
+    data = json.loads(scrubbed)
+    assert data["variants"][0]["answer"] == "5"
+    assert "29" in data["variants"][0]["text"]
+
+
+@pytest.mark.fast
+def test_repair_dangling_latex_commas_standalone() -> None:
+    broken = '"text": "Решите: $5x + 4 = 29$.$,\n      "answer": "5"'
+    fixed = repair_dangling_latex_commas(broken)
+    assert '$.$,' not in fixed
+    assert '29$",' in fixed

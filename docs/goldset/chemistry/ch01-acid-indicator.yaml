@@ -1,0 +1,31 @@
+id: ch01-acid-indicator
+subject: chemistry
+level: "8"
+source: chemistry-8-textbook
+original_task:
+  text: |
+    Какой индикатор чаще используют для определения кислой среды раствора?
+    1) лакмус  2) спирт  3) соль  4) вода
+  expected_answer: "1"
+  expected_profile:
+    steps: 1
+    operations: ["кислота", "индикатор"]
+    bloom_level: remember
+    lexical_complexity: A2
+    answer_form: выбор
+reference_variant:
+  text: |
+    Укажите индикатор, который обычно применяют для обнаружения кислой среды.
+    1) фенолфталеин (щёлочь)  2) лакмус  3) песок  4) кислород
+  expected_answer: "2"
+  why_accepted: "Тот же навык: выбор индикатора для кислой среды, другие отвлекающие варианты."
+rejection_cases:
+  - text: |
+      Какой индикатор чаще используют для определения кислой среды раствора?
+      1) лакмус  2) спирт  3) соль  4) вода
+    expected_reject_reason: duplicate_phrasing
+    note: "Дословная копия эталона."
+  - text: |
+      Рассчитайте массовую долю раствора HCl 10% в 200 мл воды.
+    expected_reject_reason: step_delta
+    note: "Расчёт вместо выбора факта."

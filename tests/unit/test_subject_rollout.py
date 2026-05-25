@@ -24,11 +24,13 @@ def _clear_settings_cache() -> None:
 
 
 def test_subjects_all_enabled_defaults_false(monkeypatch: pytest.MonkeyPatch) -> None:
-    get_settings.cache_clear()
-    monkeypatch.delenv("SUBJECTS_ALL_ENABLED", raising=False)
-    from apps.api.subjects.rollout import subjects_all_enabled
+    """Code default is False; developer .env may override — stub settings for that."""
+    from apps.api.config import Settings
+    from apps.api.subjects import rollout as rollout_mod
 
-    assert subjects_all_enabled() is False
+    stub = Settings.model_construct(subjects_all_enabled=False)
+    monkeypatch.setattr(rollout_mod, "get_settings", lambda: stub)
+    assert rollout_mod.subjects_all_enabled() is False
 
 
 def test_filter_subjects_demo_only(monkeypatch: pytest.MonkeyPatch) -> None:

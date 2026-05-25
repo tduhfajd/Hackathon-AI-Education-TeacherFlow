@@ -1,0 +1,31 @@
+id: sf01-greeting-choice
+subject: second_foreign_language
+level: "6"
+source: second-foreign-6
+original_task:
+  text: |
+    Choose the correct greeting for the morning.
+    1) Good morning  2) Good night  3) Goodbye  4) Thank you
+  expected_answer: "1"
+  expected_profile:
+    steps: 1
+    operations: ["лексика", "приветствие"]
+    bloom_level: remember
+    lexical_complexity: A2
+    answer_form: выбор
+reference_variant:
+  text: |
+    Pick the phrase you say when you meet someone at 9 a.m.
+    1) Good morning  2) See you tomorrow  3) Excuse me  4) How old are you?
+  expected_answer: "1"
+  why_accepted: "Тот же навык: выбор утреннего приветствия, другие дистракторы."
+rejection_cases:
+  - text: |
+      Choose the correct greeting for the morning.
+      1) Good morning  2) Good night  3) Goodbye  4) Thank you
+    expected_reject_reason: duplicate_phrasing
+    note: "Дословная копия эталона."
+  - text: |
+      Write a paragraph about your last holiday in the past tense.
+    expected_reject_reason: bloom_drift
+    note: "Сочинение вместо лексического выбора."
