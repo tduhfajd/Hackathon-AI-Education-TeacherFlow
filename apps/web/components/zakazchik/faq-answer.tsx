@@ -84,9 +84,7 @@ export function FaqAnswer({ answer }: FaqAnswerProps) {
         }
 
         if (lines.length === 1) {
-          return (
-            <p key={blockIndex}>{formatInline(lines[0])}</p>
-          );
+          return <p key={blockIndex}>{formatInline(lines[0])}</p>;
         }
 
         return (
