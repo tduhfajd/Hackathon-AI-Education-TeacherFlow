@@ -17,21 +17,26 @@ import sys
 import time
 from pathlib import Path
 
-import yaml
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
-GOLDSET_DIR = REPO_ROOT / "docs" / "goldset"
 
 
-def _entries(fixture_filter: str | None) -> list[tuple[str, Path, str]]:
+def _entries(fixture_filter: str | None, tier: str) -> list[tuple[str, Path, str]]:
+    if "apps" not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
+    from apps.api.eval.goldset_matrix import (
+        collect_goldset_entries,
+        filter_entries_by_tier,
+        resolve_tier,
+    )
+
+    entries = filter_entries_by_tier(
+        collect_goldset_entries(), resolve_tier(tier)
+    )
     out: list[tuple[str, Path, str]] = []
-    for subdir in ("math", "english"):
-        for path in sorted((GOLDSET_DIR / subdir).glob("*.yaml")):
-            data = yaml.safe_load(path.read_text(encoding="utf-8"))
-            fixture_id = data["id"].split("-", 1)[0]
-            if fixture_filter and fixture_id != fixture_filter:
-                continue
-            out.append((fixture_id, path, subdir))
+    for entry in entries:
+        if fixture_filter and entry.fixture_id != fixture_filter:
+            continue
+        out.append((entry.fixture_id, entry.path, entry.subject_dir))
     return out
 
 
@@ -55,10 +60,16 @@ def main() -> int:
         action="store_true",
         help="Print a markdown table (for slides)",
     )
+    parser.add_argument(
+        "--goldset-tier",
+        choices=("smoke", "coverage", "strict", "all"),
+        default=None,
+        help="Which goldset entries to run (default: GOLDSET_TIER or coverage)",
+    )
     args = parser.parse_args()
     quality_modes = args.modes if args.modes else [args.quality_mode]
 
-    if "apps" not in sys.path:
+    if str(REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(REPO_ROOT))
 
     from apps.api.llm.base import LLMError
@@ -73,7 +84,10 @@ def main() -> int:
     rows.append(header)
 
     for quality_mode in quality_modes:
-        for fixture_id, yaml_path, subject in _entries(args.fixture):
+        tier = args.goldset_tier or os.environ.get("GOLDSET_TIER", "coverage")
+        for fixture_id, yaml_path, subject in _entries(args.fixture, tier):
+            import yaml
+
             data = yaml.safe_load(yaml_path.read_text(encoding="utf-8"))
             task_text = data["original_task"]["text"].strip()
             expected_answer = str(data["original_task"]["expected_answer"])

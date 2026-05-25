@@ -46,3 +46,47 @@ def _default_llm_backend(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture
 def repo_root() -> Path:
     return REPO_ROOT
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--goldset-tier",
+        action="store",
+        default=None,
+        choices=("smoke", "coverage", "strict", "all"),
+        help="Goldset eval tier (default: GOLDSET_TIER env or coverage)",
+    )
+
+
+def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
+    if metafunc.definition.path.name != "goldset.py":
+        return
+    if "goldset_entry" not in metafunc.fixturenames:
+        return
+    from apps.api.eval.goldset_matrix import (
+        collect_goldset_entries,
+        filter_entries_by_tier,
+        resolve_tier,
+    )
+
+    tier = resolve_tier(metafunc.config.getoption("--goldset-tier", default=None))
+    entries = filter_entries_by_tier(collect_goldset_entries(), tier)
+    metafunc.parametrize(
+        "goldset_entry",
+        entries,
+        ids=[
+            f"{e.method_family}:{e.subject_dir}:{e.path.stem}" for e in entries
+        ],
+    )
+
+
+def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
+    if not any("tests/goldset.py::" in item.nodeid for item in session.items):
+        return
+    from apps.api.eval.goldset_matrix import resolve_tier
+    from tests.goldset_report import get_goldset_report
+
+    report = get_goldset_report()
+    report.tier = resolve_tier(session.config.getoption("--goldset-tier", default=None))
+    report.backend = os.environ.get("LLM_BACKEND", "fake")
+    report.print_summary()

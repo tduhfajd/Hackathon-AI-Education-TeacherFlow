@@ -31,6 +31,7 @@ Out-of-scope for MVP: 7+ класс math, B1+ English, physics, chemistry, histo
 ```
 docs/goldset/
 ├── README.md              ← this file
+├── matrix.yaml            ← eval tiers + blocking subject dirs (phase 7)
 ├── schema.md              ← YAML schema spec (single source of truth)
 ├── math/
 │   ├── m01-fractions-mult.yaml
@@ -40,6 +41,10 @@ docs/goldset/
     ├── e01-present-simple.yaml
     └── ... (5 total)
 ```
+
+Future subjects add a sibling directory (`docs/goldset/<subject_slug>/`). The gate
+walks every subdirectory; only `blocking_subject_dirs` in `matrix.yaml` fail CI today.
+Others are report-only until fixtures and cassettes exist.
 
 Filename convention: `{subject-prefix}{NN}-{slug}.yaml`. Prefix `m` for math, `e` for english. NN is zero-padded — gold-set order is stable across runs.
 
@@ -93,10 +98,20 @@ The `expected_profile` is what `AnalyzerJudge` MUST return when fed `original_ta
 
 A new reason = new column in the antipattern bench AND a new test case here. Don't add reasons opportunistically.
 
+## Eval tiers (phase 7)
+
+| Tier | Command | Scope |
+|---|---|---|
+| `smoke` | `GOLDSET_TIER=smoke pytest tests/goldset.py` | One fixture per `method_family` present |
+| `coverage` | default / `make goldset` (live) | All YAMLs under blocking dirs (`math`, `english`) |
+| `strict` | `GOLDSET_TIER=strict pytest tests/goldset.py` | Every subject directory |
+
+After the run, pytest prints a per-family table (pass / skip / report-only fail).
+
 ## Pass criteria (the pytest gate)
 
 ```python
-# tests/goldset.py — fails CI if either threshold breached.
+# tests/goldset.py — fails CI if either threshold breached (blocking subjects only).
 GOLDSET_PASS_THRESHOLD = 0.80   # ≥80% of reference_variants accepted by majority vote
 ANTIPATTERN_REJECT_THRESHOLD = 0.80  # ≥80% of rejection_cases vetoed by expected judge
 ```

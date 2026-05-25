@@ -16,15 +16,30 @@ work is done.
 from __future__ import annotations
 
 import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def main() -> int:
+    if str(REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
+    from apps.api.eval.goldset_matrix import collect_goldset_entries
+
+    entries = collect_goldset_entries()
+    by_dir: dict[str, int] = {}
+    for e in entries:
+        by_dir[e.subject_dir] = by_dir.get(e.subject_dir, 0) + 1
     print(
-        "regen_goldset.py: Day 0 stub. Implementation lands Day 1 alongside "
-        "real prompts and Pydantic schemas under apps/api/. "
-        "Run when prompts or policies change.",
+        "regen_goldset.py: Day 0 stub — cassette regeneration not implemented yet.",
         file=sys.stderr,
     )
+    print(
+        f"Discovered {len(entries)} goldset YAML(s) in {len(by_dir)} subject dir(s): "
+        + ", ".join(f"{k}={v}" for k, v in sorted(by_dir.items())),
+        file=sys.stderr,
+    )
+    print("Run when prompts or policies change (after implementation lands).", file=sys.stderr)
     return 1
 
 
