@@ -6,7 +6,10 @@ import { useParams } from "next/navigation";
 
 import { useAuthGuard } from "@/components/auth/use-auth-guard";
 import { HtmlContentView } from "@/components/tasks/html-content-view";
-import { worksheetDisplayHtml } from "@/lib/format-task-content";
+import {
+  variantBodyDisplayHtml,
+  worksheetDisplayHtml,
+} from "@/lib/format-task-content";
 import { JudgeBadges } from "@/components/variants/judge-badges";
 import { tasks as tasksApi, variantSets } from "@/lib/api-client";
 import { isFastQualityMode, variantSetQualityMode } from "@/lib/quality-mode";
@@ -89,7 +92,9 @@ export default function PresentModePage() {
                   Вариант {v.idx + 1}
                 </h3>
                 <div className="text-lg leading-relaxed">
-                  <HtmlContentView html={worksheetDisplayHtml(v.content)} />
+                  <HtmlContentView
+                    html={variantBodyDisplayHtml(v.content, v.content_html)}
+                  />
                 </div>
                 {v.judge_results_json ? (
                   <div className="mt-4 border-t pt-3">
