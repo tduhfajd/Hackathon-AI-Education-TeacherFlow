@@ -1,6 +1,6 @@
 ---
-version: "1.0"
-last_updated: "2026-05-22"
+version: "1.1"
+last_updated: "2026-05-25"
 target_subjects: ["math", "english"]
 description: "Batched StructuralJudge — all variants in one Lite call (plan P3-A)."
 ---
@@ -38,4 +38,6 @@ description: "Batched StructuralJudge — all variants in one Lite call (plan P3
 
 Правила те же, что у одиночного StructuralJudge: инвариант сохранён, если суть выполняется; `extras` — только структурные добавления, не смена чисел.
 
-Верни **только** валидный JSON, без markdown-обёрток.
+Поле `reasoning` в каждом вердикте — **не длиннее 120 символов**, одна строка.
+
+Верни **только** полный валидный JSON (все скобки и кавычки закрыты), без markdown и без текста после объекта.

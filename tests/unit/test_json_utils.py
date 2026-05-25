@@ -6,7 +6,11 @@ import json
 
 import pytest
 
-from apps.api.llm.json_utils import extract_json_object, normalize_json_like
+from apps.api.llm.json_utils import (
+    close_truncated_json_object,
+    extract_json_object,
+    normalize_json_like,
+)
 
 
 @pytest.mark.fast
@@ -106,6 +110,24 @@ def test_normalize_json_like_strips_line_comments() -> None:
     scrubbed = normalize_json_like(extract_json_object(content))
     data = json.loads(scrubbed)
     assert data["verdicts"][0]["delta_estimate"] == 0
+
+
+@pytest.mark.fast
+def test_close_truncated_json_object_closes_mid_reasoning_string() -> None:
+    truncated = """{
+  "pass": false,
+  "missing_invariants": [
+    "задание включает два типа вопросов",
+    "контекст бытового общения"
+  ],
+  "extras": [],
+  "score": 3,
+  "reasoning": "Один вопрос вместо двух, контекст академический"""
+    repaired = normalize_json_like(close_truncated_json_object(truncated))
+    data = json.loads(repaired)
+    assert data["pass"] is False
+    assert data["score"] == 3
+    assert "Один вопрос" in data["reasoning"]
 
 
 @pytest.mark.fast
