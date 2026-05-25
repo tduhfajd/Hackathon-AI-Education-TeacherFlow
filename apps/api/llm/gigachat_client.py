@@ -52,7 +52,11 @@ from pydantic import BaseModel, ValidationError
 from apps.api.config import get_settings
 from apps.api.llm.base import LLMError, render_messages
 from apps.api.llm.metrics import record_llm_call, record_llm_tokens
-from apps.api.llm.json_utils import extract_json_object, normalize_json_like
+from apps.api.llm.json_utils import (
+    close_truncated_json_object,
+    extract_json_object,
+    normalize_json_like,
+)
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -283,10 +287,16 @@ class GigaChatClient:
         try:
             return json.loads(scrubbed)
         except json.JSONDecodeError:
-            try:
-                return json.loads(extracted)
-            except json.JSONDecodeError as exc:
-                raise LLMError(f"GigaChat content is not valid JSON: {content[:500]}") from exc
+            for candidate in (
+                normalize_json_like(close_truncated_json_object(extracted)),
+                normalize_json_like(close_truncated_json_object(content)),
+                extracted,
+            ):
+                try:
+                    return json.loads(candidate)
+                except json.JSONDecodeError:
+                    continue
+            raise LLMError(f"GigaChat content is not valid JSON: {content[:500]}") from None
 
     def _post_chat_content(
         self,
@@ -303,9 +313,12 @@ class GigaChatClient:
         if request_id:
             headers["X-Request-ID"] = request_id
 
+        settings = get_settings()
+        max_tokens = max(256, settings.gigachat_max_tokens)
         payload: dict[str, Any] = {
             "model": self.model,
             "messages": messages,
+            "max_tokens": max_tokens,
         }
         if self.async_mode:
             payload["x-async"] = True

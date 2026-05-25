@@ -114,6 +114,48 @@ def extract_json_object(content: str) -> str:
     return s
 
 
+def close_truncated_json_object(content: str) -> str:
+    """Close a JSON object the model cut off mid-string or mid-brace.
+
+    GigaChat sometimes exhausts the completion budget inside ``reasoning``,
+    leaving valid-looking keys but no closing quote/brackets. Closing the
+    open string and any unclosed ``{``/``[`` lets ``json.loads`` succeed so
+    the pipeline can treat the verdict as ``pass: false`` and run repair
+    instead of failing the whole job.
+    """
+    s = strip_markdown_json_fence(content)
+    start = s.find("{")
+    if start == -1:
+        return s
+    body = s[start:]
+    in_string = False
+    escape = False
+    stack: list[str] = []
+    for c in body:
+        if escape:
+            escape = False
+            continue
+        if c == "\\" and in_string:
+            escape = True
+            continue
+        if c == '"':
+            in_string = not in_string
+            continue
+        if in_string:
+            continue
+        if c == "{":
+            stack.append("}")
+        elif c == "[":
+            stack.append("]")
+        elif c in "}]" and stack and c == stack[-1]:
+            stack.pop()
+    out = body
+    if in_string:
+        out += '"'
+    out += "".join(reversed(stack))
+    return out
+
+
 def strip_trailing_commas(s: str) -> str:
     """Remove `,` immediately before `}` or `]`, ignoring string contents."""
     out: list[str] = []
