@@ -1,5 +1,5 @@
 ---
-version: "1.10"
+version: "1.11"
 last_updated: "2026-05-25"
 target_subjects: ["math", "english"]
 description: "Generator prompt — N variants, per-variant profiles, locked fragments, number range."
@@ -49,6 +49,7 @@ description: "Generator prompt — N variants, per-variant profiles, locked frag
 
 2. **Формулы в тексте (обязательно для math):**
    - Каждое уравнение и формула — только в LaTeX-обёртках: `$x^2 + 5x - 14 = 0$` (в строке) или `$$D = b^2 - 4ac$$` (отдельной строкой).
+   - В JSON **экранируй обратный слэш**: дробь пиши как `$\\frac{4x+7}{2}$` (два слэша в JSON → один в тексте). **Запрещено** `\frac` с одним слэшем — JSON сломает команду.
    - **Запрещено** писать `x^2 - 3x + 1 = 0` без `$...$` — так печать и экран не отрисуют формулы.
    - Если в **эталоне** формулы уже в `$...$` / `$$...$$`, **все** варианты используют тот же стиль (не упрощай до «голого» текста).
    - Не используй Unicode-дроби вместо LaTeX, если нужна печать в PDF.

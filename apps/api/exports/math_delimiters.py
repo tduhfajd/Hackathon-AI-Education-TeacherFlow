@@ -29,12 +29,48 @@ def _wrap_inline(match: re.Match[str]) -> str:
     return f"${body}$"
 
 
+# JSON treats \f \t \b \n … as control chars — GigaChat often emits "\frac" unescaped.
+_JSON_LATEX_REPAIRS: tuple[tuple[str, str], ...] = (
+    ("\x0crac", r"\frac"),
+    ("\x09imes", r"\times"),
+    ("\x09heta", r"\theta"),
+    ("\x09ext{", r"\text{"),
+    ("\x08eta", r"\beta"),
+    ("\x08egin{", r"\begin"),
+    ("\x0aeq", r"\neq"),
+)
+
+# Bare \frac{…}{…} / \times (not already inside $…$).
+_BARE_LATEX_INLINE = re.compile(
+    r"(?<!\$)"
+    r"(\\(?:frac|dfrac|tfrac)\{[^{}]+\}\{[^{}]+\}|\\(?:times|cdot|div|pm|mp|leq|geq|neq))"
+    r"(?!\$)",
+)
+
+
+def repair_json_latex_escapes(text: str) -> str:
+    """Restore LaTeX commands broken by JSON \\f, \\t, \\n escapes in LLM output."""
+    if not text:
+        return text
+    out = text
+    for broken, fixed in _JSON_LATEX_REPAIRS:
+        out = out.replace(broken, fixed)
+    return out
+
+
+def wrap_bare_latex_expressions(text: str) -> str:
+    """Wrap un-delimited \\frac{…}{…} and similar in $…$ for KaTeX."""
+    return _BARE_LATEX_INLINE.sub(lambda m: f"${m.group(1)}$", text)
+
+
 def normalize_caret_math_delimiters(text: str) -> str:
     """Turn bare x^2 … = 0 into $...$ so UI/PDF KaTeX can render."""
     if not text.strip():
         return text
-    out = _POLY_EQ_RE.sub(_wrap_inline, text)
+    out = repair_json_latex_escapes(text)
+    out = _POLY_EQ_RE.sub(_wrap_inline, out)
     out = _DISCRIMINANT_RE.sub(_wrap_inline, out)
+    out = wrap_bare_latex_expressions(out)
     return out
 
 
