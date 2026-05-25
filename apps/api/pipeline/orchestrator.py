@@ -156,7 +156,11 @@ def run_pipeline(
 
     while True:
         _step("judge")
-        policy_doc = policy_document_for_subject(profile.subject)
+        policy_doc = policy_document_for_subject(
+            profile.subject,
+            course_slug=profile.course_slug,
+            method_family=profile.method_family,
+        )
         if structural_results is None:
             structural_results, difficulty_results, semantic_result, _gates, judge_sources = (
                 run_judges(
@@ -414,7 +418,11 @@ def run_single_regenerate(
         fixture_id=fixture_id,
         variant_idx=target_idx,
         request_id=request_id,
-        policy=resolve_policy_for_subject(profile.subject),
+        policy=resolve_policy_for_subject(
+            profile.subject,
+            course_slug=profile.course_slug,
+            method_family=profile.method_family,
+        ),
     )
     sem = semantic_judge(
         reference_text=task_text,
@@ -435,7 +443,11 @@ def run_single_regenerate(
     distance = compute_profile_distance(
         reference=profile,
         variant=variant_profile,
-        policy=policy_document_for_subject(profile.subject),
+        policy=policy_document_for_subject(
+            profile.subject,
+            course_slug=profile.course_slug,
+            method_family=profile.method_family,
+        ),
         reference_text=task_text,
     )
     decision = apply_profile_distance_gate(

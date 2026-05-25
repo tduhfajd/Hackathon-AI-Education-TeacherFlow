@@ -280,7 +280,11 @@ async def _persist_success(
     """
     all_accepted = all(d.decision in ("keep", "warn") for d in result.decisions)
     set_status = "ok" if all_accepted else "partial"
-    policy = resolve_policy_for_subject(result.profile.subject)
+    policy = resolve_policy_for_subject(
+        result.profile.subject,
+        course_slug=result.profile.course_slug,
+        method_family=result.profile.method_family,
+    )
 
     await session.execute(
         update(VariantSet)

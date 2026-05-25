@@ -1,13 +1,15 @@
 """Load and resolve versioned difficulty policies from YAML on disk.
 
-Policies are the source of truth in git (`apps/api/policies/*.yaml`).
-`variant_sets.policy_name` + `policy_version` record which policy ran for
-a generation — see docs/difficulty-methodology.md §5 and CLAUDE.md §3.
+Policies live under ``apps/api/policies/`` (root, ``families/``, optional ``subjects/``).
+``variant_sets.policy_name`` + ``policy_version`` record which policy ran.
 
-Selection (§5.2):
-  - analyzer/profile subject `math` → math.yaml (extends _base)
-  - `english` → english.yaml
-  - `unknown` or any other task subject → _base.yaml
+Selection order (plan §6 / phase 5):
+
+  1. ``subjects/{slug}__{course}.yaml`` when course_slug is set
+  2. ``subjects/{slug}.yaml`` when present
+  3. legacy demo ``math`` / ``english`` at repo root
+  4. ``families/{method_family}.yaml`` from catalog or profile
+  5. ``_base.yaml``
 """
 
 from __future__ import annotations
@@ -19,19 +21,28 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, Field
 
+from apps.api.subjects.loader import get_subject, resolve_subject_slug
+
 POLICIES_DIR = Path(__file__).resolve().parent
 
-# File stems (not policy_name) — `_base.yaml` is the subject-agnostic default.
-_POLICY_FILES = ("_base", "math", "english")
+_ROOT_STEMS = ("_base", "math", "english")
+_DEFAULT_STRICT_AXES = frozenset({
+    "bloom_level",
+    "answer_form",
+    "numeric_range_class",
+    "solution_uniqueness",
+    "cefr_level",
+})
 
 
 class PolicyDocument(BaseModel):
-    """Parsed policy YAML after optional `extends` merge."""
+    """Parsed policy YAML after optional ``extends`` merge."""
 
     policy_name: str = Field(min_length=1, max_length=50)
     policy_version: str = Field(min_length=1, max_length=20)
     description: str = ""
     extends: str | None = None
+    strict_axes: list[str] = Field(default_factory=list)
     thresholds: dict[str, Any] = Field(default_factory=dict)
     verdict_rules: dict[str, str] = Field(default_factory=dict)
     repair_policy: dict[str, Any] = Field(default_factory=dict)
@@ -44,6 +55,42 @@ class PolicyRef:
 
     policy_name: str
     policy_version: str
+
+
+def strict_axes_for_policy(doc: PolicyDocument) -> frozenset[str]:
+    """Strict axes from policy YAML; fallback to methodology defaults."""
+    if doc.strict_axes:
+        return frozenset(doc.strict_axes)
+    raw = doc.extras.get("strict_axes")
+    if isinstance(raw, list) and raw:
+        return frozenset(str(x) for x in raw)
+    return _DEFAULT_STRICT_AXES
+
+
+def _policy_path(stem: str) -> Path:
+    return POLICIES_DIR / f"{stem}.yaml"
+
+
+def _stem_exists(stem: str) -> bool:
+    return _policy_path(stem).is_file()
+
+
+def discover_policy_stems() -> list[str]:
+    """All loadable policy file stems (for validation and tests)."""
+    stems: list[str] = list(_ROOT_STEMS)
+    for subdir in ("families", "subjects"):
+        folder = POLICIES_DIR / subdir
+        if not folder.is_dir():
+            continue
+        for path in sorted(folder.glob("*.yaml")):
+            stems.append(f"{subdir}/{path.stem}")
+    return stems
+
+
+def _policy_name_from_stem(stem: str) -> str:
+    if stem == "_base":
+        return "base"
+    return stem.split("/")[-1]
 
 
 def _deep_merge_dict(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
@@ -61,7 +108,7 @@ def _deep_merge_dict(base: dict[str, Any], override: dict[str, Any]) -> dict[str
 
 
 def _load_yaml_raw(stem: str) -> dict[str, Any]:
-    path = POLICIES_DIR / f"{stem}.yaml"
+    path = _policy_path(stem)
     if not path.is_file():
         raise FileNotFoundError(f"policy file not found: {path}")
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -71,7 +118,7 @@ def _load_yaml_raw(stem: str) -> dict[str, Any]:
 
 
 def load_policy_document(stem: str, *, _stack: frozenset[str] | None = None) -> PolicyDocument:
-    """Load a policy by file stem (`_base`, `math`, `english`) with extends merge."""
+    """Load a policy by file stem with ``extends`` merge."""
     stack = _stack or frozenset()
     if stem in stack:
         raise ValueError(f"policy extends cycle: {' -> '.join((*stack, stem))}")
@@ -83,16 +130,22 @@ def load_policy_document(stem: str, *, _stack: frozenset[str] | None = None) -> 
         parent = load_policy_document(parent_stem, _stack=stack | {stem})
         merged_thresholds = _deep_merge_dict(parent.thresholds, raw.get("thresholds") or {})
         merged_extras = _deep_merge_dict(parent.extras, raw.get("extras") or {})
+        strict_axes = raw.get("strict_axes") or parent.strict_axes
         raw = {
             **parent.model_dump(),
-            **{k: v for k, v in raw.items() if k not in ("extends", "thresholds", "extras")},
+            **{
+                k: v
+                for k, v in raw.items()
+                if k not in ("extends", "thresholds", "extras", "strict_axes")
+            },
             "thresholds": merged_thresholds,
             "extras": merged_extras,
+            "strict_axes": strict_axes,
         }
         raw.pop("extends", None)
 
     doc = PolicyDocument.model_validate(raw)
-    expected_name = "base" if stem == "_base" else stem
+    expected_name = _policy_name_from_stem(stem)
     if doc.policy_name != expected_name:
         raise ValueError(
             f"{stem}.yaml policy_name must be {expected_name!r}, got {doc.policy_name!r}"
@@ -100,22 +153,54 @@ def load_policy_document(stem: str, *, _stack: frozenset[str] | None = None) -> 
     return doc
 
 
-def resolve_policy_for_subject(subject: str) -> PolicyRef:
-    """Pick the policy file for an analyzer/task subject string."""
-    normalized = (subject or "").strip().lower()
-    if normalized == "math":
-        stem = "math"
-    elif normalized == "english":
-        stem = "english"
-    else:
-        stem = "_base"
+def resolve_policy_stem(
+    subject: str,
+    *,
+    course_slug: str | None = None,
+    method_family: str | None = None,
+) -> str:
+    """Return the YAML stem to load for a task/analyzer subject."""
+    slug = resolve_subject_slug(subject) if subject else None
+    entry = get_subject(slug) if slug else None
+    family = method_family or (entry.method_family if entry else None)
+
+    if slug and course_slug:
+        course = course_slug.strip().lower()
+        for candidate in (f"subjects/{slug}__{course}", f"subjects/{slug}_{course}"):
+            if _stem_exists(candidate):
+                return candidate
+
+    if slug and _stem_exists(f"subjects/{slug}"):
+        return f"subjects/{slug}"
+
+    if slug in ("math", "english"):
+        return slug
+
+    if family and _stem_exists(f"families/{family}"):
+        return f"families/{family}"
+
+    return "_base"
+
+
+def resolve_policy_for_subject(
+    subject: str,
+    *,
+    course_slug: str | None = None,
+    method_family: str | None = None,
+) -> PolicyRef:
+    """Pick the policy file for a task/analyzer subject string."""
+    stem = resolve_policy_stem(
+        subject,
+        course_slug=course_slug,
+        method_family=method_family,
+    )
     doc = load_policy_document(stem)
     return PolicyRef(policy_name=doc.policy_name, policy_version=doc.policy_version)
 
 
 def validate_all_policies() -> list[PolicyDocument]:
-    """Load every known policy file; used by seed entrypoint and unit tests."""
-    return [load_policy_document(stem) for stem in _POLICY_FILES]
+    """Load every discovered policy file; used by seed entrypoint and unit tests."""
+    return [load_policy_document(stem) for stem in discover_policy_stems()]
 
 
 def _stem_for_policy_name(policy_name: str) -> str:
@@ -123,6 +208,10 @@ def _stem_for_policy_name(policy_name: str) -> str:
         return "_base"
     if policy_name in ("math", "english"):
         return policy_name
+    if _stem_exists(f"families/{policy_name}"):
+        return f"families/{policy_name}"
+    if _stem_exists(f"subjects/{policy_name}"):
+        return f"subjects/{policy_name}"
     return "_base"
 
 

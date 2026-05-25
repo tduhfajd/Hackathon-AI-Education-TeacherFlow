@@ -19,7 +19,13 @@ from typing import Any, Literal
 
 from apps.api.config import get_settings
 from apps.api.llm.base import LLMError
-from apps.api.policies.loader import PolicyDocument, load_policy_document, resolve_policy_for_subject
+from apps.api.policies.loader import (
+    PolicyDocument,
+    load_policy_document,
+    resolve_policy_for_subject,
+    resolve_policy_stem,
+    strict_axes_for_policy,
+)
 import os
 
 from apps.api.pipeline.analyzer import analyze
@@ -42,15 +48,6 @@ _BLOOM_RANK: dict[str, int] = {
     "create": 6,
 }
 _CEFR_RANK: dict[str, int] = {"A1": 0, "A2": 1, "B1": 2, "B2": 3, "C1": 4}
-
-# Methodology §3 / policy verdict_rules — equality axes are hard fails.
-_STRICT_AXIS_NAMES = frozenset({
-    "bloom_level",
-    "answer_form",
-    "numeric_range_class",
-    "solution_uniqueness",
-    "cefr_level",
-})
 
 # Nested lexical thresholds in YAML apply to text metrics we do not extract yet;
 # proxy with the analyzer's CEFR lexical_complexity enum (goldset: lexical_jump).
@@ -222,9 +219,17 @@ def analyze_variant_profiles(
     return profiles
 
 
-def policy_document_for_subject(subject: str) -> PolicyDocument:
-    ref = resolve_policy_for_subject(subject)
-    stem = "_base" if ref.policy_name == "base" else ref.policy_name
+def policy_document_for_subject(
+    subject: str,
+    *,
+    course_slug: str | None = None,
+    method_family: str | None = None,
+) -> PolicyDocument:
+    stem = resolve_policy_stem(
+        subject,
+        course_slug=course_slug,
+        method_family=method_family,
+    )
     return load_policy_document(stem)
 
 
@@ -236,18 +241,27 @@ def compute_profile_distance(
     reference_text: str | None = None,
 ) -> ProfileDistanceResult:
     """Compare two profiles using merged policy thresholds."""
-    doc = policy or policy_document_for_subject(reference.subject)
+    doc = policy or policy_document_for_subject(
+        reference.subject,
+        course_slug=reference.course_slug,
+        method_family=reference.method_family,
+    )
+    strict_axes = strict_axes_for_policy(doc)
     exceedances: list[AxisExceedance] = []
 
     thresholds = doc.thresholds
     exceedances.extend(_check_steps(reference, variant, thresholds.get("steps")))
     if not (reference_text and is_multi_item_worksheet(reference_text)):
         exceedances.extend(_check_operations(reference, variant, thresholds.get("operations")))
-    exceedances.extend(_check_bloom(reference, variant, thresholds.get("bloom_level")))
-    exceedances.extend(_check_answer_form(reference, variant, thresholds.get("answer_form")))
+    exceedances.extend(
+        _check_bloom(reference, variant, thresholds.get("bloom_level"), strict_axes)
+    )
+    exceedances.extend(
+        _check_answer_form(reference, variant, thresholds.get("answer_form"), strict_axes)
+    )
     exceedances.extend(_check_lexical_cefr(reference, variant, thresholds.get("lexical_complexity")))
-    exceedances.extend(_check_math_fields(reference, variant, thresholds))
-    exceedances.extend(_check_english_fields(reference, variant, thresholds))
+    exceedances.extend(_check_math_fields(reference, variant, thresholds, strict_axes))
+    exceedances.extend(_check_english_fields(reference, variant, thresholds, strict_axes))
 
     if not exceedances:
         return ProfileDistanceResult(verdict="pass", exceedances=())
@@ -361,7 +375,10 @@ def _check_operations(
 
 
 def _check_bloom(
-    reference: AnalyzerOutput, variant: AnalyzerOutput, spec: Any
+    reference: AnalyzerOutput,
+    variant: AnalyzerOutput,
+    spec: Any,
+    strict_axes: frozenset[str],
 ) -> list[AxisExceedance]:
     if not spec:
         return []
@@ -376,13 +393,16 @@ def _check_bloom(
                 ref=reference.bloom_level,
                 var=variant.bloom_level,
             ),
-            is_strict=True,
+            is_strict="bloom_level" in strict_axes,
         )
     ]
 
 
 def _check_answer_form(
-    reference: AnalyzerOutput, variant: AnalyzerOutput, spec: Any
+    reference: AnalyzerOutput,
+    variant: AnalyzerOutput,
+    spec: Any,
+    strict_axes: frozenset[str],
 ) -> list[AxisExceedance]:
     if not spec:
         return []
@@ -395,7 +415,7 @@ def _check_answer_form(
                 ref=reference.answer_form,
                 var=variant.answer_form,
             ),
-            is_strict=True,
+            is_strict="answer_form" in strict_axes,
         )
     ]
 
@@ -422,7 +442,10 @@ def _check_lexical_cefr(
 
 
 def _check_math_fields(
-    reference: AnalyzerOutput, variant: AnalyzerOutput, thresholds: dict[str, Any]
+    reference: AnalyzerOutput,
+    variant: AnalyzerOutput,
+    thresholds: dict[str, Any],
+    strict_axes: frozenset[str],
 ) -> list[AxisExceedance]:
     out: list[AxisExceedance] = []
     for field in ("numeric_range_class", "solution_uniqueness"):
@@ -442,14 +465,17 @@ def _check_math_fields(
                         ref=str(ref_val),
                         var=str(var_val),
                     ),
-                    is_strict=field in _STRICT_AXIS_NAMES,
+                    is_strict=field in strict_axes,
                 )
             )
     return out
 
 
 def _check_english_fields(
-    reference: AnalyzerOutput, variant: AnalyzerOutput, thresholds: dict[str, Any]
+    reference: AnalyzerOutput,
+    variant: AnalyzerOutput,
+    thresholds: dict[str, Any],
+    strict_axes: frozenset[str],
 ) -> list[AxisExceedance]:
     out: list[AxisExceedance] = []
     if reference.subject != "english":
@@ -465,7 +491,7 @@ def _check_english_fields(
                         ref=reference.cefr_level,
                         var=variant.cefr_level,
                     ),
-                    is_strict=True,
+                    is_strict="cefr_level" in strict_axes,
                 )
             )
 
@@ -479,7 +505,7 @@ def _check_english_fields(
                 AxisExceedance(
                     axis="grammar_targets",
                     detail=tr.grammar_extra_exceedance(extra=extra),
-                    is_strict=True,
+                    is_strict="grammar_targets" in strict_axes,
                 )
             )
         elif ref_set != var_set:
@@ -489,7 +515,7 @@ def _check_english_fields(
                     AxisExceedance(
                         axis="grammar_targets",
                         detail=tr.grammar_drift_exceedance(sym=sym),
-                        is_strict=True,
+                        is_strict="grammar_targets" in strict_axes,
                     )
                 )
     return out

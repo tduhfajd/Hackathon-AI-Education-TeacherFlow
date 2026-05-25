@@ -1,0 +1,7 @@
+policy_name: generic
+policy_version: "1.0"
+extends: _base
+description: Прочие предметы без отдельной family-политики
+strict_axes:
+  - bloom_level
+  - answer_form

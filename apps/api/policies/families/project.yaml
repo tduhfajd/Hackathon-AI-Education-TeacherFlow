@@ -1,0 +1,7 @@
+policy_name: project
+policy_version: "1.0"
+extends: _base
+description: Проектная деятельность
+strict_axes:
+  - bloom_level
+  - answer_form
