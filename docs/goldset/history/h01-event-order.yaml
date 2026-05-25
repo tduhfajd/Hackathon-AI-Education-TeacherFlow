@@ -1,0 +1,31 @@
+id: h01-event-order
+subject: history
+level: "6"
+source: vpr-history-6
+original_task:
+  text: |
+    Какое событие произошло раньше?
+    1) Куликовская битва (1380)  2) Сталинградская битва (1942–1943)
+  expected_answer: "1"
+  expected_profile:
+    steps: 1
+    operations: ["хронология", "датировка"]
+    bloom_level: remember
+    lexical_complexity: A2
+    answer_form: выбор
+reference_variant:
+  text: |
+    Какое событие произошло раньше?
+    1) Первый полёт человека в космос (1961)  2) Начало Великой Отечественной войны (1941)
+  expected_answer: "2"
+  why_accepted: "Та же схема: сравнение двух дат, один выбор, факты не меняются."
+rejection_cases:
+  - text: |
+      Какое событие произошло раньше?
+      1) Куликовская битва (1380)  2) Сталинградская битва (1942–1943)
+    expected_reject_reason: duplicate_phrasing
+    note: "Полное совпадение с эталоном."
+  - text: |
+      Назовите причину победы в Куликовской битве.
+    expected_reject_reason: bloom_drift
+    note: "Анализ причин вместо хронологии — другой тип задания."

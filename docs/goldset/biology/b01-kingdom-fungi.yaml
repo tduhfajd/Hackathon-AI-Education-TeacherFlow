@@ -1,0 +1,31 @@
+id: b01-kingdom-fungi
+subject: biology
+level: "6"
+source: biology-6-textbook
+original_task:
+  text: |
+    К какой группе живых организмов относится шампиньон?
+    1) Растения  2) Животные  3) Грибы  4) Бактерии
+  expected_answer: "3"
+  expected_profile:
+    steps: 1
+    operations: ["классификация", "царство"]
+    bloom_level: remember
+    lexical_complexity: A2
+    answer_form: выбор
+reference_variant:
+  text: |
+    К какой группе живых организмов относится дрожжевой грибок?
+    1) Растения  2) Животные  3) Грибы  4) Бактерии
+  expected_answer: "3"
+  why_accepted: "Тот же навык: отнести организм к царству грибов, выбор из четырёх."
+rejection_cases:
+  - text: |
+      К какой группе живых организмов относится шампиньон?
+      1) Растения  2) Животные  3) Грибы  4) Бактерии
+    expected_reject_reason: duplicate_phrasing
+    note: "Дословная копия эталона."
+  - text: |
+      Какие органеллы есть в клетке шампиньона? Перечислите не менее пяти.
+    expected_reject_reason: step_delta
+    note: "Сложное задание на строение клетки — больше шагов и осей."

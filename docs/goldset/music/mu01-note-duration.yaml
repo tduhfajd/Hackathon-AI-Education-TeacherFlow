@@ -1,0 +1,28 @@
+id: mu01-note-duration
+subject: music
+level: "5-6"
+source: music-5
+original_task:
+  text: |
+    Сколько четвертных нот укладывается в одну целую ноту?
+  expected_answer: "4"
+  expected_profile:
+    steps: 1
+    operations: ["ритм", "длительность"]
+    bloom_level: remember
+    lexical_complexity: A2
+    answer_form: число
+reference_variant:
+  text: |
+    Сколько восьмых нот укладывается в одну четвертную ноту?
+  expected_answer: "2"
+  why_accepted: "Тот же тип: соотношение длительностей, один шаг, числовой ответ."
+rejection_cases:
+  - text: |
+      Сколько четвертных нот укладывается в одну целую ноту?
+    expected_reject_reason: duplicate_phrasing
+    note: "Дословная копия эталона."
+  - text: |
+      Назовите композитора балета «Лебединое озеро».
+    expected_reject_reason: bloom_drift
+    note: "Факт из истории музыки вместо ритма."

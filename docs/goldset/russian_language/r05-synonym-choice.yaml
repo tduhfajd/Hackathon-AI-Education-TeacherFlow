@@ -1,0 +1,32 @@
+id: r05-synonym-choice
+subject: russian_language
+level: "5-6"
+source: vpr-russian-5
+original_task:
+  text: |
+    Укажите синоним к слову «быстрый».
+    1) медленный  2) скорый  3) тяжёлый  4) длинный
+  expected_answer: "2"
+  expected_profile:
+    steps: 1
+    operations: ["лексика", "синоним"]
+    bloom_level: understand
+    lexical_complexity: A2
+    answer_form: выбор
+reference_variant:
+  text: |
+    Укажите синоним к слову «храбрый».
+    1) трусливый  2) смелый  3) слабый  4) тихий
+  expected_answer: "2"
+  why_accepted: "Тот же тип задания: выбор синонима из четырёх вариантов."
+rejection_cases:
+  - text: |
+      Укажите антоним к слову «быстрый».
+      1) медленный  2) скорый  3) тяжёлый  4) длинный
+    expected_reject_reason: bloom_drift
+    note: "Антоним вместо синонима — другой языковой навык."
+  - text: |
+      Укажите синоним к слову «быстрый».
+      1) медленный  2) скорый  3) тяжёлый  4) длинный
+    expected_reject_reason: duplicate_phrasing
+    note: "Полное совпадение с эталоном."

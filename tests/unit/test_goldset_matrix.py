@@ -18,7 +18,7 @@ def test_collect_includes_math_and_english_dirs() -> None:
     dirs = {e.subject_dir for e in entries}
     assert "math" in dirs
     assert "english" in dirs
-    assert len(entries) >= 15
+    assert len(entries) >= 26
 
 
 def test_smoke_tier_one_per_method_family() -> None:
@@ -26,9 +26,22 @@ def test_smoke_tier_one_per_method_family() -> None:
     smoke = filter_entries_by_tier(all_entries, "smoke")
     families = {e.method_family for e in smoke}
     assert len(smoke) == len(families)
-    assert "math" in families
-    assert "language_foreign" in families
-    assert "language_native" in families
+    expected = {
+        "math",
+        "language_foreign",
+        "language_native",
+        "literature",
+        "social_science",
+        "natural_science",
+        "informatics",
+        "arts",
+        "technology",
+        "physical_education",
+        "safety",
+        "project",
+        "generic",
+    }
+    assert families == expected
 
 
 def test_coverage_tier_only_blocking_dirs() -> None:
@@ -65,6 +78,6 @@ def test_russian_language_dir_discovered() -> None:
     entries = [
         e for e in collect_goldset_entries() if e.subject_dir == "russian_language"
     ]
-    assert len(entries) == 2
+    assert len(entries) == 5
     assert all(e.yaml_subject == "russian_language" for e in entries)
     assert all(e.method_family == "language_native" for e in entries)

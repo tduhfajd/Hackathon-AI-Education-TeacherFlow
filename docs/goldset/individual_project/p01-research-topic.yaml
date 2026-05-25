@@ -1,0 +1,31 @@
+id: p01-research-topic
+subject: individual_project
+level: "10"
+source: project-10
+original_task:
+  text: |
+    Сформулируйте тему индивидуального проекта: изучить влияние режима сна
+    на успеваемость учащихся 9–10 классов в нашей школе.
+  expected_answer: "влияние режима сна на успеваемость"
+  expected_profile:
+    steps: 1
+    operations: ["формулировка", "тема"]
+    bloom_level: understand
+    lexical_complexity: B1
+    answer_form: открытый
+reference_variant:
+  text: |
+    Сформулируйте тему индивидуального проекта: исследовать, как частота чтения
+    влияет на словарный запас учащихся 8 класса.
+  expected_answer: "влияние чтения на словарный запас"
+  why_accepted: "Тот же тип: сузить общую идею до исследуемой темы, один шаг."
+rejection_cases:
+  - text: |
+      Сформулируйте тему индивидуального проекта: изучить влияние режима сна
+      на успеваемость учащихся 9–10 классов в нашей школе.
+    expected_reject_reason: duplicate_phrasing
+    note: "Дословная копия эталона."
+  - text: |
+      Напишите готовый реферат на 40 страниц по биологии без источников.
+    expected_reject_reason: step_delta
+    note: "Готовый продукт вместо формулировки темы — другой объём работы."
