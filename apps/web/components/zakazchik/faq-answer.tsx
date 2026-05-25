@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 const NUMBERED_LINE = /^\d+\.\s+/;
 const BULLET_LINE = /^[-•*]\s+/;
+const H3_LINE = /^###\s+(.+)$/;
 const BOLD_SEGMENT = /(\*\*[^*]+\*\*)/g;
 const MARKDOWN_LINK = /\[([^\]]+)\]\(([^)]+)\)/g;
 const BARE_URL = /(https?:\/\/[^\s)]+)/g;
@@ -16,6 +17,42 @@ function splitLines(block: string): string[] {
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
+}
+
+function isTableRow(line: string): boolean {
+  const t = line.trim();
+  return t.startsWith("|") && t.endsWith("|");
+}
+
+function parseTableRow(line: string): string[] {
+  return line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((cell) => cell.trim());
+}
+
+function isSeparatorRow(line: string): boolean {
+  const cells = parseTableRow(line);
+  return cells.length > 0 && cells.every((c) => /^:?-{3,}:?$/.test(c));
+}
+
+type ParsedTable = {
+  header: string[];
+  rows: string[][];
+};
+
+function parseMarkdownTable(lines: string[]): ParsedTable | null {
+  if (lines.length < 2 || !lines.every(isTableRow)) {
+    return null;
+  }
+
+  const parsed = lines.map(parseTableRow);
+  if (lines.length >= 2 && isSeparatorRow(lines[1])) {
+    return { header: parsed[0], rows: parsed.slice(2) };
+  }
+  return { header: [], rows: parsed };
 }
 
 function isInternalPath(href: string): boolean {
@@ -88,7 +125,7 @@ function formatTextWithLinks(text: string, keyPrefix: string): ReactNode[] {
         <a
           key={k}
           href={href}
-          className="font-medium text-primary underline hover:no-underline break-all"
+          className="break-all font-medium text-primary underline hover:no-underline"
           target="_blank"
           rel="noopener noreferrer"
         >
@@ -111,11 +148,187 @@ function formatInline(text: string, keyPrefix = "inline"): ReactNode {
   return <>{parts}</>;
 }
 
+function MarkdownTable({
+  table,
+  keyPrefix,
+}: {
+  table: ParsedTable;
+  keyPrefix: string;
+}) {
+  const colCount = Math.max(
+    table.header.length,
+    ...table.rows.map((r) => r.length),
+    1,
+  );
+
+  return (
+    <div className="my-4 overflow-x-auto rounded-lg border border-border">
+      <table className="w-full min-w-[20rem] border-collapse text-sm">
+        {table.header.length > 0 ? (
+          <thead>
+            <tr className="border-b border-border bg-muted/40">
+              {table.header.map((cell, ci) => (
+                <th
+                  key={`${keyPrefix}-h-${ci}`}
+                  className="px-3 py-2 text-left font-medium text-foreground"
+                >
+                  {formatInline(cell, `${keyPrefix}-h-${ci}`)}
+                </th>
+              ))}
+              {table.header.length < colCount
+                ? Array.from({ length: colCount - table.header.length }).map(
+                    (_, ci) => (
+                      <th key={`${keyPrefix}-hpad-${ci}`} className="px-3 py-2" />
+                    ),
+                  )
+                : null}
+            </tr>
+          </thead>
+        ) : null}
+        <tbody>
+          {table.rows.map((row, ri) => (
+            <tr
+              key={`${keyPrefix}-r-${ri}`}
+              className="border-b border-border last:border-0 even:bg-muted/20"
+            >
+              {row.map((cell, ci) => (
+                <td
+                  key={`${keyPrefix}-r-${ri}-c-${ci}`}
+                  className="px-3 py-2 align-top text-muted-foreground"
+                >
+                  {formatInline(cell, `${keyPrefix}-r-${ri}-c-${ci}`)}
+                </td>
+              ))}
+              {row.length < colCount
+                ? Array.from({ length: colCount - row.length }).map((_, ci) => (
+                    <td key={`${keyPrefix}-r-${ri}-pad-${ci}`} className="px-3 py-2" />
+                  ))
+                : null}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function renderTextLines(lines: string[], blockIndex: number): ReactNode {
+  if (lines.length === 0) return null;
+
+  if (lines.every((line) => NUMBERED_LINE.test(line))) {
+    return (
+      <ol className="list-decimal space-y-2 pl-6 marker:text-foreground/80">
+        {lines.map((line, lineIndex) => (
+          <li key={lineIndex} className="pl-1">
+            {formatInline(
+              line.replace(NUMBERED_LINE, ""),
+              `b${blockIndex}-n${lineIndex}`,
+            )}
+          </li>
+        ))}
+      </ol>
+    );
+  }
+
+  if (lines.every((line) => BULLET_LINE.test(line))) {
+    return (
+      <ul className="list-disc space-y-2 pl-6 marker:text-foreground/80">
+        {lines.map((line, lineIndex) => (
+          <li key={lineIndex} className="pl-1">
+            {formatInline(
+              line.replace(BULLET_LINE, ""),
+              `b${blockIndex}-u${lineIndex}`,
+            )}
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {lines.map((line, lineIndex) => {
+        const h3 = line.match(H3_LINE);
+        if (h3) {
+          return (
+            <h3
+              key={lineIndex}
+              className="text-base font-semibold text-foreground"
+            >
+              {h3[1]}
+            </h3>
+          );
+        }
+        if (lines.length === 1) {
+          return (
+            <p key={lineIndex}>{formatInline(line, `b${blockIndex}`)}</p>
+          );
+        }
+        return (
+          <p key={lineIndex}>
+            {formatInline(line, `b${blockIndex}-l${lineIndex}`)}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
+function renderBlock(block: string, blockIndex: number): ReactNode {
+  const lines = splitLines(block);
+  if (lines.length === 0) return null;
+
+  if (lines.every(isTableRow)) {
+    const table = parseMarkdownTable(lines);
+    if (table) {
+      return <MarkdownTable table={table} keyPrefix={`b${blockIndex}-t`} />;
+    }
+  }
+
+  const segments: ReactNode[] = [];
+  let i = 0;
+  let segIndex = 0;
+
+  while (i < lines.length) {
+    if (isTableRow(lines[i])) {
+      const tableLines: string[] = [];
+      while (i < lines.length && isTableRow(lines[i])) {
+        tableLines.push(lines[i]);
+        i += 1;
+      }
+      const table = parseMarkdownTable(tableLines);
+      if (table) {
+        segments.push(
+          <MarkdownTable
+            key={`b${blockIndex}-s${segIndex++}`}
+            table={table}
+            keyPrefix={`b${blockIndex}-s${segIndex}`}
+          />,
+        );
+      }
+    } else {
+      const textLines: string[] = [];
+      while (i < lines.length && !isTableRow(lines[i])) {
+        textLines.push(lines[i]);
+        i += 1;
+      }
+      segments.push(
+        <div key={`b${blockIndex}-s${segIndex++}`}>
+          {renderTextLines(textLines, blockIndex * 100 + segIndex)}
+        </div>,
+      );
+    }
+  }
+
+  if (segments.length === 1) return segments[0];
+  return <div className="space-y-3">{segments}</div>;
+}
+
 type FaqAnswerProps = {
   answer: string;
 };
 
-/** Renders FAQ / article text with paragraphs, lists, bold, and links. */
+/** Renders FAQ / article text with paragraphs, lists, tables, bold, and links. */
 export function FaqAnswer({ answer }: FaqAnswerProps) {
   const blocks = splitBlocks(answer);
 
@@ -125,61 +338,9 @@ export function FaqAnswer({ answer }: FaqAnswerProps) {
 
   return (
     <>
-      {blocks.map((block, blockIndex) => {
-        const lines = splitLines(block);
-
-        if (lines.length === 0) {
-          return null;
-        }
-
-        if (lines.every((line) => NUMBERED_LINE.test(line))) {
-          return (
-            <ol
-              key={blockIndex}
-              className="list-decimal space-y-2 pl-6 marker:text-foreground/80"
-            >
-              {lines.map((line, lineIndex) => (
-                <li key={lineIndex} className="pl-1">
-                  {formatInline(
-                    line.replace(NUMBERED_LINE, ""),
-                    `b${blockIndex}-n${lineIndex}`,
-                  )}
-                </li>
-              ))}
-            </ol>
-          );
-        }
-
-        if (lines.every((line) => BULLET_LINE.test(line))) {
-          return (
-            <ul
-              key={blockIndex}
-              className="list-disc space-y-2 pl-6 marker:text-foreground/80"
-            >
-              {lines.map((line, lineIndex) => (
-                <li key={lineIndex} className="pl-1">
-                  {formatInline(
-                    line.replace(BULLET_LINE, ""),
-                    `b${blockIndex}-u${lineIndex}`,
-                  )}
-                </li>
-              ))}
-            </ul>
-          );
-        }
-
-        if (lines.length === 1) {
-          return <p key={blockIndex}>{formatInline(lines[0], `b${blockIndex}`)}</p>;
-        }
-
-        return (
-          <div key={blockIndex} className="space-y-2">
-            {lines.map((line, lineIndex) => (
-              <p key={lineIndex}>{formatInline(line, `b${blockIndex}-l${lineIndex}`)}</p>
-            ))}
-          </div>
-        );
-      })}
+      {blocks.map((block, blockIndex) => (
+        <div key={blockIndex}>{renderBlock(block, blockIndex)}</div>
+      ))}
     </>
   );
 }
