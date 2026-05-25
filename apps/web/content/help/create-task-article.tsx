@@ -18,10 +18,13 @@ export function HelpCreateTaskArticle() {
       <section className="mt-8">
         <h2 className="text-xl font-semibold">Название и предмет</h2>
         <p className="mt-2 text-muted-foreground">
-          Название — для себя: класс, тема, дата контрольной. Предмет сейчас:{" "}
-          <strong className="text-foreground">математика</strong> или{" "}
-          <strong className="text-foreground">английский</strong> — от него
-          зависят проверки при генерации.
+          Название — для себя: класс, тема, дата контрольной. Сначала выбери{" "}
+          <strong className="text-foreground">класс (1–11)</strong> — список
+          предметов подстроится под программу. Для{" "}
+          <strong className="text-foreground">математики</strong> и{" "}
+          <strong className="text-foreground">английского</strong> действует полный
+          контроль сложности; у остальных предметов в подписи «бета» — качество
+          вариантов может отличаться.
         </p>
       </section>
 
