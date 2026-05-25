@@ -1,0 +1,28 @@
+id: r03-root-suffix
+subject: russian_language
+level: "5-6"
+source: vpr-russian-5
+original_task:
+  text: |
+    Образуйте от слова «земля» однокоренное существительное с суффиксом -ник.
+  expected_answer: "земляник"
+  expected_profile:
+    steps: 1
+    operations: ["словообразование", "суффикс"]
+    bloom_level: apply
+    lexical_complexity: A2
+    answer_form: открытый
+reference_variant:
+  text: |
+    Образуйте от слова «книга» однокоренное существительное с суффиксом -ник.
+  expected_answer: "книжник"
+  why_accepted: "Тот же приём: корень + суффикс -ник, один шаг, открытый ответ."
+rejection_cases:
+  - text: |
+      Образуйте от слова «земля» прилагательное с суффиксом -ный.
+    expected_reject_reason: bloom_drift
+    note: "Другая часть речи и суффикс — иной языковой навык."
+  - text: |
+      Образуйте от слова «земля» однокоренное существительное с суффиксом -ник.
+    expected_reject_reason: duplicate_phrasing
+    note: "Полное совпадение с эталоном."

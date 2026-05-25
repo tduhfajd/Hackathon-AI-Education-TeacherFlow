@@ -40,9 +40,17 @@ docs/goldset/
 ├── english/
 │   ├── e01-present-simple.yaml
 │   └── ... (5 total)
-└── russian_language/      ← report-only until cassettes + blocking
-    ├── r01-comma-vocative.yaml
-    └── r02-spelling-stress.yaml
+├── russian_language/      ← report-only until cassettes + blocking (5)
+├── literature/            ← smoke (l01)
+├── history/               ← smoke, social_science
+├── biology/               ← smoke, natural_science
+├── informatics/           ← smoke
+├── music/                 ← smoke, arts
+├── technology/            ← smoke
+├── physical_education/    ← smoke
+├── obzr/                  ← smoke, safety
+├── individual_project/    ← smoke, project
+└── elective_profile/      ← smoke, generic
 ```
 
 Future subjects add a sibling directory (`docs/goldset/<subject_slug>/`). The gate

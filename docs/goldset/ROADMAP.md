@@ -12,7 +12,7 @@ Phase 7 wired discovery and tiers; **new YAML fixtures** are added per
 
 | method_family | Target dir | Planned count |
 |---|---|---:|
-| language_native | `russian_language/` | 5 (2 in repo — report-only) |
+| language_native | `russian_language/` | 5 (report-only) |
 | literature | `literature/` | 4 |
 | social_science | `history/`, `social_studies/` | 6 |
 | natural_science | `biology/`, `geography/`, … | 8 |

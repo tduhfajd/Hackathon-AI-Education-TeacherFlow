@@ -31,6 +31,19 @@ PASS_RATE_MIN = 0.8
 DEFAULT_N_VARIANTS = 3
 
 
+def _grade_level_from_yaml(level: object) -> int | None:
+    if level is None:
+        return None
+    text = str(level).strip()
+    if text.isdigit():
+        return int(text)
+    if "-" in text:
+        tail = text.split("-")[-1].strip()
+        if tail.isdigit():
+            return int(tail)
+    return None
+
+
 def test_goldset_entry_meets_pass_rate(goldset_entry: GoldsetEntry) -> None:
     """Pipeline produces ≥80% acceptable variants for this entry."""
     yaml_path = goldset_entry.path
@@ -39,6 +52,8 @@ def test_goldset_entry_meets_pass_rate(goldset_entry: GoldsetEntry) -> None:
 
     task_text = data["original_task"]["text"].strip()
     expected_answer = str(data["original_task"]["expected_answer"])
+    task_subject = str(data.get("subject", goldset_entry.yaml_subject)).strip().lower()
+    grade_level = _grade_level_from_yaml(data.get("level"))
 
     backend = os.environ.get("LLM_BACKEND", "fake")
     strict_fake = os.environ.get("GOLDSET_STRICT_FAKE") == "1"
@@ -51,6 +66,8 @@ def test_goldset_entry_meets_pass_rate(goldset_entry: GoldsetEntry) -> None:
             expected_answer=expected_answer,
             n_variants=DEFAULT_N_VARIANTS,
             fixture_id=goldset_entry.fixture_id,
+            task_subject=task_subject,
+            grade_level=grade_level,
         )
     except LLMError as exc:
         if backend == "fake" and not strict_fake:

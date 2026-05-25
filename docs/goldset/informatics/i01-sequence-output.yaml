@@ -1,0 +1,31 @@
+id: i01-sequence-output
+subject: informatics
+level: "5-6"
+source: informatics-5
+original_task:
+  text: |
+    Алгоритм: «Если число чётное — раздели на 2, иначе прибавь 1». Начальное число 7.
+    Сколько шагов нужно, чтобы получить 8?
+  expected_answer: "1"
+  expected_profile:
+    steps: 2
+    operations: ["алгоритм", "ветвление"]
+    bloom_level: apply
+    lexical_complexity: A2
+    answer_form: число
+reference_variant:
+  text: |
+    Алгоритм: «Если число чётное — раздели на 2, иначе прибавь 1». Начальное число 6.
+    Сколько шагов нужно, чтобы получить 7?
+  expected_answer: "1"
+  why_accepted: "Та же схема ветвления, один шаг до целевого значения, числовой ответ."
+rejection_cases:
+  - text: |
+      Алгоритм: «Если число чётное — раздели на 2, иначе прибавь 1». Начальное число 7.
+      Сколько шагов нужно, чтобы получить 8?
+    expected_reject_reason: duplicate_phrasing
+    note: "Полное совпадение с эталоном."
+  - text: |
+      Напишите программу на Python для сортировки списка.
+    expected_reject_reason: bloom_drift
+    note: "Программирование вместо пошагового алгоритма на бумаге."

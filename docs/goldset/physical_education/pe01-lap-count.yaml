@@ -1,0 +1,28 @@
+id: pe01-lap-count
+subject: physical_education
+level: "5-6"
+source: pe-5
+original_task:
+  text: |
+    На уроке физкультуры ученик пробежал 2 круга по 200 метров. Сколько метров он пробежал?
+  expected_answer: "400"
+  expected_profile:
+    steps: 2
+    operations: ["умножение", "дистанция"]
+    bloom_level: apply
+    lexical_complexity: A2
+    answer_form: число
+reference_variant:
+  text: |
+    На уроке физкультуры ученик пробежал 3 круга по 100 метров. Сколько метров он пробежал?
+  expected_answer: "300"
+  why_accepted: "Та же схема: число кругов × длина круга, два шага, числовой ответ."
+rejection_cases:
+  - text: |
+      На уроке физкультуры ученик пробежал 2 круга по 200 метров. Сколько метров он пробежал?
+    expected_reject_reason: duplicate_phrasing
+    note: "Дословная копия эталона."
+  - text: |
+      Выполните 50 отжиманий без разминки как можно быстрее.
+    expected_reject_reason: answer_unverifiable
+    note: "Опасная нагрузка без контекста безопасности — не вариант эталона."

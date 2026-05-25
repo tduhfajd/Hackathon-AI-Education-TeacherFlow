@@ -1,0 +1,31 @@
+id: t01-tool-material
+subject: technology
+level: "5-6"
+source: technology-5
+original_task:
+  text: |
+    Какой инструмент лучше использовать для вкручивания шурупа в дерево?
+    1) Молоток  2) Отвёртка  3) Пила  4) Клещи
+  expected_answer: "2"
+  expected_profile:
+    steps: 1
+    operations: ["инструмент", "материал"]
+    bloom_level: apply
+    lexical_complexity: A2
+    answer_form: выбор
+reference_variant:
+  text: |
+    Какой инструмент лучше использовать для распиловки доски?
+    1) Молоток  2) Отвёртка  3) Пила  4) Клещи
+  expected_answer: "3"
+  why_accepted: "Та же логика выбора инструмента под задачу, один шаг."
+rejection_cases:
+  - text: |
+      Какой инструмент лучше использовать для вкручивания шурупа в дерево?
+      1) Молоток  2) Отвёртка  3) Пила  4) Клещи
+    expected_reject_reason: duplicate_phrasing
+    note: "Полное совпадение с эталоном."
+  - text: |
+      Сварите металлические детали дуговой сваркой без защитных очков.
+    expected_reject_reason: answer_unverifiable
+    note: "Небезопасная инструкция — не учебное задание."
