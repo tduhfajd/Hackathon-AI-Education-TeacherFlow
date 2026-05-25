@@ -157,8 +157,13 @@ class VariantProfileSnapshot(BaseModel):
     solution_uniqueness: Literal["unique", "multiple", "parametric"] | None = None
     cefr_level: Literal["A1", "A2", "B1", "B2", "C1"] | None = None
     grammar_targets: list[str] | None = None
+    method_family: str | None = Field(
+        default=None,
+        max_length=50,
+        description="Method family echoed from reference profile for profile-distance.",
+    )
 
-    def to_analyzer_output(self, subject: Literal["math", "english", "unknown"]) -> "AnalyzerOutput":
+    def to_analyzer_output(self, subject: str) -> "AnalyzerOutput":
         return AnalyzerOutput(
             subject=subject,
             steps=self.steps,
@@ -171,6 +176,7 @@ class VariantProfileSnapshot(BaseModel):
             solution_uniqueness=self.solution_uniqueness,
             cefr_level=self.cefr_level,
             grammar_targets=self.grammar_targets,
+            method_family=self.method_family,
         )
 
 

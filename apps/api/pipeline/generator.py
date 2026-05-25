@@ -42,6 +42,8 @@ from apps.api.pipeline.schemas import (
     SingleGeneratorOutput,
     VotingDecision,
 )
+from apps.api.subjects.generator_guidance import format_subject_family_rules
+from apps.api.subjects.pack import build_subject_pack_json
 
 _NO_REPAIR_NOTES = "Нет — это первичная генерация, обратная связь от судей не требуется."
 
@@ -133,6 +135,15 @@ def _generator_variables(
         "task_text": strip_worksheet_boilerplate(task_text),
         "expected_answer": expected_answer,
         "profile_json": profile.model_dump_json(indent=2),
+        "subject_pack_json": build_subject_pack_json(
+            task_subject=profile.subject,
+            grade_level=profile.grade_level,
+            course_slug=profile.course_slug,
+        ),
+        "subject_family_rules": format_subject_family_rules(
+            subject=profile.subject,
+            method_family=profile.method_family,
+        ),
         "n_variants": str(n_variants),
         "repair_notes": repair_notes if repair_notes is not None else _NO_REPAIR_NOTES,
         "variation_types": format_variation_types_for_prompt(types),

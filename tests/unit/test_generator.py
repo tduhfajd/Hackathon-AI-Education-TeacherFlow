@@ -11,6 +11,8 @@ still get failed by the judges and that's normal.
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from pydantic import ValidationError
 
@@ -275,6 +277,9 @@ def test_generate_gigachat_backend_calls_client_with_prompt_variables(
     assert seen["variables"]["expected_answer"] == "6"  # type: ignore[index]
     assert "первичная генерация" in seen["variables"]["repair_notes"]  # type: ignore[index]
     assert "три базовые стратегии" in seen["variables"]["variation_types"]  # type: ignore[index]
+    pack = json.loads(seen["variables"]["subject_pack_json"])  # type: ignore[index]
+    assert pack["slug"] == "math"
+    assert "subject_family_rules" in seen["variables"]  # type: ignore[operator]
 
 
 @pytest.mark.fast

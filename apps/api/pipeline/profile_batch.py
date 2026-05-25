@@ -34,6 +34,7 @@ def _reference_snapshot(reference: AnalyzerOutput) -> VariantProfileSnapshot:
         solution_uniqueness=reference.solution_uniqueness,
         cefr_level=reference.cefr_level,
         grammar_targets=reference.grammar_targets,
+        method_family=reference.method_family,
     )
 
 
