@@ -113,6 +113,21 @@ def _is_orphan_formula_line(line: str) -> bool:
     return bool(_ORPHAN_FORMULA_LINE_RE.match(fixed))
 
 
+def _pdf_text_needs_formula_repair(text: str) -> bool:
+    """Detect pypdf+KaTeX PDF layout: orphan formulas and/or split task lines."""
+    if "KaTeX" in text:
+        return True
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if _is_orphan_formula_line(stripped):
+            return True
+        if _INCOMPLETE_TASK_RE.match(stripped):
+            return True
+    return False
+
+
 def _repair_katex_pdf_text(text: str) -> str:
     """Repair common pypdf extraction failures from KaTeX-rendered math PDFs."""
     lines = [ln for ln in text.splitlines()]
@@ -136,6 +151,18 @@ def _repair_katex_pdf_text(text: str) -> str:
             continue
         if _is_orphan_formula_line(stripped):
             formulas.append(_fix_super2_tokens(stripped))
+
+    # Without a meta footer, pypdf often leaves formulas at the end of the body.
+    while body_lines:
+        stripped = body_lines[-1].strip()
+        if not stripped:
+            body_lines.pop()
+            continue
+        if _is_orphan_formula_line(stripped):
+            formulas.insert(0, _fix_super2_tokens(stripped))
+            body_lines.pop()
+            continue
+        break
 
     merged: list[str] = []
     formula_idx = 0
@@ -223,7 +250,7 @@ def _parse_pdf(data: bytes) -> tuple[str, int | None]:
     pages = reader.pages
     # extract_text() can return None for image-only pages; treat as empty.
     text = "\n\n".join((p.extract_text() or "") for p in pages)
-    if "KaTeX" in text or _ORPHAN_FORMULA_LINE_RE.search(text):
+    if _pdf_text_needs_formula_repair(text):
         text = _repair_katex_pdf_text(text)
     return text, len(pages)
 

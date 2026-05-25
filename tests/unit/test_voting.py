@@ -2,7 +2,7 @@
 
 Day 3 PR #15. Tests vote_on_variant() against plan §4.4 rules:
   - All 3 pass    → keep
-  - 2/3 pass      → warn
+  - 2/3 pass (no structural/difficulty hard fail) → warn
   - ≤1 pass       → repair (or needs_review on retry exhaustion)
 """
 
@@ -93,14 +93,15 @@ def test_vote_two_pass_material_difficulty_repairs() -> None:
 
 
 @pytest.mark.fast
-def test_vote_two_pass_warns() -> None:
+def test_vote_two_pass_structural_fail_repairs() -> None:
+    """Structural fail must not downgrade to warn when difficulty/semantic pass."""
     decision = vote_on_variant(
         variant_idx=0,
         structural=_structural_fail(),
         difficulty=_difficulty_pass(),
         semantic=_semantic_pass(),
     )
-    assert decision.decision == "warn"
+    assert decision.decision == "repair"
     assert decision.pass_count == 2
     assert any("Структура" in r for r in decision.reasons)
 

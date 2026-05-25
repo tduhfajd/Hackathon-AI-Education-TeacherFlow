@@ -407,7 +407,7 @@ class VotingDecision(BaseModel):
 
     Plan §4.4 voting rules:
       - All 3 judges pass + profile pass            → keep
-      - 2/3 judges pass + profile pass/warn          → warn
+      - 2/3 judges pass, no structural hard fail     → warn
       - ≤1 judge pass (or profile fail on bloom/answer_form) → repair
       - After max_retries on repair                  → needs_review
 

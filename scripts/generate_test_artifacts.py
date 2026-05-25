@@ -2,7 +2,7 @@
 """Generate upload test fixtures: txt, docx, pdf, png.
 
 Each worksheet contains **2 school-style tasks** (demo / smoke uploads).
-Math worksheets include LaTeX ($...$, $$...$$) rendered via KaTeX in PDF.
+Math uses `$...$` / `$$...$$` like a normal TeacherFlow worksheet (no meta labels).
 
 Output: docs/test-artifacts/{math,english}/*.{txt,docx,pdf,png}
 
@@ -28,13 +28,11 @@ SAMPLES: list[tuple[str, str, str, list[str], list[str]]] = [
     (
         "math_01_katex_algebra",
         "math",
-        "Самостоятельная работа. Квадратные уравнения (KaTeX)",
+        "Самостоятельная работа. Квадратные уравнения",
         [
-            "Математика, 8 класс",
+            "Математика · 8 класс",
             "Фамилия, имя: _________________________   Дата: __________",
-            "Время: 20 минут. Запишите полное решение там, где указано.",
-            "",
-            "В условиях использована математическая запись (LaTeX / KaTeX).",
+            "Время выполнения: 20 минут. Запишите полное решение.",
         ],
         [
             "1) Решите уравнение $$x^2 - 7x + 12 = 0$$. Запишите оба корня.",
@@ -45,12 +43,11 @@ SAMPLES: list[tuple[str, str, str, list[str], list[str]]] = [
     (
         "math_02_katex_geometry",
         "math",
-        "Рабочий лист. Геометрия: формулы (KaTeX)",
+        "Самостоятельная работа. Теорема Пифагора и площадь круга",
         [
-            "Математика, 7–8 класс",
-            "Вариант для демонстрации формул",
-            "Фамилия, имя: _________________________   Класс: _____",
-            "",
+            "Математика · 7 класс",
+            "Фамилия, имя: _________________________   Класс: _____   Дата: __________",
+            "Время выполнения: 15 минут.",
         ],
         [
             "1) Прямоугольный треугольник с катетами $a = 6$ см и $b = 8$ см. "
@@ -87,7 +84,7 @@ SAMPLES: list[tuple[str, str, str, list[str], list[str]]] = [
             "English language · Level B1",
             "Name: _________________________   Date: __________",
             "",
-            "A. Grammar — two tasks.",
+            "Part A. Grammar",
         ],
         [
             "1) Complete the sentences with the correct form of the verb in brackets. "
@@ -128,25 +125,17 @@ def _is_section_header(line: str) -> bool:
             "Фамилия",
             "Name:",
             "Время",
-            "Вариант",
             "Worksheet",
             "Read the",
             "Text:",
-            "В условиях",
-            "Рабочий",
             "Самостоятельная",
+            "Part ",
         )
     )
 
 
-def _line_for_docx(line: str) -> str:
-    """DOCX: keep LaTeX delimiters as plain text for upload/editor tests."""
-    return line.replace("\\", "\\")
-
-
 def write_docx(path: Path, title: str, header: list[str], tasks: list[str]) -> None:
     from docx import Document
-    from docx.shared import Pt
 
     doc = Document()
     doc.add_heading(title, level=1)
@@ -154,16 +143,9 @@ def write_docx(path: Path, title: str, header: list[str], tasks: list[str]) -> N
         if not line.strip():
             doc.add_paragraph("")
             continue
-        p = doc.add_paragraph(_line_for_docx(line))
+        p = doc.add_paragraph(line)
         if _is_section_header(line):
             p.runs[0].bold = True
-    doc.add_paragraph("")
-    note = doc.add_paragraph(
-        "TeacherFlow · тестовый лист (2 задания). "
-        "В PDF математика отображается через KaTeX."
-    )
-    note.runs[0].font.size = Pt(9)
-    note.runs[0].italic = True
     doc.save(path)
 
 
@@ -185,7 +167,6 @@ def write_pdf(path: Path, title: str, header: list[str], tasks: list[str]) -> No
     parts: list[str] = [f"<h1>{html.escape(title)}</h1>"]
     for line in _all_lines(header, tasks):
         parts.append(_line_to_html(line))
-    parts.append('<p class="meta">TeacherFlow · тестовый PDF (KaTeX для математики)</p>')
     body = render_math_in_html("\n".join(parts))
 
     katex_dir = katex_static_dir()
@@ -201,7 +182,6 @@ def write_pdf(path: Path, title: str, header: list[str], tasks: list[str]) -> No
   body {{ font-family: "DejaVu Sans", sans-serif; font-size: 11.5pt; line-height: 1.45; }}
   h1 {{ font-size: 16pt; color: #1e3a5f; margin-bottom: 0.6em; }}
   p {{ margin: 0.35em 0; }}
-  .meta {{ font-size: 9pt; color: #666; margin-top: 1.5em; }}
   .katex-display {{ margin: 0.5em 0; }}
 </style>
 </head>
@@ -261,9 +241,8 @@ def write_image(path: Path, title: str, header: list[str], tasks: list[str]) -> 
         font_title = ImageFont.truetype(font_path, title_size)
         font_header = ImageFont.truetype(font_path, header_size)
         font_body = ImageFont.truetype(font_path, body_size)
-        font_small = ImageFont.truetype(font_path, 13)
     else:
-        font_title = font_header = font_body = font_small = ImageFont.load_default()
+        font_title = font_header = font_body = ImageFont.load_default()
 
     lines_render: list[tuple[str, bool]] = [(title, True)]
     for line in _all_lines(header, tasks):
@@ -297,13 +276,6 @@ def write_image(path: Path, title: str, header: list[str], tasks: list[str]) -> 
         draw.text((margin, y), text, fill=color, font=font)
         y += line_h_title if idx == 0 else (line_h_header if bold else line_h_body)
 
-    draw.text(
-        (margin, height - 36),
-        "TeacherFlow · тестовый скан (2 задания)",
-        fill=(120, 120, 120),
-        font=font_small,
-    )
-
     img.save(path, format="PNG")
 
 
@@ -319,28 +291,27 @@ def _cleanup_folder(folder: Path, keep_stems: set[str]) -> None:
 def write_readme() -> None:
     content = """# Тестовые артефакты для загрузки
 
-Комплект **демонстрационных листов**: в каждом файле **ровно 2 задания** — удобно как эталон для генерации вариантов и для проверки загрузки `POST /tasks/upload`.
+Готовые **школьные листы** для проверки загрузки и генерации вариантов. В каждом файле **ровно 2 задания** с нумерацией `1)` / `2)`.
 
 ## Комплекты
 
-| ID | Предмет | Содержание | KaTeX / LaTeX |
-|----|---------|------------|----------------|
-| `math_01_katex_algebra` | Мат. 8 кл. | Квадратное уравнение + дискриминант | Да (`$$...$$`, `$...$`) |
-| `math_02_katex_geometry` | Мат. 7–8 кл. | Пифагор + площадь круга | Да |
-| `english_01_reading_a2` | English A2 | Текст + 2 вопроса по тексту | — |
-| `english_02_grammar_b1` | English B1 | First conditional (2 задания) | — |
+| ID | Предмет | Содержание |
+|----|---------|------------|
+| `math_01_katex_algebra` | Математика, 8 кл. | Квадратное уравнение + дискриминант |
+| `math_02_katex_geometry` | Математика, 7 кл. | Пифагор + площадь круга |
+| `english_01_reading_a2` | English A2 | Текст + два вопроса |
+| `english_02_grammar_b1` | English B1 | First conditional, два задания |
 
-Форматы каждого комплекта: `.txt`, `.docx`, `.pdf`, `.png`.
+Форматы: `.txt`, `.docx`, `.pdf`, `.png`.
 
-- **PDF (математика):** формулы отрисованы через **KaTeX** (как в экспорте TeacherFlow).
-- **TXT / DOCX:** LaTeX-разметка в тексте — для проверки загрузки и редактора.
-- **PNG:** «скан» листа (формулы упрощены до Unicode для читаемости OCR).
+- **Математика:** в тексте формулы в `$...$` и `$$...$$` (как в обычном листе для TeacherFlow); в PDF они отрисованы для печати.
+- **PNG:** упрощённый «скан» для проверки OCR (формулы как Unicode).
 
 ## Использование в UI
 
-1. Создайте задание → загрузите любой файл или вставьте текст из `.txt`.
-2. Для математики с формулами лучше проверить **PDF** и повторно открыть эталон в редакторе (KaTeX).
-3. Для генерации вариантов можно взять **одно** из двух заданий как эталон или весь лист целиком.
+1. «Новое задание» → загрузите `.pdf` / `.docx` / `.png` или вставьте текст из `.txt`.
+2. Для математики удобнее **PDF** или **TXT** — в эталоне должны остаться оба пункта `1)` и `2)`.
+3. Генерация вариантов сохраняет число пронумерованных пунктов как в эталоне.
 
 ## Проверка парсера
 
