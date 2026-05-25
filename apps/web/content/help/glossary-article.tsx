@@ -44,7 +44,39 @@ export function HelpGlossaryArticle() {
         <div>
           <dt className="font-semibold text-foreground">Стратегия вариации</dt>
           <dd className="mt-1 text-muted-foreground">
-            Что именно менять: числа, контекст (сюжет), перефразирование.
+            Галочка в блоке «Стратегии вариации»: числа, контекст, синонимы,
+            порядок условий, имена и единицы, порядок шагов. Подробно — в разделе
+            «Сгенерировать варианты».
+          </dd>
+        </div>
+        <div>
+          <dt className="font-semibold text-foreground">Анализ эталона</dt>
+          <dd className="mt-1 text-muted-foreground">
+            Разбор исходного задания до генерации: тип задачи, сложность, что
+            можно менять и инварианты. Не оценка ученика — подсказка для настройки.
+          </dd>
+        </div>
+        <div>
+          <dt className="font-semibold text-foreground">
+            Не менять фрагменты условия
+          </dt>
+          <dd className="mt-1 text-muted-foreground">
+            Фразы из эталона, которые должны остаться дословно во всех вариантах
+            (ввод по строкам или «+ из выделения» в тексте эталона).
+          </dd>
+        </div>
+        <div>
+          <dt className="font-semibold text-foreground">Инвариант</dt>
+          <dd className="mt-1 text-muted-foreground">
+            Элемент условия, который система сама старается не менять (виден после
+            анализа эталона). Для жёсткого запрета — закрепи фрагмент вручную.
+          </dd>
+        </div>
+        <div>
+          <dt className="font-semibold text-foreground">Repair (автопочинка)</dt>
+          <dd className="mt-1 text-muted-foreground">
+            Автоматическая перегенерация варианта, если не прошла проверка
+            (например, совпал ответ с другим вариантом при включённой галочке).
           </dd>
         </div>
         <div>
