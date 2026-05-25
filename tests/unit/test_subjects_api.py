@@ -22,7 +22,11 @@ def _clear_settings_cache() -> None:
 
 
 @pytest.mark.fast
-def test_subject_catalog_returns_all_subjects(client: TestClient) -> None:
+def test_subject_catalog_returns_all_subjects_when_rollout_on(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SUBJECTS_ALL_ENABLED", "1")
+    get_settings.cache_clear()
     resp = client.get("/subjects/catalog")
     assert resp.status_code == 200
     data = resp.json()
@@ -36,7 +40,11 @@ def test_subject_catalog_returns_all_subjects(client: TestClient) -> None:
 
 
 @pytest.mark.fast
-def test_subject_catalog_grade_filter(client: TestClient) -> None:
+def test_subject_catalog_grade_filter(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SUBJECTS_ALL_ENABLED", "1")
+    get_settings.cache_clear()
     resp = client.get("/subjects/catalog", params={"grade": 6})
     assert resp.status_code == 200
     slugs = {s["slug"] for s in resp.json()["subjects"]}

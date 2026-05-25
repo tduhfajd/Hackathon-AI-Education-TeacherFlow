@@ -59,6 +59,25 @@ GIGACHAT_ASYNC=0
 CORS_ALLOW_ORIGINS=https://teacherflow.ru,https://www.teacherflow.ru,https://share.teacherflow.ru
 ```
 
+**Subject rollout (check on every deploy):**
+
+| Variable | Recommended prod | Until full subject QA |
+|---|---|---|
+| `SUBJECT_CATALOG_ENABLED` | `1` | `1` |
+| `SUBJECTS_ALL_ENABLED` | `0` | `1` only on staging/demo |
+| `SUBJECTS_REPORT_ONLY_GOLDSET` | `1` | `1` |
+
+Verify after deploy:
+
+```bash
+curl -s https://api.teacherflow.ru/config/public | jq .
+# subjects_all_enabled should match your intent (false = demo-only in UI)
+```
+
+Before setting `SUBJECTS_ALL_ENABLED=1` in production: run `GOLDSET_TIER=smoke`
+with live GigaChat locally or on runner; see `docs/goldset/schema.md` and
+`docs/goldset/ROADMAP.md`.
+
 Optional overrides:
 
 ```env

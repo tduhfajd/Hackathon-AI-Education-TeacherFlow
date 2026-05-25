@@ -22,3 +22,13 @@ Phase 7 wired discovery and tiers; **new YAML fixtures** are added per
 
 After each wave: run `make goldset` live, then add dir to `blocking_subject_dirs` in
 `matrix.yaml`.
+
+## Release checklist (before `SUBJECTS_ALL_ENABLED=1` in prod)
+
+1. `curl …/config/public` — flags match intent (`subjects_all_enabled`, catalog on).
+2. `pytest tests/unit/test_subject_rollout.py tests/unit/test_subjects_api.py -m fast -q`
+3. `GOLDSET_TIER=smoke LLM_BACKEND=gigachat make goldset-smoke` — blocking math/english pass; note report-only failures.
+4. `make goldset` — blocking dirs ≥80% (CI gate).
+5. Optional: `GOLDSET_TIER=strict pytest tests/goldset.py` before major prompt/policy bumps.
+
+Fixture authoring rules: `docs/goldset/schema.md`.
