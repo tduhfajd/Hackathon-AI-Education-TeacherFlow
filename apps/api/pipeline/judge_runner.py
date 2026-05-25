@@ -8,7 +8,11 @@ from typing import Literal
 
 from apps.api.config import get_settings
 from apps.api.llm.metrics import record_llm_skipped
-from apps.api.pipeline.cheap_gates import CheapGateReport, run_cheap_gates
+from apps.api.pipeline.cheap_gates import (
+    CheapGateReport,
+    apply_numbered_structural_overlay,
+    run_cheap_gates,
+)
 from apps.api.pipeline.judges import (
     difficulty_batch_judge,
     difficulty_judge,
@@ -101,7 +105,9 @@ def run_judges(
     JudgeSources,
 ]:
     """Run cheap gates then LLM judges where still needed."""
-    gate_report = gates or run_cheap_gates(profile=profile, variants=variants)
+    gate_report = gates or run_cheap_gates(
+        profile=profile, variants=variants, reference_text=reference_text
+    )
     variant_list = variants.variants
     max_idx = max((v.idx for v in variant_list), default=-1)
     structural: list[StructuralJudgeOutput | None] = [None] * (max_idx + 1)
@@ -200,6 +206,11 @@ def run_judges(
     diff_out = [r for r in difficulty if r is not None]
     if len(struct_out) != len(variant_list) or len(diff_out) != len(variant_list):
         raise RuntimeError("judge result count mismatch")
+    struct_out = apply_numbered_structural_overlay(
+        reference_text=reference_text,
+        variants=variants,
+        structural=struct_out,
+    )
     sources = JudgeSources(
         structural=tuple(s if s is not None else "llm" for s in struct_src),
         difficulty=tuple(d if d is not None else "llm" for d in diff_src),
@@ -229,7 +240,9 @@ def run_judges_incremental(
     JudgeSources,
 ]:
     """Re-run judges only for ``changed_idxs``; always refresh semantic (plan P1-B)."""
-    gate_report = run_cheap_gates(profile=profile, variants=variants)
+    gate_report = run_cheap_gates(
+        profile=profile, variants=variants, reference_text=reference_text
+    )
     variant_list = variants.variants
     max_idx = max((v.idx for v in variant_list), default=-1)
     structural: list[StructuralJudgeOutput | None] = list(prior_structural)
@@ -297,6 +310,11 @@ def run_judges_incremental(
     diff_out = [r for r in difficulty if r is not None]
     if len(struct_out) != len(variant_list) or len(diff_out) != len(variant_list):
         raise RuntimeError("incremental judge result count mismatch")
+    struct_out = apply_numbered_structural_overlay(
+        reference_text=reference_text,
+        variants=variants,
+        structural=struct_out,
+    )
     sources = JudgeSources(
         structural=tuple(s if s is not None else "llm" for s in struct_src),
         difficulty=tuple(d if d is not None else "llm" for d in diff_src),

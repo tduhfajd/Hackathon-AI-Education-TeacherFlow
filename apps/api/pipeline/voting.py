@@ -5,7 +5,8 @@ Day 3 PR #15. Plan §4.4 voting rules:
   | Scenario                                         | Decision      |
   |--------------------------------------------------|---------------|
   | All 3 judges pass                                | keep          |
-  | 2/3 judges pass (no material difficulty drift)   | warn          |
+  | 2/3 judges pass (no structural/difficulty hard fail) | warn      |
+  | StructuralJudge fail                             | repair        |
   | 2/3 pass but |difficulty.delta| > 1             | repair        |
   | ≤1 judge pass                                    | repair        |
   | After max_retries on repair still ≤1 pass        | needs_review  |
@@ -87,12 +88,16 @@ def vote_on_variant(
     semantic_hard_fail = not semantic.pass_ and implicated
     # Material difficulty drift (methodology: |delta| > 1) must not downgrade to warn.
     difficulty_hard_fail = not difficulty.pass_ and abs(difficulty.delta_estimate) > 1
+    # Structural mismatch (invariants / numbered items) must trigger repair, not warn.
+    structural_hard_fail = not structural.pass_
 
     if pass_count == 3:
         decision = "keep"
     elif semantic_hard_fail:
         decision = "needs_review" if is_repair_attempt else "repair"
     elif difficulty_hard_fail:
+        decision = "needs_review" if is_repair_attempt else "repair"
+    elif structural_hard_fail:
         decision = "needs_review" if is_repair_attempt else "repair"
     elif pass_count == 2:
         decision = "warn"

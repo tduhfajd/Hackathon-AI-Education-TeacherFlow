@@ -6,7 +6,16 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-from apps.api.pipeline.schemas import AnalyzerOutput, GeneratedVariant, GeneratorOutput
+from apps.api.pipeline.schemas import (
+    AnalyzerOutput,
+    GeneratedVariant,
+    GeneratorOutput,
+    StructuralJudgeOutput,
+)
+from apps.api.pipeline.worksheet_strip import (
+    count_numbered_task_items,
+    strip_worksheet_boilerplate,
+)
 
 _FRACTION_RE = re.compile(
     r"(\d+)\s*/\s*(\d+)",
@@ -27,6 +36,7 @@ class CheapGateReport:
     text_near_duplicates: GateVerdict
     invariant_hints: GateVerdict
     math_answer_class: GateVerdict
+    numbered_item_count: GateVerdict
 
     @property
     def all_passed(self) -> bool:
@@ -35,6 +45,7 @@ class CheapGateReport:
             and self.text_near_duplicates.passed
             and self.invariant_hints.passed
             and self.math_answer_class.passed
+            and self.numbered_item_count.passed
         )
 
     def needs_semantic_llm(self) -> bool:
@@ -211,14 +222,89 @@ def _magnitude_in_class(value: float, numeric_range_class: str) -> bool:
             return True
 
 
+def check_numbered_item_count(
+    reference_text: str,
+    variants: GeneratorOutput,
+) -> GateVerdict:
+    """Fail when variant bodies have fewer/more numbered items than the reference."""
+    expected = count_numbered_task_items(reference_text)
+    if expected == 0:
+        return GateVerdict(passed=True)
+
+    mismatches: list[tuple[int, int]] = []
+    for v in variants.variants:
+        actual = count_numbered_task_items(v.text)
+        if actual != expected:
+            mismatches.append((v.idx, actual))
+    if mismatches:
+        return GateVerdict(
+            passed=False,
+            detail=(
+                f"ожидается {expected} пункта(ов) (1), 2), …); "
+                f"фактически: {mismatches}"
+            ),
+        )
+    return GateVerdict(passed=True)
+
+
+def numbered_structure_verdict(
+    *,
+    expected: int,
+    actual: int,
+) -> StructuralJudgeOutput:
+    """Deterministic structural fail when numbered item count diverges."""
+    return StructuralJudgeOutput(
+        pass_=False,
+        missing_invariants=[f"число пронумерованных пунктов ({expected})"],
+        extras=[],
+        score=0,
+        reasoning=(
+            f"В эталоне {expected} пункта (1), 2), …), в варианте — {actual}. "
+            "Сохрани нумерацию и не объединяй пункты в один абзац."
+        ),
+    )
+
+
+def apply_numbered_structural_overlay(
+    *,
+    reference_text: str,
+    variants: GeneratorOutput,
+    structural: list[StructuralJudgeOutput],
+) -> list[StructuralJudgeOutput]:
+    """Override structural verdicts when numbered item count does not match reference."""
+    expected = count_numbered_task_items(
+        strip_worksheet_boilerplate(reference_text)
+    )
+    if expected == 0:
+        return structural
+
+    out: list[StructuralJudgeOutput] = []
+    for v, verdict in zip(variants.variants, structural, strict=True):
+        actual = count_numbered_task_items(strip_worksheet_boilerplate(v.text))
+        if actual != expected:
+            out.append(
+                numbered_structure_verdict(expected=expected, actual=actual)
+            )
+        else:
+            out.append(verdict)
+    return out
+
+
 def run_cheap_gates(
     *,
     profile: AnalyzerOutput,
     variants: GeneratorOutput,
+    reference_text: str | None = None,
 ) -> CheapGateReport:
+    numbered = (
+        check_numbered_item_count(reference_text, variants)
+        if reference_text
+        else GateVerdict(passed=True)
+    )
     return CheapGateReport(
         answer_collisions=check_answer_collisions(variants, profile=profile),
         text_near_duplicates=check_text_near_duplicates(variants),
         invariant_hints=check_invariant_hints(profile, variants),
         math_answer_class=check_math_answer_class(profile, variants),
+        numbered_item_count=numbered,
     )

@@ -79,6 +79,16 @@ def _is_boilerplate_line(line: str) -> bool:
     return False
 
 
+def count_numbered_task_items(text: str) -> int:
+    """Count lines that start with a numbered task marker (1), 2)., 1., …)."""
+    normalized = strip_worksheet_boilerplate(text).replace("\r\n", "\n")
+    if not normalized:
+        return 0
+    return sum(
+        1 for line in normalized.split("\n") if _NUMBERED.match(line.strip())
+    )
+
+
 def strip_worksheet_boilerplate(text: str) -> str:
     """Remove leading worksheet metadata; keep numbered tasks and section labels."""
     normalized = text.replace("\r\n", "\n").strip()
