@@ -30,7 +30,7 @@ the live pipeline.
 | `coverage` | All fixtures in `blocking_subject_dirs` | Blocking dirs only |
 | `strict` | Every fixture in every subject dir | Blocking dirs only |
 
-**Blocking today:** `math/`, `english/` (≥80% pass rate required on PR).
+**Blocking today:** `math/`, `english/`, `russian_language/` (≥80% pass rate required on PR).
 
 **Report-only:** all other subject dirs when `SUBJECTS_REPORT_ONLY_GOLDSET=1`
 (default). Failures are tracked in the session report but do not fail pytest.

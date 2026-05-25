@@ -7,7 +7,7 @@ tiers (`smoke` | `coverage` | `strict`) and prints a per-family report.
   pytest tests/goldset.py --goldset-tier=coverage
 
 Blocking CI (default): only `blocking_subject_dirs` from docs/goldset/matrix.yaml
-(math + english). Other subject dirs are report-only when added later.
+(math, english, russian_language). Other subject dirs are report-only when added later.
 
 Backends:
   - `LLM_BACKEND=fake`: replays cassettes; entries without fixtures are SKIPPED

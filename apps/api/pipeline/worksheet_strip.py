@@ -79,14 +79,28 @@ def _is_boilerplate_line(line: str) -> bool:
     return False
 
 
+def _numbered_markers_on_line(line: str) -> list[str]:
+    """All ``N)`` / ``N.`` markers on a line (used to detect MC option rows)."""
+    return re.findall(r"\d+[\.\)]", line.strip())
+
+
 def count_numbered_task_items(text: str) -> int:
-    """Count lines that start with a numbered task marker (1), 2)., 1., …)."""
+    """Count lines that start with a single numbered **task** marker.
+
+    Lines with multiple ``1) … 2) …`` on one row are multiple-choice option rows,
+    not separate worksheet tasks (see split-line MC in OBZH/safety fixtures).
+    """
     normalized = strip_worksheet_boilerplate(text).replace("\r\n", "\n")
     if not normalized:
         return 0
-    return sum(
-        1 for line in normalized.split("\n") if _NUMBERED.match(line.strip())
-    )
+    count = 0
+    for line in normalized.split("\n"):
+        stripped = line.strip()
+        if not _NUMBERED.match(stripped):
+            continue
+        if len(_numbered_markers_on_line(stripped)) == 1:
+            count += 1
+    return count
 
 
 def is_multi_item_worksheet(text: str) -> bool:

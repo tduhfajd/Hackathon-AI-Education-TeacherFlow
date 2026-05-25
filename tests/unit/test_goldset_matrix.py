@@ -18,7 +18,7 @@ def test_collect_includes_math_and_english_dirs() -> None:
     dirs = {e.subject_dir for e in entries}
     assert "math" in dirs
     assert "english" in dirs
-    assert len(entries) >= 26
+    assert len(entries) >= 30
 
 
 def test_smoke_tier_one_per_method_family() -> None:
@@ -44,10 +44,18 @@ def test_smoke_tier_one_per_method_family() -> None:
     assert families == expected
 
 
+def test_blocking_subject_dirs_includes_russian_language() -> None:
+    from apps.api.eval.goldset_matrix import blocking_subject_dirs
+
+    assert blocking_subject_dirs() == frozenset(
+        {"math", "english", "russian_language"}
+    )
+
+
 def test_coverage_tier_only_blocking_dirs() -> None:
     all_entries = collect_goldset_entries()
     coverage = filter_entries_by_tier(all_entries, "coverage")
-    blocking = {"math", "english"}
+    blocking = {"math", "english", "russian_language"}
     assert all(e.subject_dir in blocking for e in coverage)
     assert len(coverage) == sum(1 for e in all_entries if e.subject_dir in blocking)
 
@@ -81,3 +89,17 @@ def test_russian_language_dir_discovered() -> None:
     assert len(entries) == 5
     assert all(e.yaml_subject == "russian_language" for e in entries)
     assert all(e.method_family == "language_native" for e in entries)
+
+
+def test_smoke_pins_language_native_to_r02() -> None:
+    all_entries = collect_goldset_entries()
+    smoke = filter_entries_by_tier(all_entries, "smoke")
+    native = next(e for e in smoke if e.method_family == "language_native")
+    assert native.entry_id == "r02-spelling-stress"
+
+
+def test_smoke_pins_arts_to_mu02_mc() -> None:
+    all_entries = collect_goldset_entries()
+    smoke = filter_entries_by_tier(all_entries, "smoke")
+    arts = next(e for e in smoke if e.method_family == "arts")
+    assert arts.entry_id == "mu02-note-duration-choice"

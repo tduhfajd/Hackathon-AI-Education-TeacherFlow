@@ -90,6 +90,35 @@ export function conditionalSubjectHint(): string {
   return "Доступно при выборе школы, родителей или учебного профиля.";
 }
 
-export function betaSubjectSuffix(slug: string): string {
-  return DEMO_SUBJECT_SLUGS.has(slug) ? "" : " (бета)";
+/** Contextual hint under subject select (ORKSE, native language, conditional). */
+export function subjectSelectionHint(
+  entry: Pick<CatalogSubject, "slug" | "required_status"> | undefined
+): string | null {
+  if (!entry) return null;
+  if (entry.slug === "orkse") {
+    return "ОРКСЭ обычно в 4 классе; проверьте, что предмет есть в программе вашей школы.";
+  }
+  if (
+    entry.slug === "native_language" ||
+    entry.slug === "native_literary_reading" ||
+    entry.slug === "native_literature"
+  ) {
+    return (
+      "Родной язык и родная литература — по выбору школы и языка обучения; " +
+      "генерация использует policy language_native."
+    );
+  }
+  if (entry.required_status === "conditional") {
+    return conditionalSubjectHint();
+  }
+  return null;
+}
+
+export function betaSubjectSuffix(
+  entry: Pick<CatalogSubject, "slug" | "method_family">,
+  validatedFamilies: ReadonlySet<string>
+): string {
+  if (DEMO_SUBJECT_SLUGS.has(entry.slug)) return "";
+  if (validatedFamilies.has(entry.method_family)) return "";
+  return " (бета)";
 }

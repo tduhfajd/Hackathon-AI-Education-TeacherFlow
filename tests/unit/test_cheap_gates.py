@@ -52,6 +52,26 @@ def test_answer_collision_ignored_for_choice_form() -> None:
 
 
 @pytest.mark.fast
+def test_answer_collision_ignored_for_genre_open_form() -> None:
+    profile = AnalyzerOutput(
+        subject="literature",
+        steps=1,
+        operations=["жанр", "стихотворение"],
+        bloom_level="understand",
+        lexical_complexity="A2",
+        answer_form="текст",
+        invariants=["жанр лирики"],
+    )
+    variants = GeneratorOutput(
+        variants=[
+            GeneratedVariant(idx=0, text="Признаки лирики: чувства, природа.", answer="лирика"),
+            GeneratedVariant(idx=1, text="Настроение, нет сюжета.", answer="лирика"),
+        ]
+    )
+    assert check_answer_collisions(variants, profile=profile).passed
+
+
+@pytest.mark.fast
 def test_cheap_gates_all_pass_on_distinct_answers() -> None:
     profile = AnalyzerOutput(
         subject="math",

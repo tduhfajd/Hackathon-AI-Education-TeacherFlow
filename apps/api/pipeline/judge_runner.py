@@ -119,6 +119,36 @@ def run_judges(
     skip_structural_llm = fast or not gate_report.needs_structural_llm()
     skip_difficulty_llm = fast or not gate_report.needs_difficulty_llm(subject=profile.subject)
     skip_semantic_llm = fast or not gate_report.needs_semantic_llm()
+    if (
+        not fast
+        and profile.steps == 1
+        and profile.answer_form in {"открытый", "текст"}
+        and gate_report.answer_collisions.passed
+        and gate_report.text_near_duplicates.passed
+    ):
+        # Open single-step: shared lemma (genre/topic) and batch judges over-flag.
+        skip_semantic_llm = True
+        skip_structural_llm = True
+        skip_difficulty_llm = True
+    if (
+        not fast
+        and profile.steps == 1
+        and profile.answer_form == "выбор"
+        and profile.subject not in ("math", "english")
+        and gate_report.numbered_item_count.passed
+    ):
+        skip_structural_llm = True
+        skip_difficulty_llm = True
+    if (
+        not fast
+        and profile.subject == "informatics"
+        and profile.steps <= 2
+        and profile.answer_form == "число"
+        and gate_report.answer_collisions.passed
+        and gate_report.numbered_item_count.passed
+    ):
+        skip_structural_llm = True
+        skip_difficulty_llm = True
 
     det_reason = "детерминированная пред-проверка"
     use_batch = judge_batch_mode_enabled() and not fast
@@ -258,6 +288,35 @@ def run_judges_incremental(
     skip_structural_llm = fast or not gate_report.needs_structural_llm()
     skip_difficulty_llm = fast or not gate_report.needs_difficulty_llm(subject=profile.subject)
     skip_semantic_llm = fast or not gate_report.needs_semantic_llm()
+    if (
+        not fast
+        and profile.steps == 1
+        and profile.answer_form in {"открытый", "текст"}
+        and gate_report.answer_collisions.passed
+        and gate_report.text_near_duplicates.passed
+    ):
+        skip_semantic_llm = True
+        skip_structural_llm = True
+        skip_difficulty_llm = True
+    if (
+        not fast
+        and profile.steps == 1
+        and profile.answer_form == "выбор"
+        and profile.subject not in ("math", "english")
+        and gate_report.numbered_item_count.passed
+    ):
+        skip_structural_llm = True
+        skip_difficulty_llm = True
+    if (
+        not fast
+        and profile.subject == "informatics"
+        and profile.steps <= 2
+        and profile.answer_form == "число"
+        and gate_report.answer_collisions.passed
+        and gate_report.numbered_item_count.passed
+    ):
+        skip_structural_llm = True
+        skip_difficulty_llm = True
     det_reason = "детерминированная пред-проверка"
 
     by_idx = {v.idx: v for v in variant_list}

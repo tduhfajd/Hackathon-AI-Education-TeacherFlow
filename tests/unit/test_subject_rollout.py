@@ -7,7 +7,10 @@ from fastapi import HTTPException
 
 from apps.api.config import get_settings
 from apps.api.subjects.loader import get_catalog
-from apps.api.subjects.rollout import filter_subjects_for_rollout
+from apps.api.subjects.rollout import (
+    filter_subjects_for_rollout,
+    validated_method_families,
+)
 from apps.api.subjects.validation import resolve_task_subject_fields
 
 pytestmark = pytest.mark.fast
@@ -79,3 +82,9 @@ def test_resolve_task_accepts_non_demo_when_all_subjects_enabled(
     slug, _, grade, _ = resolve_task_subject_fields("physics", 8, None)
     assert slug == "physics"
     assert grade == 8
+
+
+def test_validated_method_families_includes_demo_families() -> None:
+    families = validated_method_families()
+    assert "math" in families
+    assert "language_foreign" in families

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 
 from apps.api.llm.base import LLMError
@@ -120,12 +121,43 @@ def analyze(
     else:
         raise LLMError(f"unknown LLM_BACKEND: {backend!r}")
 
-    return apply_task_subject_context(
+    profile = apply_task_subject_context(
         profile,
         task_subject=task_subject,
         grade_level=grade_level,
         course_slug=course_slug,
     )
+    return _trim_invariants_for_simple_tasks(profile, task_text=task_text)
+
+
+def _invariant_anchored_in_task(invariant: str, task_text: str) -> bool:
+    """Keep only invariants whose probe word appears in the original task."""
+    words = re.findall(r"[а-яёa-z0-9/]+", invariant.lower(), flags=re.UNICODE)
+    probes = [w for w in words if len(w) >= 5 and w not in {"задание", "формат", "ожидается", "инвариант"}]
+    if not probes:
+        return True
+    task_lower = task_text.lower()
+    return any(p in task_lower for p in probes)
+
+
+def _trim_invariants_for_simple_tasks(
+    profile: AnalyzerOutput,
+    *,
+    task_text: str,
+) -> AnalyzerOutput:
+    """Drop hallucinated invariants on short tasks (breaks structural judge)."""
+    task_lower = task_text.lower()
+    short_algorithm = profile.steps <= 2 and (
+        profile.subject == "informatics"
+        or "сколько шагов" in task_lower
+        or "алгоритм" in task_lower
+    )
+    if profile.steps != 1 and not short_algorithm:
+        return profile
+    anchored = [inv for inv in profile.invariants if _invariant_anchored_in_task(inv, task_text)]
+    if not anchored and profile.invariants:
+        anchored = [profile.invariants[0]]
+    return profile.model_copy(update={"invariants": anchored[:3]})
 
 
 def _analyzer_prompt_variables(

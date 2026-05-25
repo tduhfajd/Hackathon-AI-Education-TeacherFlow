@@ -1,0 +1,34 @@
+id: l03-drama-choice
+subject: literature
+level: "7-8"
+source: school-reader-7
+original_task:
+  text: |
+    Какой жанр описан: действие разворачивается через диалоги персонажей,
+    указаны ремарки, сцена театра?
+    1) лирика  2) драма  3) басня
+  expected_answer: "2"
+  expected_profile:
+    steps: 1
+    operations: ["жанр", "драма"]
+    bloom_level: understand
+    lexical_complexity: A2
+    answer_form: выбор
+reference_variant:
+  text: |
+    Определите жанр: герои говорят репликами, есть указания «уходит», «входит»,
+    текст рассчитан на постановку.
+    1) эпос  2) драма  3) лирика
+  expected_answer: "2"
+  why_accepted: "Те же признаки драматического жанра, выбор из трёх."
+rejection_cases:
+  - text: |
+      Какой жанр описан: действие разворачивается через диалоги персонажей,
+      указаны ремарки, сцена театра?
+      1) лирика  2) драма  3) басня
+    expected_reject_reason: duplicate_phrasing
+    note: "Полное совпадение с эталоном."
+  - text: |
+      Перескажите содержание пьесы в 5 абзацах.
+    expected_reject_reason: step_delta
+    note: "Пересказ вместо определения жанра — другой объём."

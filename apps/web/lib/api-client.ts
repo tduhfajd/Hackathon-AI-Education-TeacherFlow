@@ -188,6 +188,7 @@ export interface PublicConfig {
   subject_catalog_enabled: boolean;
   subjects_all_enabled: boolean;
   demo_subject_slugs: string[];
+  validated_method_families: string[];
 }
 
 export const config = {

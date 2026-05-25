@@ -94,6 +94,22 @@ def check_answer_collisions(
     if profile is not None and profile.answer_form == "выбор":
         return GateVerdict(passed=True)
 
+    if profile is not None and profile.answer_form in {"открытый", "текст"}:
+        ops_blob = " ".join(o.lower() for o in profile.operations)
+        if any(
+            token in ops_blob
+            for token in (
+                "жанр",
+                "категор",
+                "тип",
+                "вид",
+                "классиф",
+                "формулиров",
+                "тема",
+            )
+        ):
+            return GateVerdict(passed=True)
+
     seen: dict[str, list[int]] = {}
     for v in variants.variants:
         key = normalize_answer(v.answer)

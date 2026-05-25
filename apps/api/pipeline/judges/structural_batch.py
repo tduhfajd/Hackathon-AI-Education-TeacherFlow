@@ -78,9 +78,19 @@ def structural_batch_judge(
     for v in variant_list:
         entry = by_idx.get(v.idx)
         if entry is None:
-            raise LLMError(
-                f"structural batch missing idx={v.idx}; got {sorted(by_idx)}"
+            ordered.append(
+                StructuralJudgeOutput(
+                    pass_=False,
+                    missing_invariants=["неполный ответ batch structural judge"],
+                    extras=[],
+                    score=0,
+                    reasoning=(
+                        f"structural batch truncated: expected idx={v.idx}, "
+                        f"got {sorted(by_idx)}"
+                    ),
+                )
             )
+            continue
         ordered.append(
             StructuralJudgeOutput.model_validate(entry.model_dump(exclude={"idx"}))
         )

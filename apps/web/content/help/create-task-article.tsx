@@ -16,15 +16,28 @@ export function HelpCreateTaskArticle() {
       <TaskCreateFormDemo />
 
       <section className="mt-8">
-        <h2 className="text-xl font-semibold">Название и предмет</h2>
+        <h2 className="text-xl font-semibold">Сначала класс, потом предмет</h2>
         <p className="mt-2 text-muted-foreground">
-          Название — для себя: класс, тема, дата контрольной. Сначала выбери{" "}
-          <strong className="text-foreground">класс (1–11)</strong> — список
-          предметов подстроится под программу. Для{" "}
-          <strong className="text-foreground">математики</strong> и{" "}
-          <strong className="text-foreground">английского</strong> действует полный
-          контроль сложности; у остальных предметов в подписи «бета» — качество
-          вариантов может отличаться.
+          Название — для себя: тема, дата контрольной. Обязательно выбери{" "}
+          <strong className="text-foreground">класс (1–11)</strong> — только после
+          этого откроется список предметов по программе школы РФ (ФОП 2026). В{" "}
+          <strong className="text-foreground">6 классе</strong>, например, доступно{" "}
+          <strong className="text-foreground">15 предметов</strong> (биология и
+          география есть, физика и химия — с других классов).
+        </p>
+        <p className="mt-3 text-muted-foreground">
+          <strong className="text-foreground">Математика</strong> и{" "}
+          <strong className="text-foreground">иностранный язык (английский)</strong>{" "}
+          — с полной проверкой сложности (как в демо хакатона). У остальных предметов
+          в списке может быть пометка <strong className="text-foreground">«бета»</strong>
+          : сервис работает, но пороги и подсказки берутся из общей методики предметной
+          семьи, а не из отдельного «золотого» набора.
+        </p>
+        <p className="mt-3 text-sm text-muted-foreground">
+          <strong className="text-foreground">Родной язык</strong>,{" "}
+          <strong className="text-foreground">родная литература</strong> и{" "}
+          <strong className="text-foreground">второй иностранный</strong> — по выбору
+          школы: под полем предмета будет короткая подсказка.
         </p>
       </section>
 

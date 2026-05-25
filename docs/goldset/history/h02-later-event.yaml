@@ -1,0 +1,31 @@
+id: h02-later-event
+subject: history
+level: "6-7"
+source: vpr-history-6
+original_task:
+  text: |
+    Какое событие произошло позже?
+    1) Первый полёт человека в космос (1961)  2) Начало Великой Отечественной войны (1941)
+  expected_answer: "1"
+  expected_profile:
+    steps: 1
+    operations: ["хронология", "датировка"]
+    bloom_level: remember
+    lexical_complexity: A2
+    answer_form: выбор
+reference_variant:
+  text: |
+    Какое событие произошло позже?
+    1) Отмена крепостного права (1861)  2) Куликовская битва (1380)
+  expected_answer: "1"
+  why_accepted: "Та же схема сравнения дат, один выбор, факты заменены."
+rejection_cases:
+  - text: |
+      Какое событие произошло позже?
+      1) Первый полёт человека в космос (1961)  2) Начало Великой Отечественной войны (1941)
+    expected_reject_reason: duplicate_phrasing
+    note: "Дословная копия эталона."
+  - text: |
+      Опишите причины победы в Сталинградской битве.
+    expected_reject_reason: bloom_drift
+    note: "Анализ причин вместо хронологии."

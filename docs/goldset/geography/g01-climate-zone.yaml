@@ -1,0 +1,31 @@
+id: g01-climate-zone
+subject: geography
+level: "6"
+source: atlas-6
+original_task:
+  text: |
+    Какой климатический пояс занимает большую часть территории России?
+    1) тропический  2) умеренный  3) экваториальный
+  expected_answer: "2"
+  expected_profile:
+    steps: 1
+    operations: ["климат", "пояс"]
+    bloom_level: remember
+    lexical_complexity: A2
+    answer_form: выбор
+reference_variant:
+  text: |
+    Укажите пояс, характерный для большей части России по атласу.
+    1) субтропический  2) умеренный  3) арктический
+  expected_answer: "2"
+  why_accepted: "Тот же факт (умеренный пояс), другие отвлекающие варианты."
+rejection_cases:
+  - text: |
+      Какой климатический пояс занимает большую часть территории России?
+      1) тропический  2) умеренный  3) экваториальный
+    expected_reject_reason: duplicate_phrasing
+    note: "Полное совпадение с эталоном."
+  - text: |
+      Назовите столицу Бразилии.
+    expected_reject_reason: bloom_drift
+    note: "Столица вместо климатического пояса."

@@ -11,6 +11,7 @@ from apps.api.llm.json_utils import (
     extract_json_object,
     normalize_json_like,
     salvage_variants_array_json,
+    salvage_verdicts_array_json,
 )
 
 
@@ -166,6 +167,20 @@ def test_salvage_variants_array_json_recovers_complete_objects() -> None:
     assert len(salvaged["variants"]) == 2
     assert salvaged["variants"][0]["idx"] == 0
     assert salvaged["variants"][0]["answer"] == "10\n20"
+
+
+@pytest.mark.fast
+def test_salvage_verdicts_array_json_recovers_complete_objects() -> None:
+    truncated = """```json
+{
+  "verdicts": [
+    {"idx": 0, "pass": false, "missing_invariants": ["тема"], "extras": [], "score": 0, "reasoning": "нет"},
+    {"idx": 1, "pass": true, "missing_invariants": [], "extras": [], "score": 10, "reasoning": "ok"},
+    {"idx": 2, "pass": false, "missing_invariants": ["тема"], "extras": [], "score": 0, "reasoning": "обрез"""
+    salvaged = salvage_verdicts_array_json(truncated)
+    assert salvaged is not None
+    assert len(salvaged["verdicts"]) == 2
+    assert salvaged["verdicts"][1]["pass"] is True
 
 
 @pytest.mark.fast

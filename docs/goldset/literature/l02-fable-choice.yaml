@@ -1,0 +1,33 @@
+id: l02-fable-choice
+subject: literature
+level: "5-6"
+source: school-reader-5
+original_task:
+  text: |
+    Определите жанр по признакам: персонажи — животные, есть поучительный вывод в конце,
+    короткий сюжет.
+    1) лирика  2) басня  3) баллада
+  expected_answer: "2"
+  expected_profile:
+    steps: 1
+    operations: ["жанр", "басня"]
+    bloom_level: understand
+    lexical_complexity: A2
+    answer_form: выбор
+reference_variant:
+  text: |
+    Определите жанр: герои — звери, в финале мораль «не хитри», сюжет короткий.
+    1) лирика  2) басня  3) эпос
+  expected_answer: "2"
+  why_accepted: "Те же признаки басни, формат выбора из трёх, один правильный номер."
+rejection_cases:
+  - text: |
+      Определите жанр по признакам: персонажи — животные, есть поучительный вывод в конце,
+      короткий сюжет.
+      1) лирика  2) басня  3) баллада
+    expected_reject_reason: duplicate_phrasing
+    note: "Дословная копия эталона."
+  - text: |
+      Определите жанр: лирический герой выражает чувства к природе, сюжета нет.
+    expected_reject_reason: bloom_drift
+    note: "Признаки лирики — другой жанр."
