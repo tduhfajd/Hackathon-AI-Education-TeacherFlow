@@ -14,7 +14,13 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from apps.api.pipeline.generator import format_repair_notes, generate, generate_single
+from apps.api.config import get_settings
+from apps.api.pipeline.generator import (
+    _generator_max_tokens,
+    format_repair_notes,
+    generate,
+    generate_single,
+)
 from apps.api.pipeline.schemas import (
     AnalyzerOutput,
     GeneratedVariant,
@@ -368,3 +374,25 @@ def test_generate_single_preserves_target_idx() -> None:
             fixture_id="m01",
         )
         assert v.idx == target
+
+
+@pytest.mark.fast
+def test_generator_max_tokens_scales_with_n(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GIGACHAT_MAX_TOKENS_GENERATOR", "16384")
+    get_settings.cache_clear()
+    try:
+        assert _generator_max_tokens(2) == 4096  # min 4096, scaled 3800
+        assert _generator_max_tokens(6) == 9000
+        assert _generator_max_tokens(10) == 14200
+    finally:
+        get_settings.cache_clear()
+
+
+@pytest.mark.fast
+def test_generator_max_tokens_respects_env_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GIGACHAT_MAX_TOKENS_GENERATOR", "8192")
+    get_settings.cache_clear()
+    try:
+        assert _generator_max_tokens(10) == 8192
+    finally:
+        get_settings.cache_clear()
