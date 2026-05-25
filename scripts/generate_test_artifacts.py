@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Generate upload test fixtures: txt, docx, pdf, png, jpeg.
+"""Generate upload test fixtures: txt, docx, pdf, png.
 
-Each worksheet contains 7–10 school-style tasks (realistic self-study / control work).
+Each worksheet contains **2 school-style tasks** (demo / smoke uploads).
+Math worksheets include LaTeX ($...$, $$...$$) rendered via KaTeX in PDF.
 
-Output: docs/test-artifacts/{math,english}/*.{txt,docx,pdf,png,jpeg}
+Output: docs/test-artifacts/{math,english}/*.{txt,docx,pdf,png}
 
 Run from repo root:
     python3 scripts/generate_test_artifacts.py
@@ -12,127 +13,96 @@ Run from repo root:
 from __future__ import annotations
 
 import html
+import sys
 import textwrap
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 OUT = REPO_ROOT / "docs" / "test-artifacts"
 
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
 # (id, subject, title, header lines, numbered tasks)
 SAMPLES: list[tuple[str, str, str, list[str], list[str]]] = [
     (
-        "math_01_fractions",
+        "math_01_katex_algebra",
         "math",
-        "Самостоятельная работа № 3. Обыкновенные дроби",
+        "Самостоятельная работа. Квадратные уравнения (KaTeX)",
         [
-            "Математика, 5 класс",
+            "Математика, 8 класс",
             "Фамилия, имя: _________________________   Дата: __________",
-            "Время выполнения: 25 минут. Калькулятор не использовать.",
+            "Время: 20 минут. Запишите полное решение там, где указано.",
             "",
-            "Часть A. Найдите значение выражения (запишите только число).",
+            "В условиях использована математическая запись (LaTeX / KaTeX).",
         ],
         [
-            "1) Найдите 1/2 от числа 48.",
-            "2) Найдите 3/4 от числа 60.",
-            "3) Найдите 2/5 от числа 35.",
-            "4) Найдите 5/6 от числа 54.",
-            "",
-            "Часть B. Сравните дроби, поставив знак <, > или =.",
-            "",
-            "5) Сравните 3/8 и 1/4.",
-            "6) Сравните 5/12 и 7/18.",
-            "",
-            "Часть C. Текстовые задачи.",
-            "",
-            "7) В корзине 24 яблока. 1/3 яблок — зелёные. Сколько зелёных яблок?",
-            "8) Торт разделили на 12 равных кусков. Съели 5 кусков. Какую часть торта съели? (Ответ — дробь в виде a/b.)",
-            "9) Ученик прочитал 3/10 книги. В книге 120 страниц. Сколько страниц он прочитал?",
-            "10) Мама испекла 20 пирожков. 1/4 с мясом, остальные с капустой. Сколько пирожков с капустой?",
+            "1) Решите уравнение $$x^2 - 7x + 12 = 0$$. Запишите оба корня.",
+            "2) Для уравнения $$2x^2 - 3x + 1 = 0$$ вычислите дискриминант по формуле "
+            "$$D = b^2 - 4ac$$ и укажите, сколько корней имеет уравнение.",
         ],
     ),
     (
-        "math_02_mixed_grade6",
+        "math_02_katex_geometry",
         "math",
-        "Самостоятельная работа № 5. Десятичные дроби и задачи",
+        "Рабочий лист. Геометрия: формулы (KaTeX)",
         [
-            "Математика, 6 класс",
-            "Вариант 2",
+            "Математика, 7–8 класс",
+            "Вариант для демонстрации формул",
             "Фамилия, имя: _________________________   Класс: _____",
             "",
-            "Решите задачи. В ответах указывайте число или краткое решение, где нужно.",
         ],
         [
-            "1) Сложите: 2,35 + 1,48.",
-            "2) Вычислите: 5,6 − 2,75.",
-            "3) Найдите произведение: 0,4 · 25.",
-            "4) Разделите: 7,2 : 0,9.",
-            "5) Из пункта А в пункт Б выехал велосипедист со скоростью 12 км/ч. Расстояние 36 км. Сколько часов он был в пути?",
-            "6) Теплоход прошёл 180 км за 6 часов. Какова его средняя скорость?",
-            "7) В магазине купили 3 кг яблок по 85 руб./кг и 2 кг груш по 110 руб./кг. Сколько рублей заплатили?",
-            "8) Прямоугольник имеет длину 8 см и ширину 5 см. Найдите его периметр.",
-            "9) Найдите площадь прямоугольника со сторонами 6 см и 4 см.",
-            "10) Запишите 3/4 в виде десятичной дроби (если возможно — конечную).",
+            "1) Прямоугольный треугольник с катетами $a = 6$ см и $b = 8$ см. "
+            "Найдите гипотенузу $c$ по теореме Пифагора "
+            "$$c = \\sqrt{a^2 + b^2}$$ (округлите до десятых).",
+            "2) Круг радиуса $r = 5$ см. Найдите площадь по формуле $$S = \\pi r^2$$. "
+            "Возьмите $\\pi \\approx 3{,}14$.",
         ],
     ),
     (
-        "english_01_present_simple",
+        "english_01_reading_a2",
         "english",
-        "Self-study Worksheet: Present Simple",
+        "Worksheet: Daily routine (A2)",
         [
-            "English language · Level A2 · Unit 4",
+            "English language · Level A2",
             "Name: _________________________   Class: _____   Date: __________",
             "",
-            "A. Complete the sentences with the correct form of the verb in brackets.",
+            "Read the text and answer the questions in full sentences.",
+            "",
+            "Text: Every morning Anna wakes up at 7:00. She has breakfast and walks "
+            "to school with her friend Tom. In the evening she does her homework and "
+            "reads for twenty minutes before bed.",
         ],
         [
-            "1) She _____ (play) tennis every Sunday.",
-            "2) They _____ (watch) TV in the evening.",
-            "3) My brother _____ (study) English twice a week.",
-            "4) The shop _____ (open) at 9 a.m.",
-            "5) We _____ (not / like) cold weather.",
-            "",
-            "B. Make questions for the answers.",
-            "",
-            "6) _____ you _____ (live) in Moscow? — Yes, I do.",
-            "7) _____ she _____ (speak) French? — No, she doesn't.",
-            "",
-            "C. Correct the mistake in each sentence (write the full correct sentence).",
-            "",
-            "8) He don't go to school on Saturdays.",
-            "9) Do she works in a hospital?",
-            "10) My parents plays golf on holidays.",
+            "1) What time does Anna wake up? What does she do before she goes to school?",
+            "2) Who does Anna walk to school with? How long does she read in the evening?",
         ],
     ),
     (
-        "english_02_past_simple",
+        "english_02_grammar_b1",
         "english",
-        "Self-study Worksheet: Past Simple",
+        "Worksheet: First conditional (B1)",
         [
-            "English language · Level A2 · Unit 6",
+            "English language · Level B1",
             "Name: _________________________   Date: __________",
             "",
-            "A. Write the Past Simple form of the verb in brackets.",
+            "A. Grammar — two tasks.",
         ],
         [
-            "1) Yesterday we _____ (visit) our grandparents.",
-            "2) She _____ (finish) her homework at 7 p.m.",
-            "3) They _____ (not / go) to the cinema last night.",
-            "4) _____ you _____ (see) the new film? — Yes, I did.",
-            "5) He _____ (buy) a new bike last month.",
-            "",
-            "B. Put the words in the correct order.",
-            "",
-            "6) did / you / what / eat / for breakfast / ?",
-            "7) on holiday / we / in July / were",
-            "",
-            "C. Read and answer (one short sentence).",
-            "",
-            "8) Tom walked to school because the bus was late. Why did Tom walk?",
-            "9) The weather was rainy, so the match was cancelled. What happened to the match?",
-            "10) Last year Anna lived in Sochi. Where did Anna live last year?",
+            "1) Complete the sentences with the correct form of the verb in brackets. "
+            "Use the first conditional.\n"
+            "   If it _____ (rain) tomorrow, we _____ (stay) at home and "
+            "_____ (watch) a film.",
+            "2) Rewrite the second sentence so that it has the same meaning as the first. "
+            "Use the word in capitals.\n"
+            "   «I can't go to the party because I don't have a ticket.» "
+            "WOULD — If I _____ a ticket, I _____ to the party.",
         ],
     ),
 ]
+
+FORMATS = (".txt", ".docx", ".pdf", ".png")
 
 
 def _all_lines(header: list[str], tasks: list[str]) -> list[str]:
@@ -159,10 +129,19 @@ def _is_section_header(line: str) -> bool:
             "Name:",
             "Время",
             "Вариант",
-            "Self-study",
+            "Worksheet",
+            "Read the",
+            "Text:",
+            "В условиях",
+            "Рабочий",
             "Самостоятельная",
         )
     )
+
+
+def _line_for_docx(line: str) -> str:
+    """DOCX: keep LaTeX delimiters as plain text for upload/editor tests."""
+    return line.replace("\\", "\\")
 
 
 def write_docx(path: Path, title: str, header: list[str], tasks: list[str]) -> None:
@@ -175,45 +154,65 @@ def write_docx(path: Path, title: str, header: list[str], tasks: list[str]) -> N
         if not line.strip():
             doc.add_paragraph("")
             continue
-        p = doc.add_paragraph(line)
+        p = doc.add_paragraph(_line_for_docx(line))
         if _is_section_header(line):
             p.runs[0].bold = True
     doc.add_paragraph("")
-    note = doc.add_paragraph("TeacherFlow · тестовый лист для проверки загрузки (7–10 заданий)")
+    note = doc.add_paragraph(
+        "TeacherFlow · тестовый лист (2 задания). "
+        "В PDF математика отображается через KaTeX."
+    )
     note.runs[0].font.size = Pt(9)
     note.runs[0].italic = True
     doc.save(path)
 
 
+def _line_to_html(line: str) -> str:
+    if not line.strip():
+        return "<br/>"
+    if _is_section_header(line):
+        return f"<p><strong>{html.escape(line)}</strong></p>"
+    if "$" in line:
+        return f"<p>{line}</p>"
+    return f"<p>{html.escape(line)}</p>"
+
+
 def write_pdf(path: Path, title: str, header: list[str], tasks: list[str]) -> None:
     from weasyprint import HTML
 
+    from apps.api.exports.math_render import katex_static_dir, render_math_in_html
+
     parts: list[str] = [f"<h1>{html.escape(title)}</h1>"]
     for line in _all_lines(header, tasks):
-        if not line.strip():
-            parts.append("<br/>")
-        elif _is_section_header(line):
-            parts.append(f"<p><strong>{html.escape(line)}</strong></p>")
-        else:
-            parts.append(f"<p>{html.escape(line)}</p>")
-    parts.append('<p class="meta">TeacherFlow · тестовый PDF (самостоятельная работа)</p>')
-    body = "\n".join(parts)
+        parts.append(_line_to_html(line))
+    parts.append('<p class="meta">TeacherFlow · тестовый PDF (KaTeX для математики)</p>')
+    body = render_math_in_html("\n".join(parts))
+
+    katex_dir = katex_static_dir()
+    katex_link = (
+        '<link rel="stylesheet" href="katex.min.css"/>' if katex_dir else ""
+    )
     html_doc = f"""<!DOCTYPE html>
 <html lang="ru">
 <head><meta charset="utf-8"/>
+{katex_link}
 <style>
   @page {{ size: A4; margin: 1.5cm 2cm; }}
   body {{ font-family: "DejaVu Sans", sans-serif; font-size: 11.5pt; line-height: 1.45; }}
   h1 {{ font-size: 16pt; color: #1e3a5f; margin-bottom: 0.6em; }}
-  p {{ margin: 0.25em 0; }}
+  p {{ margin: 0.35em 0; }}
   .meta {{ font-size: 9pt; color: #666; margin-top: 1.5em; }}
+  .katex-display {{ margin: 0.5em 0; }}
 </style>
 </head>
 <body>
 {body}
 </body>
 </html>"""
-    HTML(string=html_doc).write_pdf(path)
+    if katex_dir:
+        HTML(string=html_doc, base_url=str(katex_dir) + "/").write_pdf(path)
+    else:
+        HTML(string=html_doc).write_pdf(path)
 
 
 def _find_font() -> str | None:
@@ -230,7 +229,21 @@ def _find_font() -> str | None:
     return None
 
 
-def write_image(path: Path, title: str, header: list[str], tasks: list[str], fmt: str) -> None:
+def _plain_for_image(line: str) -> str:
+    """Raster preview: readable text without relying on KaTeX rendering."""
+    return (
+        line.replace("$$", "")
+        .replace("$", "")
+        .replace("\\sqrt", "√")
+        .replace("\\pi", "π")
+        .replace("{,}", ",")
+        .replace("\\approx", "≈")
+        .replace("^2", "²")
+        .replace("\\", "")
+    )
+
+
+def write_image(path: Path, title: str, header: list[str], tasks: list[str]) -> None:
     from PIL import Image, ImageDraw, ImageFont
 
     font_path = _find_font()
@@ -258,7 +271,8 @@ def write_image(path: Path, title: str, header: list[str], tasks: list[str], fmt
             lines_render.append(("", False))
             continue
         bold = _is_section_header(line)
-        for part in textwrap.wrap(line, width=wrap_width) or [line]:
+        plain = _plain_for_image(line)
+        for part in textwrap.wrap(plain, width=wrap_width) or [plain]:
             lines_render.append((part, bold))
 
     total_h = margin + line_h_title + 20
@@ -268,7 +282,7 @@ def write_image(path: Path, title: str, header: list[str], tasks: list[str], fmt
         else:
             total_h += line_h_header if bold else line_h_body
     total_h += margin + 40
-    height = max(1600, min(total_h, 3200))
+    height = max(900, min(total_h, 2400))
 
     img = Image.new("RGB", (width, height), color=(255, 255, 255))
     draw = ImageDraw.Draw(img)
@@ -285,38 +299,48 @@ def write_image(path: Path, title: str, header: list[str], tasks: list[str], fmt
 
     draw.text(
         (margin, height - 36),
-        "TeacherFlow · тестовый скан самостоятельной работы",
+        "TeacherFlow · тестовый скан (2 задания)",
         fill=(120, 120, 120),
         font=font_small,
     )
 
-    if fmt == "jpeg":
-        img.save(path, format="JPEG", quality=92)
-    else:
-        img.save(path, format="PNG")
+    img.save(path, format="PNG")
+
+
+def _cleanup_folder(folder: Path, keep_stems: set[str]) -> None:
+    if not folder.is_dir():
+        return
+    for p in folder.iterdir():
+        if p.is_file() and p.stem not in keep_stems:
+            p.unlink()
+            print(f"  removed stale {p.relative_to(OUT)}")
 
 
 def write_readme() -> None:
     content = """# Тестовые артефакты для загрузки
 
-Реалистичные **самостоятельные работы** (по **7–10 заданий** в каждом файле) для теста `POST /tasks/upload`, парсера PDF/DOCX и OCR.
+Комплект **демонстрационных листов**: в каждом файле **ровно 2 задания** — удобно как эталон для генерации вариантов и для проверки загрузки `POST /tasks/upload`.
 
 ## Комплекты
 
-| ID | Предмет | Заданий | Эталон для генерации (пример) |
-|----|---------|---------|-------------------------------|
-| `math_01_fractions` | Мат. 5 кл., дроби | 10 | Задание 2: «Найдите 3/4 от числа 60» |
-| `math_02_mixed_grade6` | Мат. 6 кл., смешанная | 10 | Задание 5: задача на движение 12 км/ч, 36 км |
-| `english_01_present_simple` | English A2 | 10 | Задание 1: She (play) tennis… |
-| `english_02_past_simple` | English A2 | 10 | Задание 1: Yesterday we (visit)… |
+| ID | Предмет | Содержание | KaTeX / LaTeX |
+|----|---------|------------|----------------|
+| `math_01_katex_algebra` | Мат. 8 кл. | Квадратное уравнение + дискриминант | Да (`$$...$$`, `$...$`) |
+| `math_02_katex_geometry` | Мат. 7–8 кл. | Пифагор + площадь круга | Да |
+| `english_01_reading_a2` | English A2 | Текст + 2 вопроса по тексту | — |
+| `english_02_grammar_b1` | English B1 | First conditional (2 задания) | — |
 
-Форматы каждого комплекта: `.txt`, `.docx`, `.pdf`, `.png`, `.jpeg`.
+Форматы каждого комплекта: `.txt`, `.docx`, `.pdf`, `.png`.
+
+- **PDF (математика):** формулы отрисованы через **KaTeX** (как в экспорте TeacherFlow).
+- **TXT / DOCX:** LaTeX-разметка в тексте — для проверки загрузки и редактора.
+- **PNG:** «скан» листа (формулы упрощены до Unicode для читаемости OCR).
 
 ## Использование в UI
 
-1. Загрузите любой файл с дашборда.
-2. Проверьте распознанный текст (особенно для фото).
-3. Для генерации вариантов можно вставить **одно** задание из листа в поле текста или загрузить файл целиком — analyzer увидит весь лист.
+1. Создайте задание → загрузите любой файл или вставьте текст из `.txt`.
+2. Для математики с формулами лучше проверить **PDF** и повторно открыть эталон в редакторе (KaTeX).
+3. Для генерации вариантов можно взять **одно** из двух заданий как эталон или весь лист целиком.
 
 ## Проверка парсера
 
@@ -326,11 +350,11 @@ from pathlib import Path
 from apps.api.pipeline.parser import parse
 root = Path('docs/test-artifacts')
 for p in sorted(root.rglob('*.*')):
-    if p.suffix not in {'.txt','.pdf','.docx','.png','.jpeg'}: continue
+    if p.suffix not in {'.txt','.pdf','.docx','.png'}: continue
     mime = {
         '.txt':'text/plain', '.pdf':'application/pdf',
         '.docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        '.png':'image/png', '.jpeg':'image/jpeg',
+        '.png':'image/png',
     }[p.suffix]
     d = parse(p.read_bytes(), mime)
     print(p.name, d.char_count, 'chars')
@@ -347,13 +371,9 @@ python3 scripts/generate_test_artifacts.py
 
 
 def main() -> None:
-    # Remove old filename if renamed
-    old = OUT / "math" / "math_02_word_problem.txt"
-    if old.exists():
-        for ext in (".txt", ".docx", ".pdf", ".png", ".jpeg"):
-            p = OUT / "math" / f"math_02_word_problem{ext}"
-            if p.exists():
-                p.unlink()
+    keep_stems = {sample_id for sample_id, *_ in SAMPLES}
+    for subj in ("math", "english"):
+        _cleanup_folder(OUT / subj, keep_stems)
 
     for sample_id, subject, title, header, tasks in SAMPLES:
         folder = OUT / subject
@@ -364,9 +384,8 @@ def main() -> None:
         write_txt(base.with_suffix(".txt"), header, tasks)
         write_docx(base.with_suffix(".docx"), title, header, tasks)
         write_pdf(base.with_suffix(".pdf"), title, header, tasks)
-        write_image(base.with_suffix(".png"), title, header, tasks, "png")
-        write_image(base.with_suffix(".jpeg"), title, header, tasks, "jpeg")
-        print(f"  {subject}/{sample_id}.*  (~{n_tasks} numbered tasks)")
+        write_image(base.with_suffix(".png"), title, header, tasks)
+        print(f"  {subject}/{sample_id}  ({n_tasks} tasks) → {', '.join(FORMATS)}")
 
     write_readme()
     print(f"\nDone → {OUT.relative_to(REPO_ROOT)}/")

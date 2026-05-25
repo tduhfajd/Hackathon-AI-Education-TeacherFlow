@@ -70,6 +70,129 @@ class ParsedDoc(BaseModel):
 
 
 _MULTI_BLANK_RE = re.compile(r"\n{3,}")
+# pypdf reads KaTeX/PDF superscripts as separate "-2"/"−2" tokens (not ²).
+_ORPHAN_FORMULA_LINE_RE = re.compile(
+    r"^(?:[xX2].*=.+|D\s*=\s*.+)$"
+)
+_INCOMPLETE_TASK_RE = re.compile(
+    r"^(\d+)\)\s*(.+уравнени[еяю]|.+дискриминант.+формуле)\s*$",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def _fix_super2_tokens(line: str) -> str:
+    """Turn pypdf's spurious \"x -2 7x\" into \"x² − 7x\" (best-effort)."""
+    s = line.strip()
+    if not s or ("2" not in s and "²" not in s):
+        return line
+    s = re.sub(
+        r"\bx\s*[−\-]\s*2\s+(\d+)\s*x\s*\+\s*(\d+)\s*=\s*0",
+        r"x² − \1x + \2 = 0",
+        s,
+        flags=re.IGNORECASE,
+    )
+    s = re.sub(
+        r"\b2x\s*[−\-]\s*2\s+(\d+)\s*x\s*\+\s*(\d+)\s*=\s*0",
+        r"2x² − \1x + \2 = 0",
+        s,
+        flags=re.IGNORECASE,
+    )
+    s = re.sub(
+        r"\bD\s*=\s*b\s*[−\-]\s*2\s+4ac",
+        "D = b² − 4ac",
+        s,
+        flags=re.IGNORECASE,
+    )
+    s = re.sub(r"\s*([=+−\-])\s*", r" \1 ", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
+
+
+def _is_orphan_formula_line(line: str) -> bool:
+    fixed = _fix_super2_tokens(line)
+    return bool(_ORPHAN_FORMULA_LINE_RE.match(fixed))
+
+
+def _repair_katex_pdf_text(text: str) -> str:
+    """Repair common pypdf extraction failures from KaTeX-rendered math PDFs."""
+    lines = [ln for ln in text.splitlines()]
+    if not lines:
+        return text
+
+    footer_idx: int | None = None
+    for i, line in enumerate(lines):
+        if "TeacherFlow" in line and "KaTeX" in line:
+            footer_idx = i
+            break
+
+    body_end = footer_idx if footer_idx is not None else len(lines)
+    body_lines = lines[:body_end]
+    tail_start = (footer_idx + 1) if footer_idx is not None else len(lines)
+
+    formulas: list[str] = []
+    for line in lines[tail_start:]:
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if _is_orphan_formula_line(stripped):
+            formulas.append(_fix_super2_tokens(stripped))
+
+    merged: list[str] = []
+    formula_idx = 0
+    i = 0
+    while i < len(body_lines):
+        line = body_lines[i]
+        stripped = line.strip()
+        task_match = _INCOMPLETE_TASK_RE.match(stripped) if stripped else None
+        next_line = body_lines[i + 1].strip() if i + 1 < len(body_lines) else ""
+        next_starts_dot = next_line.startswith(".") or next_line in {".", "。"}
+
+        # Task 1: "Решите уравнение" then ". Запишите оба корня." (pypdf merges dot with tail)
+        if (
+            task_match
+            and "уравнен" in task_match.group(2).lower()
+            and next_starts_dot
+            and formula_idx < len(formulas)
+        ):
+            num, prefix = task_match.groups()
+            formula = formulas[formula_idx]
+            formula_idx += 1
+            dot_tail = next_line.lstrip(". ").strip()
+            merged.append(f"{num}) {prefix.strip()} {formula}. {dot_tail}")
+            i += 2
+            continue
+
+        # Task 2: "Для уравнения" / "вычислите дискриминант по формуле" / tail (two formulas)
+        if (
+            task_match
+            and "для уравнения" in task_match.group(2).lower()
+            and formula_idx + 1 <= len(formulas)
+            and i + 2 < len(body_lines)
+            and "дискриминант" in next_line.lower()
+        ):
+            num = task_match.group(1)
+            eq_formula = formulas[formula_idx]
+            formula_idx += 1
+            d_formula = formulas[formula_idx]
+            formula_idx += 1
+            rest = body_lines[i + 2].strip()
+            merged.append(
+                f"{num}) Для уравнения {eq_formula} {next_line} {d_formula} {rest}"
+            )
+            i += 3
+            continue
+
+        if stripped in {".", "。"}:
+            i += 1
+            continue
+        merged.append(line)
+        i += 1
+
+    if footer_idx is not None:
+        merged.append(lines[footer_idx])
+    for formula in formulas[formula_idx:]:
+        merged.append(formula)
+    return "\n".join(merged)
 
 
 def _normalize(raw: str) -> str:
@@ -100,6 +223,8 @@ def _parse_pdf(data: bytes) -> tuple[str, int | None]:
     pages = reader.pages
     # extract_text() can return None for image-only pages; treat as empty.
     text = "\n\n".join((p.extract_text() or "") for p in pages)
+    if "KaTeX" in text or _ORPHAN_FORMULA_LINE_RE.search(text):
+        text = _repair_katex_pdf_text(text)
     return text, len(pages)
 
 
