@@ -39,22 +39,23 @@ def test_analyzer_output_math_requires_numeric_fields() -> None:
 
 
 @pytest.mark.fast
-def test_analyzer_output_math_rejects_english_fields() -> None:
-    """subject=math must NOT have cefr_level or grammar_targets."""
-    with pytest.raises(ValidationError, match="cefr_level"):
-        AnalyzerOutput(
-            subject="math",
-            steps=2,
-            operations=["умножение"],
-            bloom_level="apply",
-            lexical_complexity="A2",
-            answer_form="число",
-            invariants=["задача математическая"],
-            numeric_range_class="int_0_100",
-            solution_uniqueness="unique",
-            cefr_level="A2",
-            grammar_targets=None,
-        )
+def test_analyzer_output_math_strips_spurious_english_fields() -> None:
+    """subject=math drops cefr_level / grammar_targets if the LLM set them."""
+    out = AnalyzerOutput(
+        subject="math",
+        steps=2,
+        operations=["умножение"],
+        bloom_level="apply",
+        lexical_complexity="A2",
+        answer_form="число",
+        invariants=["задача математическая"],
+        numeric_range_class="int_0_100",
+        solution_uniqueness="unique",
+        cefr_level="A2",
+        grammar_targets=["Present Simple"],
+    )
+    assert out.cefr_level is None
+    assert out.grammar_targets is None
 
 
 @pytest.mark.fast
@@ -74,38 +75,44 @@ def test_analyzer_output_english_requires_cefr_and_grammar() -> None:
 
 
 @pytest.mark.fast
-def test_analyzer_output_english_rejects_math_fields() -> None:
-    """subject=english must NOT have numeric_range_class or solution_uniqueness."""
-    with pytest.raises(ValidationError, match="numeric_range_class"):
-        AnalyzerOutput(
-            subject="english",
-            steps=1,
-            operations=["перевод"],
-            bloom_level="apply",
-            lexical_complexity="A2",
-            answer_form="текст",
-            invariants=["задача на перевод"],
-            cefr_level="A2",
-            grammar_targets=["Present Simple"],
-            numeric_range_class="int_0_100",
-            solution_uniqueness=None,
-        )
+def test_analyzer_output_english_strips_spurious_math_fields() -> None:
+    """subject=english drops numeric_range_class / solution_uniqueness if set."""
+    out = AnalyzerOutput(
+        subject="english",
+        steps=1,
+        operations=["перевод"],
+        bloom_level="apply",
+        lexical_complexity="A2",
+        answer_form="текст",
+        invariants=["задача на перевод"],
+        cefr_level="A2",
+        grammar_targets=["Conditionals I"],
+        numeric_range_class="int_0_100",
+        solution_uniqueness="unique",
+    )
+    assert out.numeric_range_class is None
+    assert out.solution_uniqueness is None
+    assert out.grammar_targets == ["Conditionals I"]
 
 
 @pytest.mark.fast
-def test_analyzer_output_unknown_rejects_all_extensions() -> None:
-    """subject=unknown must have all subject-specific fields null."""
-    with pytest.raises(ValidationError, match="subject=unknown"):
-        AnalyzerOutput(
-            subject="unknown",
-            steps=1,
-            operations=["неизвестно"],
-            bloom_level="apply",
-            lexical_complexity="A2",
-            answer_form="текст",
-            invariants=["неопределённая задача"],
-            numeric_range_class="int_0_100",
-        )
+def test_analyzer_output_unknown_strips_all_extensions() -> None:
+    """subject=unknown nulls subject-specific fields from a confused LLM."""
+    out = AnalyzerOutput(
+        subject="unknown",
+        steps=1,
+        operations=["неизвестно"],
+        bloom_level="apply",
+        lexical_complexity="A2",
+        answer_form="текст",
+        invariants=["неопределённая задача"],
+        numeric_range_class="int_0_100",
+        cefr_level="A2",
+        grammar_targets=["articles"],
+    )
+    assert out.numeric_range_class is None
+    assert out.cefr_level is None
+    assert out.grammar_targets is None
 
 
 @pytest.mark.fast
