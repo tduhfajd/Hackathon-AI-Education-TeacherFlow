@@ -1,5 +1,5 @@
 ---
-version: "1.12"
+version: "1.13"
 last_updated: "2026-05-25"
 target_subjects: ["all_school_subjects_ru_2026"]
 description: "Generator prompt — N variants with subject pack and method-family rules."

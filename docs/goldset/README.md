@@ -40,7 +40,7 @@ docs/goldset/
 ├── english/
 │   ├── e01-present-simple.yaml
 │   └── ... (5 total)
-├── russian_language/      ← report-only until cassettes + blocking (5)
+├── russian_language/      ← blocking (5)
 ├── literature/            ← smoke (l01)
 ├── history/               ← smoke, social_science
 ├── biology/               ← smoke, natural_science
@@ -114,7 +114,7 @@ A new reason = new column in the antipattern bench AND a new test case here. Don
 | Tier | Command | Scope |
 |---|---|---|
 | `smoke` | `GOLDSET_TIER=smoke pytest tests/goldset.py` | One fixture per `method_family` present |
-| `coverage` | default / `make goldset` (live) | All YAMLs under blocking dirs (`math`, `english`) |
+| `coverage` | default / `make goldset` (live) | All YAMLs under blocking dirs (`math`, `english`, `russian_language`) |
 | `strict` | `GOLDSET_TIER=strict pytest tests/goldset.py` | Every subject directory |
 
 After the run, pytest prints a per-family table (pass / skip / report-only fail).

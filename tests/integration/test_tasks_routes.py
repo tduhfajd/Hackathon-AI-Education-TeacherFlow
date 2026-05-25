@@ -390,6 +390,33 @@ async def test_delete_task_cross_user_404(client: AsyncClient) -> None:
     assert r2.status_code == 200
 
 
+async def test_create_task_biology_grade_6_when_rollout_on(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from apps.api.config import get_settings
+
+    get_settings.cache_clear()
+    monkeypatch.setenv("SUBJECT_CATALOG_ENABLED", "1")
+    monkeypatch.setenv("SUBJECTS_ALL_ENABLED", "1")
+    get_settings.cache_clear()
+
+    token = await _signup(client, "bio6@example.com")
+    r = await client.post(
+        "/tasks",
+        headers=await _auth(token),
+        json={
+            "title": "Грибы",
+            "subject": "biology",
+            "grade_level": 6,
+            "original_text": "К какому царству относятся шампиньоны?",
+        },
+    )
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["subject"] == "biology"
+    assert body["grade_level"] == 6
+
+
 async def test_create_task_rejects_non_demo_subject_when_rollout_off(
     client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

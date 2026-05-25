@@ -13,6 +13,7 @@
   <a href="https://teacherflow.ru">teacherflow.ru</a> ·
   <a href="https://teacherflow.ru/help">Справка</a> ·
   <a href="https://api.teacherflow.ru/docs">API</a> ·
+  <a href="docs/HACKATHON-DEMO.md">Демо</a> ·
   <a href="docs/HACKATHON-CHECKLIST.md">Чеклист</a> ·
   <a href="docs/hackathon-coverage-report.md">Покрытие кейса</a> ·
   <a href="docs/hackathon-closure-backlog.md">Бэклог 110/110</a>
@@ -32,9 +33,12 @@
 | **Контакты** | [@vadim_evgrafov](https://t.me/vadim_evgrafov) |
 | **Репозиторий** | https://gitlab.vadimevgrafov.ru/learning/teacherflow |
 
-Каталог **всех обязательных предметов РФ (1–11 класс)** в UI; goldset gate на
-**математике** и **английском** (демо-качество). Остальные предметы — family-policies
-и бета-метки; расширение goldset — [`docs/goldset/ROADMAP.md`](docs/goldset/ROADMAP.md).
+Каталог **всех обязательных предметов РФ (1–11 класс)** в UI: сначала **класс**, затем
+предметы по ФОП 2026 (например, **15 предметов в 6 классе**). Goldset gate (blocking):
+**математика**, **английский**, **русский язык**; остальные — family-policies и
+метка «бета» в форме. Сценарий для жюри: [`docs/HACKATHON-DEMO.md`](docs/HACKATHON-DEMO.md),
+примеры заданий 6 класса: [`docs/grade-6-sample-tasks.md`](docs/grade-6-sample-tasks.md).
+Расширение goldset — [`docs/goldset/ROADMAP.md`](docs/goldset/ROADMAP.md).
 
 ---
 
@@ -140,7 +144,7 @@ semantic_judge            → 1× Lite
 
 1. Откройте https://teacherflow.ru
 2. **Зарегистрируйтесь** (или войдите, если уже создавали аккаунт): укажите **email** и **пароль** (минимум 8 символов) — подтверждение почты не требуется.
-3. **«Новое задание»** — текст или [тестовый лист](docs/test-artifacts/README.md) (PDF/DOCX/**PPTX**/фото).
+3. **«Новое задание»** — выберите **класс** (для вау-эффекта: **6** → 15 предметов), затем предмет; текст или [тестовый лист](docs/test-artifacts/README.md) (PDF/DOCX/**PPTX**/фото).
 4. **Проанализировать** эталон (панель профиля сложности) — опционально до генерации.
 5. **Режим проверки:** для демо скорости — **«Быстрый»** (~30–60 с, без LLM-судей); для методики — **«Полный»** (3 судьи + голосование).
 6. Стратегии: базовые + расширенные (`order`, `units_names`, `step_reorder`); опционально **диапазон чисел** и **зафиксированные фрагменты** условия.
@@ -180,7 +184,7 @@ semantic_judge            → 1× Lite
 
 | Возможность | Описание |
 |-------------|----------|
-| **Goldset gate** | 15 эталонов (10 math + 5 english), pass-rate ≥ 80% на GigaChat в CI |
+| **Goldset gate** | Blocking: math + english + russian_language (≥ 80% на GigaChat в CI); полный каталог — `make goldset-strict` |
 | **Antipatterns** | 7 заведомо плохих кейсов — reject-rate ≥ 80% |
 | **Идемпотентность** | Повторный запуск генерации с теми же параметрами не плодит дубликаты |
 | **Rate limit** | 20 генераций/час на пользователя, 100 req/min на IP |

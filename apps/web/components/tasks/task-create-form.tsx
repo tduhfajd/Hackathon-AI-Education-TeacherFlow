@@ -9,23 +9,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { RichTextEditor } from "@/components/editor";
-import {
-  ApiError,
-  subjects as subjectsApi,
-  tasks,
-  type CatalogSubject,
-} from "@/lib/api-client";
+import { ApiError, tasks, type CatalogSubject } from "@/lib/api-client";
 import {
   betaSubjectSuffix,
-  conditionalSubjectHint,
-  coursesForGrade,
-  DEMO_SUBJECT_SLUGS,
-  filterCatalogSubjects,
   groupCatalogSubjects,
-  subjectAvailableInGrade,
   SUBJECT_GROUP_ORDER,
 } from "@/lib/subject-catalog-ui";
-import { usePublicConfig } from "@/lib/use-public-config";
+import { useSubjectCatalogSelection } from "@/lib/use-subject-catalog-selection";
 
 interface Props {
   onCancel: () => void;
@@ -44,11 +34,13 @@ function SubjectGroupedSelect({
   value,
   onChange,
   disabled,
+  validatedFamilies,
 }: {
   subjects: CatalogSubject[];
   value: string;
   onChange: (slug: string) => void;
   disabled?: boolean;
+  validatedFamilies: ReadonlySet<string>;
 }) {
   const groups = groupCatalogSubjects(subjects);
   const hasAny = SUBJECT_GROUP_ORDER.some(
@@ -90,7 +82,7 @@ function SubjectGroupedSelect({
             {list.map((s) => (
               <option key={s.slug} value={s.slug}>
                 {s.label}
-                {betaSubjectSuffix(s.slug)}
+                {betaSubjectSuffix(s, validatedFamilies)}
               </option>
             ))}
           </optgroup>
@@ -102,16 +94,8 @@ function SubjectGroupedSelect({
 
 export function TaskCreateForm({ onCancel, onCreated }: Props) {
   const router = useRouter();
-  const { config: publicConfig, loading: publicConfigLoading } = usePublicConfig();
   const [title, setTitle] = React.useState("");
   const [gradeLevel, setGradeLevel] = React.useState<number>(6);
-  const [catalogSubjects, setCatalogSubjects] = React.useState<CatalogSubject[]>(
-    []
-  );
-  const [catalogLoading, setCatalogLoading] = React.useState(true);
-  const [subjectSearch, setSubjectSearch] = React.useState("");
-  const [subject, setSubject] = React.useState("math");
-  const [courseSlug, setCourseSlug] = React.useState("");
   const [originalText, setOriginalText] = React.useState("");
   const [originalHtml, setOriginalHtml] = React.useState("");
   const [inputMode, setInputMode] = React.useState<InputMode>("text");
@@ -119,75 +103,26 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  React.useEffect(() => {
-    if (publicConfigLoading || !publicConfig.subject_catalog_enabled) {
-      return;
-    }
-    let cancelled = false;
-    setCatalogLoading(true);
-    setError(null);
-    subjectsApi
-      .catalog(gradeLevel)
-      .then((data) => {
-        if (cancelled) return;
-        const available = data.subjects.filter((s) =>
-          subjectAvailableInGrade(s, gradeLevel)
-        );
-        setCatalogSubjects(available);
-        if (!available.some((s) => s.slug === subject)) {
-          setSubject(available[0]?.slug ?? "math");
-          setCourseSlug("");
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setError("Не удалось загрузить список предметов.");
-      })
-      .finally(() => {
-        if (!cancelled) setCatalogLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [gradeLevel, publicConfigLoading, publicConfig.subject_catalog_enabled]);
-
-  const rolloutSubjects = React.useMemo(() => {
-    if (publicConfig.subjects_all_enabled) {
-      return catalogSubjects;
-    }
-    return catalogSubjects.filter((s) => DEMO_SUBJECT_SLUGS.has(s.slug));
-  }, [catalogSubjects, publicConfig.subjects_all_enabled]);
-
-  const filteredSubjects = React.useMemo(
-    () => filterCatalogSubjects(rolloutSubjects, subjectSearch),
-    [rolloutSubjects, subjectSearch]
-  );
-
-  const selectedSubject = catalogSubjects.find((s) => s.slug === subject);
-  const courseOptions = selectedSubject
-    ? coursesForGrade(selectedSubject, gradeLevel)
-    : [];
-  const needsCourse = courseOptions.length > 0;
-  const showConditionalHint =
-    selectedSubject?.required_status === "conditional";
-
-  React.useEffect(() => {
-    if (!needsCourse) {
-      setCourseSlug("");
-      return;
-    }
-    if (!courseOptions.some((c) => c.slug === courseSlug)) {
-      setCourseSlug(courseOptions[0]?.slug ?? "");
-    }
-  }, [needsCourse, courseOptions, courseSlug]);
-
-  React.useEffect(() => {
-    if (
-      filteredSubjects.length > 0 &&
-      !filteredSubjects.some((s) => s.slug === subject)
-    ) {
-      setSubject(filteredSubjects[0].slug);
-    }
-  }, [filteredSubjects, subject]);
+  const {
+    publicConfig,
+    publicConfigLoading,
+    catalogSubjects,
+    catalogLoading,
+    catalogError,
+    filteredSubjects,
+    subjectSearch,
+    setSubjectSearch,
+    subject,
+    setSubject,
+    courseSlug,
+    setCourseSlug,
+    needsCourse,
+    subjectHint,
+    validatedFamilies,
+    subjectFieldsReady,
+    resetSubjectSearch,
+    courseOptions,
+  } = useSubjectCatalogSelection(gradeLevel);
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -236,15 +171,11 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
     }
   };
 
+  const displayError = error ?? catalogError;
+
   const isValid =
     title.trim().length > 0 &&
-    publicConfig.subject_catalog_enabled &&
-    !catalogLoading &&
-    !publicConfigLoading &&
-    catalogSubjects.length > 0 &&
-    filteredSubjects.length > 0 &&
-    filteredSubjects.some((s) => s.slug === subject) &&
-    (!needsCourse || courseSlug.length > 0) &&
+    subjectFieldsReady &&
     (inputMode === "text" ? originalText.trim().length > 0 : file !== null);
 
   return (
@@ -272,7 +203,7 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
           value={String(gradeLevel)}
           onChange={(e) => {
             setGradeLevel(Number(e.target.value));
-            setSubjectSearch("");
+            resetSubjectSearch();
           }}
           disabled={submitting || catalogLoading}
         >
@@ -313,14 +244,15 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
             value={subject}
             onChange={setSubject}
             disabled={submitting || catalogLoading}
+            validatedFamilies={validatedFamilies}
           />
         )}
-        {showConditionalHint ? (
+        {subjectHint ? (
           <p
             className="rounded-md border border-amber-200/80 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-100"
             role="status"
           >
-            {conditionalSubjectHint()}
+            {subjectHint}
           </p>
         ) : null}
       </div>
@@ -398,9 +330,9 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
         </div>
       )}
 
-      {error ? (
+      {displayError ? (
         <p className="text-sm text-destructive" role="alert">
-          {error}
+          {displayError}
         </p>
       ) : null}
 

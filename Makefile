@@ -86,6 +86,18 @@ goldset: ## Methodology gate (LIVE): gigachat + TF_ALLOW_LIVE_LLM=1, pass-rate â
 		exit 1; \
 	fi
 
+.PHONY: goldset-strict
+goldset-strict: ## Full catalog sweep (LIVE): all docs/goldset dirs, report-only for non-blocking
+	@if [ -f tests/goldset.py ] && [ -f tests/antipattern.py ]; then \
+		_ca_bundle="$${GIGACHAT_CA_BUNDLE:-$(GIGACHAT_CA_DEFAULT)}"; \
+		TF_ALLOW_LIVE_LLM=1 LLM_BACKEND=gigachat GIGACHAT_ASYNC=1 GOLDSET_TIER=strict \
+		GIGACHAT_CA_BUNDLE="$$_ca_bundle" \
+		$(PYTEST) -q tests/goldset.py tests/antipattern.py; \
+	else \
+		echo "goldset gate not wired yet â€” Day 1 PR #5 / Day 3 work."; \
+		exit 1; \
+	fi
+
 .PHONY: goldset-smoke
 goldset-smoke: ## Goldset SMOKE on FAKE: replays cassettes only (NOT a quality gate)
 	@if [ ! -f tests/goldset.py ] || [ ! -f tests/antipattern.py ]; then \

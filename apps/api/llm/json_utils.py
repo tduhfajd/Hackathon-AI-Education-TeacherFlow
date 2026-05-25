@@ -181,6 +181,64 @@ def salvage_variants_array_json(content: str) -> dict[str, Any] | None:
     return {"variants": variants}
 
 
+def salvage_verdicts_array_json(content: str) -> dict[str, Any] | None:
+    """Extract complete batch-judge verdict objects from a truncated payload."""
+    s = strip_markdown_json_fence(content)
+    key = '"verdicts"'
+    key_at = s.find(key)
+    if key_at == -1:
+        return None
+    bracket = s.find("[", key_at)
+    if bracket == -1:
+        return None
+
+    verdicts: list[Any] = []
+    i = bracket + 1
+    length = len(s)
+    while i < length:
+        while i < length and s[i] in " \t\n\r,":
+            i += 1
+        if i >= length or s[i] == "]":
+            break
+        if s[i] != "{":
+            break
+        depth = 0
+        in_string = False
+        escape = False
+        start_obj = i
+        for j in range(i, length):
+            c = s[j]
+            if escape:
+                escape = False
+                continue
+            if c == "\\" and in_string:
+                escape = True
+                continue
+            if c == '"':
+                in_string = not in_string
+                continue
+            if in_string:
+                continue
+            if c == "{":
+                depth += 1
+            elif c == "}":
+                depth -= 1
+                if depth == 0:
+                    chunk = s[start_obj : j + 1]
+                    try:
+                        verdicts.append(json.loads(normalize_json_like(chunk)))
+                    except json.JSONDecodeError:
+                        return None
+                    i = j + 1
+                    break
+        else:
+            break
+
+    if not verdicts:
+        return None
+    return {"verdicts": verdicts}
+
+
 def close_truncated_json_object(content: str) -> str:
     """Close a JSON object the model cut off mid-string or mid-brace.
 

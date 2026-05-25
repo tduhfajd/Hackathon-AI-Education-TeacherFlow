@@ -15,6 +15,7 @@ Selection order (plan §6 / phase 5):
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -117,9 +118,9 @@ def _load_yaml_raw(stem: str) -> dict[str, Any]:
     return data
 
 
-def load_policy_document(stem: str, *, _stack: frozenset[str] | None = None) -> PolicyDocument:
-    """Load a policy by file stem with ``extends`` merge."""
-    stack = _stack or frozenset()
+def _load_policy_document_impl(stem: str, *, _stack: frozenset[str]) -> PolicyDocument:
+    """Load a policy by file stem with ``extends`` merge (uncached)."""
+    stack = _stack
     if stem in stack:
         raise ValueError(f"policy extends cycle: {' -> '.join((*stack, stem))}")
 
@@ -127,7 +128,7 @@ def load_policy_document(stem: str, *, _stack: frozenset[str] | None = None) -> 
     extends = raw.get("extends")
     if extends is not None:
         parent_stem = str(extends).removeprefix("./").removesuffix(".yaml")
-        parent = load_policy_document(parent_stem, _stack=stack | {stem})
+        parent = _load_policy_document_uncached(parent_stem, _stack=stack | {stem})
         merged_thresholds = _deep_merge_dict(parent.thresholds, raw.get("thresholds") or {})
         merged_extras = _deep_merge_dict(parent.extras, raw.get("extras") or {})
         strict_axes = raw.get("strict_axes") or parent.strict_axes
@@ -151,6 +152,22 @@ def load_policy_document(stem: str, *, _stack: frozenset[str] | None = None) -> 
             f"{stem}.yaml policy_name must be {expected_name!r}, got {doc.policy_name!r}"
         )
     return doc
+
+
+def _load_policy_document_uncached(stem: str, *, _stack: frozenset[str] | None = None) -> PolicyDocument:
+    return _load_policy_document_impl(stem, _stack=_stack or frozenset())
+
+
+@lru_cache(maxsize=128)
+def _load_policy_document_cached(stem: str) -> PolicyDocument:
+    return _load_policy_document_impl(stem, _stack=frozenset())
+
+
+def load_policy_document(stem: str, *, _stack: frozenset[str] | None = None) -> PolicyDocument:
+    """Load a policy by file stem with ``extends`` merge."""
+    if _stack is None:
+        return _load_policy_document_cached(stem)
+    return _load_policy_document_impl(stem, _stack=_stack)
 
 
 def resolve_policy_stem(

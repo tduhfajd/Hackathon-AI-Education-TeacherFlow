@@ -7,6 +7,9 @@ from apps.api.subjects.schemas import SubjectEntry
 
 DEMO_SUBJECT_SLUGS = frozenset({"math", "english"})
 
+# Method families with blocking goldset / hackathon-grade pipeline quality.
+VALIDATED_METHOD_FAMILIES = frozenset({"math", "language_foreign"})
+
 
 def subject_catalog_enabled() -> bool:
     return get_settings().subject_catalog_enabled
@@ -29,3 +32,11 @@ def filter_subjects_for_rollout(subjects: list[SubjectEntry]) -> list[SubjectEnt
 
 def is_demo_subject(slug: str) -> bool:
     return slug in DEMO_SUBJECT_SLUGS
+
+
+def validated_method_families() -> frozenset[str]:
+    return VALIDATED_METHOD_FAMILIES
+
+
+def is_validated_method_family(method_family: str) -> bool:
+    return method_family in VALIDATED_METHOD_FAMILIES

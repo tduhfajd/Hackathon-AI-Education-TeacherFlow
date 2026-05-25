@@ -57,6 +57,7 @@ from apps.api.llm.json_utils import (
     extract_json_object,
     normalize_json_like,
     salvage_variants_array_json,
+    salvage_verdicts_array_json,
 )
 
 T = TypeVar("T", bound=BaseModel)
@@ -82,9 +83,10 @@ def _parse_chat_json(content: str) -> dict[str, Any]:
         except json.JSONDecodeError:
             continue
 
-    salvaged = salvage_variants_array_json(content)
-    if salvaged is not None:
-        return salvaged
+    for salvage_fn in (salvage_variants_array_json, salvage_verdicts_array_json):
+        salvaged = salvage_fn(content)
+        if salvaged is not None:
+            return salvaged
 
     raise LLMError(f"GigaChat content is not valid JSON: {content[:500]}") from None
 
@@ -326,7 +328,32 @@ class GigaChatClient:
             request_id=request_id,
             max_tokens=max_tokens,
         )
-        return _parse_chat_json(content)
+        try:
+            return _parse_chat_json(content)
+        except LLMError as exc:
+            if "not valid JSON" not in str(exc):
+                raise
+            from apps.api.observability.subject_metrics import record_json_validation_failure
+
+            record_json_validation_failure(prompt="chat", request_id=request_id)
+            record_llm_call(1)
+            retry_messages = [
+                *messages,
+                {"role": "assistant", "content": content[:8000]},
+                {
+                    "role": "user",
+                    "content": (
+                        "Ответ должен быть строго одним JSON-объектом без markdown, "
+                        "комментариев и текста до/после. Повтори."
+                    ),
+                },
+            ]
+            retry_content = self._post_chat_content(
+                messages=retry_messages,
+                request_id=request_id,
+                max_tokens=max_tokens,
+            )
+            return _parse_chat_json(retry_content)
 
     def _post_chat_content(
         self,

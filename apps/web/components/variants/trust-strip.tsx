@@ -5,6 +5,10 @@ import * as React from "react";
 import { Badge } from "@/components/ui/badge";
 import type { VariantSet } from "@/lib/api-client";
 import { isFastQualityMode, variantSetQualityMode } from "@/lib/quality-mode";
+import {
+  formatPolicyBadge,
+  isBetaSubjectSlug,
+} from "@/lib/trust-strip-labels";
 
 /**
  * Trust strip — methodology visible above the variant grid (REVIEW §6.2).
@@ -32,6 +36,15 @@ export function TrustStrip({ variantSet }: Props) {
   const judgesAgreePercent = fast
     ? null
     : computeJudgesAgreePercent(variantSet.variants);
+  const policy = formatPolicyBadge(
+    variantSet.policy_name,
+    variantSet.policy_version
+  );
+  const profileSubject =
+    typeof variantSet.profile?.subject === "string"
+      ? variantSet.profile.subject
+      : undefined;
+  const showBeta = isBetaSubjectSlug(profileSubject);
 
   return (
     <div
@@ -41,12 +54,17 @@ export function TrustStrip({ variantSet }: Props) {
       aria-label="Подпись методологии"
     >
       <span className="text-muted-foreground">Методология:</span>
-      <Badge
-        tone="neutral"
-        title={`Версия policy, под которой создавался этот набор. policy_name=${variantSet.policy_name}.`}
-      >
-        policy v{variantSet.policy_version}
+      <Badge tone="neutral" title={policy.title}>
+        {policy.label}
       </Badge>
+      {showBeta ? (
+        <Badge
+          tone="warn"
+          title="Предмет вне demo math/english: качество вариантов в режиме бета, goldset по method_family."
+        >
+          бета-предмет
+        </Badge>
+      ) : null}
       <Badge tone="neutral" title={GOLDSET_TOOLTIP}>
         эталонный набор: {GOLDSET_TOTAL} задач (CI)
       </Badge>

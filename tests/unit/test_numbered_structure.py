@@ -46,6 +46,12 @@ _MC_VARIANT_MULTILINE = """\
 4) Бактерии
 """
 
+_SPLIT_MC_REFERENCE = """\
+Что нужно сделать в первую очередь при задымлении?
+1) Спрятаться  2) Сообщить взрослому
+3) Потушить самому  4) Продолжить урок
+"""
+
 
 @pytest.mark.fast
 def test_count_numbered_task_items_reference() -> None:
@@ -96,6 +102,11 @@ def test_apply_numbered_structural_overlay_fails_single_task() -> None:
 
 
 @pytest.mark.fast
+def test_count_numbered_task_items_ignores_split_mc_option_rows() -> None:
+    assert count_numbered_task_items(_SPLIT_MC_REFERENCE) == 0
+
+
+@pytest.mark.fast
 def test_numbered_overlay_skips_single_question_multiple_choice() -> None:
     """Answer-choice numbering must not be treated as a multi-task worksheet."""
     variants = GeneratorOutput(
@@ -119,6 +130,34 @@ def test_numbered_overlay_skips_single_question_multiple_choice() -> None:
     assert out[0].pass_
     assert out[1].pass_
     assert check_numbered_item_count(_MC_REFERENCE, variants).passed
+
+
+@pytest.mark.fast
+def test_numbered_overlay_skips_split_mc_reference() -> None:
+    variant_text = (
+        "Что делать при сигнализации?\n"
+        "1) Выйти по маршруту  2) Спрятаться  3) Снять видео  4) Ждать"
+    )
+    variants = GeneratorOutput(
+        variants=[
+            GeneratedVariant(idx=0, text=variant_text, answer="1"),
+            GeneratedVariant(idx=1, text=variant_text, answer="2"),
+        ]
+    )
+    prior_ok = StructuralJudgeOutput(
+        pass_=True,
+        missing_invariants=[],
+        extras=[],
+        score=10,
+        reasoning="ok",
+    )
+    out = apply_numbered_structural_overlay(
+        reference_text=_SPLIT_MC_REFERENCE,
+        variants=variants,
+        structural=[prior_ok, prior_ok],
+    )
+    assert all(s.pass_ for s in out)
+    assert check_numbered_item_count(_SPLIT_MC_REFERENCE, variants).passed
 
 
 @pytest.mark.fast

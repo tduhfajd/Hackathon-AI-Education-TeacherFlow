@@ -12,6 +12,7 @@ from apps.api.policies import (
     strict_axes_for_policy,
     validate_all_policies,
 )
+from apps.api.policies.loader import _load_policy_document_cached
 
 
 @pytest.mark.fast
@@ -33,6 +34,13 @@ def test_validate_all_policies_discovers_family_files() -> None:
 
 
 @pytest.mark.fast
+def test_load_policy_document_cached_returns_same_object() -> None:
+    _load_policy_document_cached.cache_clear()
+    first = load_policy_document("math")
+    second = load_policy_document("math")
+    assert first is second
+
+
 def test_math_extends_base_thresholds() -> None:
     math_doc = load_policy_document("math")
     base_doc = load_policy_document("_base")
