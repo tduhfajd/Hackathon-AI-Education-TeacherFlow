@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from fastapi import HTTPException
 
 from apps.api.config import get_settings
 from apps.api.subjects.loader import get_catalog
@@ -36,3 +37,37 @@ def test_resolve_task_when_catalog_disabled(monkeypatch: pytest.MonkeyPatch) -> 
     assert slug == "math"
     assert grade == 6
     assert course is None
+
+
+def test_resolve_task_rejects_non_demo_when_all_subjects_disabled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    get_settings.cache_clear()
+    monkeypatch.setenv("SUBJECT_CATALOG_ENABLED", "1")
+    monkeypatch.setenv("SUBJECTS_ALL_ENABLED", "0")
+    with pytest.raises(HTTPException) as exc_info:
+        resolve_task_subject_fields("physics", 8, None)
+    assert exc_info.value.status_code == 422
+    assert exc_info.value.detail == "Выберите предмет из списка"
+
+
+def test_resolve_task_accepts_demo_when_all_subjects_disabled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    get_settings.cache_clear()
+    monkeypatch.setenv("SUBJECT_CATALOG_ENABLED", "1")
+    monkeypatch.setenv("SUBJECTS_ALL_ENABLED", "0")
+    slug, _, grade, _ = resolve_task_subject_fields("english", 6, None)
+    assert slug == "english"
+    assert grade == 6
+
+
+def test_resolve_task_accepts_non_demo_when_all_subjects_enabled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    get_settings.cache_clear()
+    monkeypatch.setenv("SUBJECT_CATALOG_ENABLED", "1")
+    monkeypatch.setenv("SUBJECTS_ALL_ENABLED", "1")
+    slug, _, grade, _ = resolve_task_subject_fields("physics", 8, None)
+    assert slug == "physics"
+    assert grade == 8

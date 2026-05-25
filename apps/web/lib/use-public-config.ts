@@ -2,16 +2,11 @@
 
 import * as React from "react";
 
-import { config, type PublicConfig } from "@/lib/api-client";
-
-const DEFAULT_CONFIG: PublicConfig = {
-  subject_catalog_enabled: true,
-  subjects_all_enabled: true,
-  demo_subject_slugs: ["english", "math"],
-};
+import { config } from "@/lib/api-client";
+import { FAIL_CLOSED_PUBLIC_CONFIG } from "@/lib/public-config-default";
 
 export function usePublicConfig() {
-  const [data, setData] = React.useState<PublicConfig>(DEFAULT_CONFIG);
+  const [data, setData] = React.useState(FAIL_CLOSED_PUBLIC_CONFIG);
   const [loading, setLoading] = React.useState(true);
 
   React.useEffect(() => {
@@ -22,7 +17,7 @@ export function usePublicConfig() {
         if (!cancelled) setData(cfg);
       })
       .catch(() => {
-        if (!cancelled) setData(DEFAULT_CONFIG);
+        if (!cancelled) setData(FAIL_CLOSED_PUBLIC_CONFIG);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);

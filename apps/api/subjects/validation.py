@@ -5,7 +5,11 @@ from __future__ import annotations
 from fastapi import HTTPException, status
 
 from apps.api.subjects.loader import get_catalog, get_subject, validate_subject_grade_course
-from apps.api.subjects.rollout import DEMO_SUBJECT_SLUGS, subject_catalog_enabled
+from apps.api.subjects.rollout import (
+    DEMO_SUBJECT_SLUGS,
+    subject_catalog_enabled,
+    subjects_all_enabled,
+)
 
 
 def resolve_task_subject_fields(
@@ -35,6 +39,11 @@ def resolve_task_subject_fields(
             detail="Выберите предмет из списка",
         )
     canonical = entry.slug
+    if not subjects_all_enabled() and canonical not in DEMO_SUBJECT_SLUGS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Выберите предмет из списка",
+        )
     normalized_course = (course_slug or "").strip().lower() or None
     ok, msg = validate_subject_grade_course(
         canonical,
