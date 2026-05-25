@@ -18,9 +18,20 @@ export type ZakazchikSectionMeta = {
   order: number;
 };
 
+/** `faq` — Q&A blocks; `article` — one long customer-facing page. */
+export type ZakazchikSectionFormat = "faq" | "article";
+
 export type ZakazchikSection = {
   meta: ZakazchikSectionMeta;
+  format?: ZakazchikSectionFormat;
   faq: ZakazchikFaqItem[];
+  /** Full article text when format is `article` (use `##` for h2). */
+  body?: string;
+};
+
+export type ZakazchikTocItem = {
+  id: string;
+  question: string;
 };
 
 export type ZakazchikSearchHit = {

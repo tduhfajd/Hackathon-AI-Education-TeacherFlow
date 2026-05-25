@@ -1,8 +1,8 @@
-import type { ZakazchikFaqItem } from "@/lib/zakazchik/types";
+import type { ZakazchikTocItem } from "@/lib/zakazchik/types";
 import { cn } from "@/lib/utils";
 
 type FaqTocProps = {
-  items: ZakazchikFaqItem[];
+  items: ZakazchikTocItem[];
   className?: string;
 };
 
