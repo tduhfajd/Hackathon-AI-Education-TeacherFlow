@@ -222,11 +222,23 @@ def _magnitude_in_class(value: float, numeric_range_class: str) -> bool:
             return True
 
 
+def _numbered_structure_applies(reference_text: str) -> bool:
+    """Apply numbered-line parity only to multi-task worksheets (2+ tasks).
+
+    Single questions with answer choices ``1) … 2) …`` on one or more lines are
+    not worksheets — variants may lay out options on separate lines without
+    violating structure.
+    """
+    return count_numbered_task_items(reference_text) >= 2
+
+
 def check_numbered_item_count(
     reference_text: str,
     variants: GeneratorOutput,
 ) -> GateVerdict:
     """Fail when variant bodies have fewer/more numbered items than the reference."""
+    if not _numbered_structure_applies(reference_text):
+        return GateVerdict(passed=True)
     expected = count_numbered_task_items(reference_text)
     if expected == 0:
         return GateVerdict(passed=True)
@@ -272,9 +284,10 @@ def apply_numbered_structural_overlay(
     structural: list[StructuralJudgeOutput],
 ) -> list[StructuralJudgeOutput]:
     """Override structural verdicts when numbered item count does not match reference."""
-    expected = count_numbered_task_items(
-        strip_worksheet_boilerplate(reference_text)
-    )
+    stripped_ref = strip_worksheet_boilerplate(reference_text)
+    if not _numbered_structure_applies(stripped_ref):
+        return structural
+    expected = count_numbered_task_items(stripped_ref)
     if expected == 0:
         return structural
 

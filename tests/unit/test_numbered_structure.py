@@ -33,6 +33,19 @@ _TWO_TASKS_PLAIN = (
     "2) Вычислите дискриминант уравнения $4x^2 - 5x + 1 = 0$."
 )
 
+_MC_REFERENCE = """\
+К какой группе живых организмов относится шампиньон?
+1) Растения  2) Животные  3) Грибы  4) Бактерии
+"""
+
+_MC_VARIANT_MULTILINE = """\
+К какой группе относится дрожжевой грибок?
+1) Растения
+2) Животные
+3) Грибы
+4) Бактерии
+"""
+
 
 @pytest.mark.fast
 def test_count_numbered_task_items_reference() -> None:
@@ -80,6 +93,32 @@ def test_apply_numbered_structural_overlay_fails_single_task() -> None:
     assert not out[0].pass_
     assert out[0].score == 0
     assert out[1].pass_
+
+
+@pytest.mark.fast
+def test_numbered_overlay_skips_single_question_multiple_choice() -> None:
+    """Answer-choice numbering must not be treated as a multi-task worksheet."""
+    variants = GeneratorOutput(
+        variants=[
+            GeneratedVariant(idx=0, text=_MC_VARIANT_MULTILINE, answer="3"),
+            GeneratedVariant(idx=1, text=_MC_VARIANT_MULTILINE, answer="3"),
+        ]
+    )
+    prior_ok = StructuralJudgeOutput(
+        pass_=True,
+        missing_invariants=[],
+        extras=[],
+        score=10,
+        reasoning="ok",
+    )
+    out = apply_numbered_structural_overlay(
+        reference_text=_MC_REFERENCE,
+        variants=variants,
+        structural=[prior_ok, prior_ok],
+    )
+    assert out[0].pass_
+    assert out[1].pass_
+    assert check_numbered_item_count(_MC_REFERENCE, variants).passed
 
 
 @pytest.mark.fast
