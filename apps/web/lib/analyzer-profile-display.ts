@@ -56,8 +56,12 @@ const NUMERIC_RANGE_LABELS: Record<string, string> = {
   mixed: "Смешанные числа",
 };
 
-export function subjectLabel(subject: string | undefined): string {
+export function subjectLabel(
+  subject: string | undefined,
+  labels?: Record<string, string>
+): string {
   if (!subject) return "—";
+  if (labels?.[subject]) return labels[subject];
   return SUBJECT_LABELS[subject] ?? subject;
 }
 

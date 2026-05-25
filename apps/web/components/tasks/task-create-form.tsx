@@ -15,6 +15,15 @@ import {
   tasks,
   type CatalogSubject,
 } from "@/lib/api-client";
+import {
+  betaSubjectSuffix,
+  conditionalSubjectHint,
+  coursesForGrade,
+  filterCatalogSubjects,
+  groupCatalogSubjects,
+  subjectAvailableInGrade,
+  SUBJECT_GROUP_ORDER,
+} from "@/lib/subject-catalog-ui";
 
 interface Props {
   onCancel: () => void;
@@ -28,26 +37,65 @@ const GRADES = Array.from({ length: 11 }, (_, i) => i + 1);
 const ACCEPTED_FILE_TYPES =
   ".txt,.pdf,.docx,.doc,.png,.jpg,.jpeg,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/png,image/jpeg";
 
-function subjectAvailableInGrade(entry: CatalogSubject, grade: number): boolean {
-  if (entry.grades.includes(grade)) return true;
-  return entry.courses.some((c) => c.grades.includes(grade));
-}
+function SubjectGroupedSelect({
+  subjects,
+  value,
+  onChange,
+  disabled,
+}: {
+  subjects: CatalogSubject[];
+  value: string;
+  onChange: (slug: string) => void;
+  disabled?: boolean;
+}) {
+  const groups = groupCatalogSubjects(subjects);
+  const hasAny = SUBJECT_GROUP_ORDER.some(
+    (key) => (groups.get(key)?.length ?? 0) > 0
+  );
 
-function coursesForGrade(entry: CatalogSubject, grade: number) {
-  return entry.courses.filter((c) => c.grades.includes(grade));
-}
-
-function requiredStatusLabel(status: CatalogSubject["required_status"]): string {
-  switch (status) {
-    case "conditional":
-      return " (по выбору школы)";
-    case "profile_or_choice":
-      return " (профиль)";
-    case "required_transition":
-      return " (переходный)";
-    default:
-      return "";
+  if (!hasAny) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Нет предметов по вашему запросу. Сбросьте поиск или выберите другой
+        класс.
+      </p>
+    );
   }
+
+  return (
+    <Select
+      id="subject"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      disabled={disabled}
+    >
+      {SUBJECT_GROUP_ORDER.map((key) => {
+        const list = groups.get(key) ?? [];
+        if (list.length === 0) return null;
+        return (
+          <optgroup
+            key={key}
+            label={
+              key === "required"
+                ? "Обязательные"
+                : key === "required_transition"
+                  ? "Переходный период"
+                  : key === "conditional"
+                    ? "По выбору школы"
+                    : "Профиль / на выбор"
+            }
+          >
+            {list.map((s) => (
+              <option key={s.slug} value={s.slug}>
+                {s.label}
+                {betaSubjectSuffix(s.slug)}
+              </option>
+            ))}
+          </optgroup>
+        );
+      })}
+    </Select>
+  );
 }
 
 export function TaskCreateForm({ onCancel, onCreated }: Props) {
@@ -58,6 +106,7 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
     []
   );
   const [catalogLoading, setCatalogLoading] = React.useState(true);
+  const [subjectSearch, setSubjectSearch] = React.useState("");
   const [subject, setSubject] = React.useState("math");
   const [courseSlug, setCourseSlug] = React.useState("");
   const [originalText, setOriginalText] = React.useState("");
@@ -70,6 +119,7 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
   React.useEffect(() => {
     let cancelled = false;
     setCatalogLoading(true);
+    setError(null);
     subjectsApi
       .catalog(gradeLevel)
       .then((data) => {
@@ -94,11 +144,18 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
     };
   }, [gradeLevel]);
 
+  const filteredSubjects = React.useMemo(
+    () => filterCatalogSubjects(catalogSubjects, subjectSearch),
+    [catalogSubjects, subjectSearch]
+  );
+
   const selectedSubject = catalogSubjects.find((s) => s.slug === subject);
   const courseOptions = selectedSubject
     ? coursesForGrade(selectedSubject, gradeLevel)
     : [];
   const needsCourse = courseOptions.length > 0;
+  const showConditionalHint =
+    selectedSubject?.required_status === "conditional";
 
   React.useEffect(() => {
     if (!needsCourse) {
@@ -109,6 +166,15 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
       setCourseSlug(courseOptions[0]?.slug ?? "");
     }
   }, [needsCourse, courseOptions, courseSlug]);
+
+  React.useEffect(() => {
+    if (
+      filteredSubjects.length > 0 &&
+      !filteredSubjects.some((s) => s.slug === subject)
+    ) {
+      setSubject(filteredSubjects[0].slug);
+    }
+  }, [filteredSubjects, subject]);
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -161,6 +227,8 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
     title.trim().length > 0 &&
     !catalogLoading &&
     catalogSubjects.length > 0 &&
+    filteredSubjects.length > 0 &&
+    filteredSubjects.some((s) => s.slug === subject) &&
     (!needsCourse || courseSlug.length > 0) &&
     (inputMode === "text" ? originalText.trim().length > 0 : file !== null);
 
@@ -187,7 +255,10 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
         <Select
           id="grade"
           value={String(gradeLevel)}
-          onChange={(e) => setGradeLevel(Number(e.target.value))}
+          onChange={(e) => {
+            setGradeLevel(Number(e.target.value));
+            setSubjectSearch("");
+          }}
           disabled={submitting || catalogLoading}
         >
           {GRADES.map((g) => (
@@ -199,20 +270,40 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="subject">Предмет</Label>
-        <Select
-          id="subject"
-          value={subject}
-          onChange={(e) => setSubject(e.target.value)}
+        <Label htmlFor="subject_search">Предмет</Label>
+        <Input
+          id="subject_search"
+          type="search"
+          placeholder="Поиск по названию…"
+          value={subjectSearch}
+          onChange={(e) => setSubjectSearch(e.target.value)}
           disabled={submitting || catalogLoading}
-        >
-          {catalogSubjects.map((s) => (
-            <option key={s.slug} value={s.slug}>
-              {s.label}
-              {requiredStatusLabel(s.required_status)}
-            </option>
-          ))}
-        </Select>
+          aria-describedby="subject-hint"
+        />
+        {catalogLoading ? (
+          <p id="subject-hint" className="text-sm text-muted-foreground">
+            Загрузка предметов для {gradeLevel} класса…
+          </p>
+        ) : catalogSubjects.length === 0 ? (
+          <p id="subject-hint" className="text-sm text-destructive" role="alert">
+            Для этого класса нет доступных предметов в каталоге.
+          </p>
+        ) : (
+          <SubjectGroupedSelect
+            subjects={filteredSubjects}
+            value={subject}
+            onChange={setSubject}
+            disabled={submitting || catalogLoading}
+          />
+        )}
+        {showConditionalHint ? (
+          <p
+            className="rounded-md border border-amber-200/80 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-100"
+            role="status"
+          >
+            {conditionalSubjectHint()}
+          </p>
+        ) : null}
       </div>
 
       {needsCourse ? (
@@ -265,14 +356,14 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
         <div className="space-y-2">
           <Label htmlFor="text">Текст задания</Label>
           <RichTextEditor
-            id="text"
-            value={originalHtml}
-            onChange={(html, plain) => {
-              setOriginalHtml(html);
-              setOriginalText(plain);
-            }}
+            value={originalText}
+            valueHtml={originalHtml}
+            onChangeHtml={setOriginalHtml}
+            onChangeText={setOriginalText}
             placeholder="Вставьте условие задачи..."
-            disabled={submitting}
+            editable={!submitting}
+            minHeight="200px"
+            showToolbar
           />
         </div>
       ) : (

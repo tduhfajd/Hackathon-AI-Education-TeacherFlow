@@ -13,6 +13,7 @@ import { TaskList } from "@/components/tasks/task-list";
 import { ProductIcon } from "@/components/icons/product-icon";
 import { Button } from "@/components/ui/button";
 import { ApiError, tasks as tasksApi, type Task } from "@/lib/api-client";
+import { useSubjectCatalog } from "@/lib/use-subject-catalog";
 
 export default function DashboardPage() {
   const state = useAuthGuard();
@@ -47,6 +48,7 @@ export default function DashboardPage() {
 }
 
 function DashboardBody() {
+  const { labels: subjectLabels } = useSubjectCatalog();
   const [items, setItems] = React.useState<Task[] | null>(null);
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [creating, setCreating] = React.useState(false);
@@ -103,7 +105,7 @@ function DashboardBody() {
       {items === null ? (
         <p className="text-sm text-muted-foreground">Загрузка заданий…</p>
       ) : (
-        <TaskList tasks={items} />
+        <TaskList tasks={items} subjectLabels={subjectLabels} />
       )}
     </section>
   );

@@ -38,6 +38,7 @@ import {
   type VariationType,
 } from "@/lib/api-client";
 import { isFastQualityMode, variantSetQualityMode } from "@/lib/quality-mode";
+import { useSubjectCatalog } from "@/lib/use-subject-catalog";
 
 // Day 5 (deprecated): fixture_id was hard-pinned per subject so the fake
 // backend returned deterministic variants. As of P0-1 (2026-05-21) the
@@ -152,6 +153,7 @@ function ReferenceCard({
   onTaskUpdated: (task: Task) => void;
   onTaskDeleted: () => void;
 }) {
+  const { labels: subjectLabels } = useSubjectCatalog();
   const [analyzeLoading, setAnalyzeLoading] = React.useState(false);
   const [analyzeError, setAnalyzeError] = React.useState<string | null>(null);
 
@@ -200,6 +202,7 @@ function ReferenceCard({
         loading={analyzeLoading}
         error={analyzeError}
         onAnalyze={() => void runAnalyze()}
+        subjectLabels={subjectLabels}
       />
     </section>
   );

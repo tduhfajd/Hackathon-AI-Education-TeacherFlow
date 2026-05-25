@@ -5,17 +5,14 @@ import Link from "next/link";
 import { ProductIcon } from "@/components/icons/product-icon";
 import type { Task } from "@/lib/api-client";
 import { SUBJECT_ICONS } from "@/lib/icon-semantics";
+import { resolveSubjectLabel } from "@/lib/subject-catalog-ui";
 
 interface Props {
   tasks: Task[];
+  subjectLabels?: Record<string, string>;
 }
 
-const SUBJECT_LABEL: Record<string, string> = {
-  math: "Математика",
-  english: "Английский",
-};
-
-export function TaskList({ tasks }: Props) {
+export function TaskList({ tasks, subjectLabels = {} }: Props) {
   if (tasks.length === 0) {
     return (
       <div className="rounded-lg border border-dashed bg-muted/20 p-8 text-center text-sm text-muted-foreground">
@@ -46,7 +43,7 @@ export function TaskList({ tasks }: Props) {
                   }
                   size="xs"
                 />
-                {SUBJECT_LABEL[task.subject] ?? task.subject}
+                {resolveSubjectLabel(task.subject, subjectLabels)}
               </span>
               <time dateTime={task.created_at}>
                 {formatDate(task.created_at)}

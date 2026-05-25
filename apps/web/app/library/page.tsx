@@ -13,12 +13,10 @@ import {
 import { DeleteTaskButton } from "@/components/tasks/delete-task-button";
 import { EditableTaskTitle } from "@/components/tasks/editable-task-title";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { ApiError, library as libraryApi, type Task } from "@/lib/api-client";
-
-const SUBJECT_LABEL: Record<string, string> = {
-  math: "Математика",
-  english: "Английский",
-};
+import { resolveSubjectLabel } from "@/lib/subject-catalog-ui";
+import { useSubjectCatalog } from "@/lib/use-subject-catalog";
 
 export default function LibraryPage() {
   const state = useAuthGuard();
@@ -63,6 +61,8 @@ function sortLibraryItems(items: Task[]): Task[] {
 }
 
 function LibraryBody() {
+  const { subjects: catalogSubjects, labels: subjectLabels, loading: catalogLoading } =
+    useSubjectCatalog();
   const [query, setQuery] = React.useState("");
   const [subjectFilter, setSubjectFilter] = React.useState("");
   const [tagFilter, setTagFilter] = React.useState("");
@@ -131,16 +131,20 @@ function LibraryBody() {
           <label htmlFor="lib_subject" className="text-xs text-muted-foreground">
             Предмет
           </label>
-          <select
+          <Select
             id="lib_subject"
             value={subjectFilter}
             onChange={(e) => setSubjectFilter(e.target.value)}
-            className="flex h-9 w-full min-w-[10rem] rounded-md border border-input bg-background px-3 text-sm"
+            disabled={catalogLoading}
+            className="h-9 min-w-[10rem]"
           >
-            <option value="">Все</option>
-            <option value="math">Математика</option>
-            <option value="english">Английский</option>
-          </select>
+            <option value="">Все предметы</option>
+            {catalogSubjects.map((s) => (
+              <option key={s.slug} value={s.slug}>
+                {s.label}
+              </option>
+            ))}
+          </Select>
         </div>
         <div className="space-y-1 sm:min-w-[12rem] sm:flex-1">
           <label htmlFor="lib_tag" className="text-xs text-muted-foreground">
@@ -202,7 +206,7 @@ function LibraryBody() {
                 <div className="flex shrink-0 items-center gap-2">
                   <div className="flex flex-col items-end gap-1">
                     <span className="rounded-full bg-secondary px-2 py-0.5 text-xs text-secondary-foreground">
-                      {SUBJECT_LABEL[task.subject] ?? task.subject}
+                      {resolveSubjectLabel(task.subject, subjectLabels)}
                     </span>
                     {task.tags.length > 0 ? (
                       <span className="max-w-[8rem] truncate text-[10px] text-muted-foreground">
