@@ -26,7 +26,9 @@ from apps.api.llm.base import LLMError
 from apps.api.llm.fake_client import FakeLLMClient
 from apps.api.llm.gigachat_client import GigaChatClient
 from apps.api.llm.recorded_client import RecordedLLMClient
+from apps.api.pipeline.profile_context import apply_task_subject_context
 from apps.api.pipeline.schemas import AnalyzerOutput
+from apps.api.subjects.pack import build_subject_pack_json
 
 PROMPT_NAME = "analyzer"
 FIXTURES_DIR = Path(__file__).resolve().parent.parent / "prompts" / "fixtures" / PROMPT_NAME
@@ -38,6 +40,9 @@ def analyze_reference(
     fixture_id: str,
     cached_profile: dict | None = None,
     request_id: str | None = None,
+    task_subject: str | None = None,
+    grade_level: int | None = None,
+    course_slug: str | None = None,
 ) -> tuple[AnalyzerOutput, bool]:
     """Analyze reference task, optionally reusing `tasks.analyzed_json` (plan P1-A).
 
@@ -45,13 +50,38 @@ def analyze_reference(
     """
     if cached_profile:
         try:
-            return AnalyzerOutput.model_validate(cached_profile), True
+            profile = AnalyzerOutput.model_validate(cached_profile)
+            return (
+                apply_task_subject_context(
+                    profile,
+                    task_subject=task_subject,
+                    grade_level=grade_level,
+                    course_slug=course_slug,
+                ),
+                True,
+            )
         except Exception:
             pass
-    return analyze(task_text=task_text, fixture_id=fixture_id, request_id=request_id), False
+    profile = analyze(
+        task_text=task_text,
+        fixture_id=fixture_id,
+        request_id=request_id,
+        task_subject=task_subject,
+        grade_level=grade_level,
+        course_slug=course_slug,
+    )
+    return profile, False
 
 
-def analyze(*, task_text: str, fixture_id: str, request_id: str | None = None) -> AnalyzerOutput:
+def analyze(
+    *,
+    task_text: str,
+    fixture_id: str,
+    request_id: str | None = None,
+    task_subject: str | None = None,
+    grade_level: int | None = None,
+    course_slug: str | None = None,
+) -> AnalyzerOutput:
     """Run the analyzer on `task_text` and return a validated profile.
 
     `fixture_id` is the cassette/fixture key — for live backends it's
@@ -62,30 +92,60 @@ def analyze(*, task_text: str, fixture_id: str, request_id: str | None = None) -
 
     if backend == "fake":
         # Static fixture — _meta is strippable provenance.
-        return _load_fixture(fixture_id)
-
-    if backend == "recorded":
+        profile = _load_fixture(fixture_id)
+    elif backend == "recorded":
         client = RecordedLLMClient()
-        return client.call(
+        profile = client.call(
             prompt=PROMPT_NAME,
             fixture_id=fixture_id,
             schema=AnalyzerOutput,
             request_id=request_id,
         )
-
-    if backend == "gigachat":
+    elif backend == "gigachat":
         client = GigaChatClient(
             model=os.environ.get("GIGACHAT_MODEL_ANALYZER", os.environ.get("GIGACHAT_MODEL_PRO", "GigaChat-2-Pro"))
         )
-        return client.call(
+        profile = client.call(
             prompt=PROMPT_NAME,
             fixture_id=fixture_id,
             schema=AnalyzerOutput,
             request_id=request_id,
-            variables={"task_text": task_text},
+            variables=_analyzer_prompt_variables(
+                task_text=task_text,
+                task_subject=task_subject,
+                grade_level=grade_level,
+                course_slug=course_slug,
+            ),
         )
+    else:
+        raise LLMError(f"unknown LLM_BACKEND: {backend!r}")
 
-    raise LLMError(f"unknown LLM_BACKEND: {backend!r}")
+    return apply_task_subject_context(
+        profile,
+        task_subject=task_subject,
+        grade_level=grade_level,
+        course_slug=course_slug,
+    )
+
+
+def _analyzer_prompt_variables(
+    *,
+    task_text: str,
+    task_subject: str | None,
+    grade_level: int | None,
+    course_slug: str | None,
+) -> dict[str, str]:
+    pack = build_subject_pack_json(
+        task_subject=task_subject,
+        grade_level=grade_level,
+        course_slug=course_slug,
+    )
+    hint = (task_subject or "").strip().lower() or "не задан"
+    return {
+        "task_text": task_text,
+        "subject_pack": pack,
+        "task_subject_hint": hint,
+    }
 
 
 def _load_fixture(fixture_id: str) -> AnalyzerOutput:

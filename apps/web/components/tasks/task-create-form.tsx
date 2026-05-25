@@ -11,8 +11,9 @@ import { Select } from "@/components/ui/select";
 import { RichTextEditor } from "@/components/editor";
 import {
   ApiError,
+  subjects as subjectsApi,
   tasks,
-  type Subject,
+  type CatalogSubject,
 } from "@/lib/api-client";
 
 interface Props {
@@ -22,13 +23,43 @@ interface Props {
 
 type InputMode = "text" | "file";
 
+const GRADES = Array.from({ length: 11 }, (_, i) => i + 1);
+
 const ACCEPTED_FILE_TYPES =
   ".txt,.pdf,.docx,.doc,.png,.jpg,.jpeg,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/png,image/jpeg";
+
+function subjectAvailableInGrade(entry: CatalogSubject, grade: number): boolean {
+  if (entry.grades.includes(grade)) return true;
+  return entry.courses.some((c) => c.grades.includes(grade));
+}
+
+function coursesForGrade(entry: CatalogSubject, grade: number) {
+  return entry.courses.filter((c) => c.grades.includes(grade));
+}
+
+function requiredStatusLabel(status: CatalogSubject["required_status"]): string {
+  switch (status) {
+    case "conditional":
+      return " (по выбору школы)";
+    case "profile_or_choice":
+      return " (профиль)";
+    case "required_transition":
+      return " (переходный)";
+    default:
+      return "";
+  }
+}
 
 export function TaskCreateForm({ onCancel, onCreated }: Props) {
   const router = useRouter();
   const [title, setTitle] = React.useState("");
-  const [subject, setSubject] = React.useState<Subject>("math");
+  const [gradeLevel, setGradeLevel] = React.useState<number>(6);
+  const [catalogSubjects, setCatalogSubjects] = React.useState<CatalogSubject[]>(
+    []
+  );
+  const [catalogLoading, setCatalogLoading] = React.useState(true);
+  const [subject, setSubject] = React.useState("math");
+  const [courseSlug, setCourseSlug] = React.useState("");
   const [originalText, setOriginalText] = React.useState("");
   const [originalHtml, setOriginalHtml] = React.useState("");
   const [inputMode, setInputMode] = React.useState<InputMode>("text");
@@ -36,19 +67,67 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
+  React.useEffect(() => {
+    let cancelled = false;
+    setCatalogLoading(true);
+    subjectsApi
+      .catalog(gradeLevel)
+      .then((data) => {
+        if (cancelled) return;
+        const available = data.subjects.filter((s) =>
+          subjectAvailableInGrade(s, gradeLevel)
+        );
+        setCatalogSubjects(available);
+        if (!available.some((s) => s.slug === subject)) {
+          setSubject(available[0]?.slug ?? "math");
+          setCourseSlug("");
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setError("Не удалось загрузить список предметов.");
+      })
+      .finally(() => {
+        if (!cancelled) setCatalogLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [gradeLevel]);
+
+  const selectedSubject = catalogSubjects.find((s) => s.slug === subject);
+  const courseOptions = selectedSubject
+    ? coursesForGrade(selectedSubject, gradeLevel)
+    : [];
+  const needsCourse = courseOptions.length > 0;
+
+  React.useEffect(() => {
+    if (!needsCourse) {
+      setCourseSlug("");
+      return;
+    }
+    if (!courseOptions.some((c) => c.slug === courseSlug)) {
+      setCourseSlug(courseOptions[0]?.slug ?? "");
+    }
+  }, [needsCourse, courseOptions, courseSlug]);
+
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
     try {
+      const payload = {
+        grade_level: gradeLevel,
+        ...(needsCourse && courseSlug ? { course_slug: courseSlug } : {}),
+      };
       let created;
       if (inputMode === "file" && file) {
-        created = await tasks.upload(file, title.trim(), subject);
+        created = await tasks.upload(file, title.trim(), subject, payload);
       } else {
         created = await tasks.create({
           title: title.trim(),
           subject,
           original_text: originalText.trim(),
+          ...payload,
           ...(originalHtml.trim()
             ? { original_text_html: originalHtml.trim() }
             : {}),
@@ -63,7 +142,11 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
         } else if (err.status === 413) {
           setError("Файл слишком большой. Максимум 10 МБ.");
         } else if (err.status === 422) {
-          setError("Проверьте поля: название и текст не должны быть пустыми.");
+          setError(
+            typeof err.message === "string" && err.message.length > 0
+              ? err.message
+              : "Проверьте поля: название и текст не должны быть пустыми."
+          );
         } else {
           setError(err.message);
         }
@@ -76,6 +159,9 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
 
   const isValid =
     title.trim().length > 0 &&
+    !catalogLoading &&
+    catalogSubjects.length > 0 &&
+    (!needsCourse || courseSlug.length > 0) &&
     (inputMode === "text" ? originalText.trim().length > 0 : file !== null);
 
   return (
@@ -97,17 +183,55 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
       </div>
 
       <div className="space-y-2">
+        <Label htmlFor="grade">Класс</Label>
+        <Select
+          id="grade"
+          value={String(gradeLevel)}
+          onChange={(e) => setGradeLevel(Number(e.target.value))}
+          disabled={submitting || catalogLoading}
+        >
+          {GRADES.map((g) => (
+            <option key={g} value={g}>
+              {g} класс
+            </option>
+          ))}
+        </Select>
+      </div>
+
+      <div className="space-y-2">
         <Label htmlFor="subject">Предмет</Label>
         <Select
           id="subject"
           value={subject}
-          onChange={(e) => setSubject(e.target.value as Subject)}
-          disabled={submitting}
+          onChange={(e) => setSubject(e.target.value)}
+          disabled={submitting || catalogLoading}
         >
-          <option value="math">Математика</option>
-          <option value="english">Английский</option>
+          {catalogSubjects.map((s) => (
+            <option key={s.slug} value={s.slug}>
+              {s.label}
+              {requiredStatusLabel(s.required_status)}
+            </option>
+          ))}
         </Select>
       </div>
+
+      {needsCourse ? (
+        <div className="space-y-2">
+          <Label htmlFor="course">Курс</Label>
+          <Select
+            id="course"
+            value={courseSlug}
+            onChange={(e) => setCourseSlug(e.target.value)}
+            disabled={submitting || catalogLoading}
+          >
+            {courseOptions.map((c) => (
+              <option key={c.slug} value={c.slug}>
+                {c.label}
+              </option>
+            ))}
+          </Select>
+        </div>
+      ) : null}
 
       <div className="space-y-2">
         <Label>Способ ввода</Label>
@@ -139,45 +263,41 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
 
       {inputMode === "text" ? (
         <div className="space-y-2">
-          <Label>Эталонное задание</Label>
+          <Label htmlFor="text">Текст задания</Label>
           <RichTextEditor
-            placeholder="Вставьте текст задания, которое нужно размножить в N вариантов."
-            onChangeText={setOriginalText}
-            onChangeHtml={setOriginalHtml}
-            minHeight="140px"
-            showToolbar
+            id="text"
+            value={originalHtml}
+            onChange={(html, plain) => {
+              setOriginalHtml(html);
+              setOriginalText(plain);
+            }}
+            placeholder="Вставьте условие задачи..."
+            disabled={submitting}
           />
-          <p className="text-xs text-muted-foreground">
-            Поддерживается форматирование: жирный, списки, цитаты.
-          </p>
         </div>
       ) : (
         <div className="space-y-2">
-          <Label htmlFor="file_upload">Файл задания</Label>
+          <Label htmlFor="file">Файл</Label>
           <Input
-            id="file_upload"
+            id="file"
             type="file"
             accept={ACCEPTED_FILE_TYPES}
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             disabled={submitting}
           />
-          <p className="text-xs text-muted-foreground">
-            TXT, PDF, DOCX, PNG или JPG. Макс. 10 МБ. Изображения
-            обрабатываются через OCR.
-          </p>
         </div>
       )}
 
-      {error && (
-        <p
-          role="alert"
-          className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive"
-        >
+      {error ? (
+        <p className="text-sm text-destructive" role="alert">
           {error}
         </p>
-      )}
+      ) : null}
 
-      <div className="flex justify-end gap-2">
+      <div className="flex gap-2 pt-2">
+        <Button type="submit" disabled={!isValid || submitting}>
+          {submitting ? "Создаём…" : "Создать задание"}
+        </Button>
         <Button
           type="button"
           variant="outline"
@@ -185,9 +305,6 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
           disabled={submitting}
         >
           Отмена
-        </Button>
-        <Button type="submit" disabled={submitting || !isValid}>
-          {submitting ? "Создаём…" : "Создать"}
         </Button>
       </div>
     </form>

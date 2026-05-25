@@ -11,12 +11,13 @@ grammar_targets).
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-# Source of truth for axis enums — referenced by judge schemas later.
-SUBJECTS = ("math", "english", "unknown")
+# Legacy demo subjects + unknown; catalog slugs are open-ended strings.
+LEGACY_ANALYZER_SUBJECTS = frozenset({"math", "english", "unknown"})
+SUBJECTS = ("math", "english", "unknown")  # kept for docs / older references
 BLOOM_LEVELS = ("remember", "understand", "apply", "analyze", "evaluate", "create")
 LEXICAL_LEVELS = ("A1", "A2", "B1", "B2", "C1")
 ANSWER_FORMS = ("число", "выражение", "список", "текст", "выбор")
@@ -42,7 +43,23 @@ class AnalyzerOutput(BaseModel):
     we don't end up with stale english fields hanging off a math task.
     """
 
-    subject: Literal["math", "english", "unknown"]
+    subject: str = Field(
+        ...,
+        min_length=1,
+        max_length=50,
+        description="Catalog slug (e.g. history) or legacy math/english/unknown.",
+    )
+    method_family: str | None = Field(
+        default=None,
+        max_length=50,
+        description="Method family from subject catalog when task metadata is set.",
+    )
+    grade_level: int | None = Field(default=None, ge=1, le=11)
+    course_slug: str | None = Field(default=None, max_length=50)
+    subject_traits: dict[str, Any] | None = Field(
+        default=None,
+        description="Optional subject-specific traits from the analyzer (non-demo subjects).",
+    )
     steps: int = Field(..., ge=1, le=20, description="Atomic solution steps.")
     operations: list[str] = Field(..., min_length=1, max_length=10)
     bloom_level: Literal["remember", "understand", "apply", "analyze", "evaluate", "create"]
@@ -90,6 +107,11 @@ class AnalyzerOutput(BaseModel):
             out["solution_uniqueness"] = None
             out["cefr_level"] = None
             out["grammar_targets"] = None
+        else:
+            out["numeric_range_class"] = None
+            out["solution_uniqueness"] = None
+            out["cefr_level"] = None
+            out["grammar_targets"] = None
         return out
 
     @model_validator(mode="after")
@@ -103,6 +125,15 @@ class AnalyzerOutput(BaseModel):
             if self.cefr_level is None or not self.grammar_targets:
                 raise ValueError(
                     "subject=english requires cefr_level and grammar_targets"
+                )
+        elif self.subject not in LEGACY_ANALYZER_SUBJECTS:
+            if self.numeric_range_class is not None or self.solution_uniqueness is not None:
+                raise ValueError(
+                    f"subject={self.subject!r} must not set math extension fields"
+                )
+            if self.cefr_level is not None or self.grammar_targets:
+                raise ValueError(
+                    f"subject={self.subject!r} must not set english extension fields"
                 )
         return self
 

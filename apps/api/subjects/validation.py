@@ -1,0 +1,39 @@
+"""HTTP-facing validation helpers for task subject + grade + course."""
+
+from __future__ import annotations
+
+from fastapi import HTTPException, status
+
+from apps.api.subjects.loader import get_catalog, get_subject, validate_subject_grade_course
+
+
+def resolve_task_subject_fields(
+    subject: str,
+    grade_level: int | None,
+    course_slug: str | None,
+) -> tuple[str, str | None, int | None, str | None]:
+    """Normalize subject slug and validate grade/course against catalog.
+
+    Returns (canonical_subject, catalog_version, grade_level, course_slug).
+    Raises HTTP 422 with Russian detail messages on failure.
+    """
+    entry = get_subject(subject)
+    if entry is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Выберите предмет из списка",
+        )
+    canonical = entry.slug
+    normalized_course = (course_slug or "").strip().lower() or None
+    ok, msg = validate_subject_grade_course(
+        canonical,
+        grade_level,
+        normalized_course,
+    )
+    if not ok:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=msg or "Некорректный предмет или класс",
+        )
+    catalog_version = get_catalog().catalog_version
+    return canonical, catalog_version, grade_level, normalized_course

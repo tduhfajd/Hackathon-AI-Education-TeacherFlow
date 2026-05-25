@@ -5,10 +5,9 @@ variant_sets are generated from. All endpoints are user-scoped: a teacher
 can only see and act on their own tasks. Cross-user access returns 404,
 not 403, to avoid leaking existence of other users' resources.
 
-`subject` is constrained to {math, english} for the hackathon demo
-(plan §1.1, CLAUDE.md). The DB model leaves the column free-text so future
-subjects can be added without a migration; the validation lives at the
-API boundary.
+`subject` is validated against `apps/api/subjects/catalog.yaml` (2026 RF
+school subjects). Legacy tasks may omit `grade_level`; new tasks with a
+grade must match catalog rules for subject/course availability.
 
 `source_type` mirrors the model's CHECK constraint. For Day 4 we only
 exercise `text` (paste); `pdf`/`docx`/`img` upload paths land on Day 6+.
@@ -20,7 +19,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile, status
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,23 +30,32 @@ from apps.api.exports.html_sanitize import html_to_plain_text, sanitize_html
 from apps.api.llm.base import LLMError
 from apps.api.pipeline.analyzer import analyze_reference
 from apps.api.ratelimit import enforce_generate_limit
+from apps.api.subjects.validation import resolve_task_subject_fields
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
 
 # --- Schemas ---------------------------------------------------------------
 
-Subject = Literal["math", "english"]
 SourceType = Literal["text", "pdf", "docx", "pptx", "img"]
 
 
 class CreateTaskRequest(BaseModel):
     title: str = Field(min_length=1, max_length=500)
-    subject: Subject
+    subject: str = Field(min_length=1, max_length=50)
+    grade_level: int | None = Field(default=None, ge=1, le=11)
+    course_slug: str | None = Field(default=None, max_length=50)
     original_text: str = Field(min_length=1)
     original_text_html: str | None = Field(default=None, min_length=1)
     source_type: SourceType = "text"
     tags: list[str] = Field(default_factory=list)
+
+    @field_validator("course_slug", mode="before")
+    @classmethod
+    def empty_course_to_none(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
 
 class PatchTaskRequest(BaseModel):
@@ -72,6 +80,9 @@ class TaskResponse(BaseModel):
     id: int
     title: str
     subject: str
+    grade_level: int | None = None
+    course_slug: str | None = None
+    subject_catalog_version: str | None = None
     source_type: str
     original_text: str
     original_text_html: str | None = None
@@ -131,10 +142,18 @@ async def create_task(
         original_text_html = clean
         original_text = html_to_plain_text(clean)
 
+    subject, catalog_version, grade_level, course_slug = resolve_task_subject_fields(
+        body.subject,
+        body.grade_level,
+        body.course_slug,
+    )
     task = Task(
         user_id=user.id,
         title=body.title,
-        subject=body.subject,
+        subject=subject,
+        grade_level=grade_level,
+        course_slug=course_slug,
+        subject_catalog_version=catalog_version,
         source_type=body.source_type,
         original_text=original_text,
         original_text_html=original_text_html,
@@ -186,6 +205,9 @@ async def analyze_task(
             task_text=task.original_text,
             fixture_id=fixture_id,
             cached_profile=task.analyzed_json,
+            task_subject=task.subject,
+            grade_level=task.grade_level,
+            course_slug=task.course_slug,
         )
     except LLMError as exc:
         raise HTTPException(
@@ -301,7 +323,9 @@ async def create_task_from_file(
     user: Annotated[User, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_session)],
     title: Annotated[str, Form(min_length=1, max_length=500)] = "",
-    subject: Annotated[Subject, Form()] = "math",
+    subject: Annotated[str, Form(min_length=1, max_length=50)] = "math",
+    grade_level: Annotated[int | None, Form()] = None,
+    course_slug: Annotated[str | None, Form(max_length=50)] = None,
 ) -> TaskResponse:
     from apps.api.pipeline.parser import (
         ParserError,
@@ -336,10 +360,18 @@ async def create_task_from_file(
             detail="parsed file contains no text",
         )
 
+    canonical_subject, catalog_version, grade, course = resolve_task_subject_fields(
+        subject,
+        grade_level,
+        course_slug,
+    )
     task = Task(
         user_id=user.id,
         title=title,
-        subject=subject,
+        subject=canonical_subject,
+        grade_level=grade,
+        course_slug=course,
+        subject_catalog_version=catalog_version,
         source_type=parsed.source_type,
         original_text=parsed.text,
     )

@@ -1,4 +1,4 @@
-import type { Subject, VariationType } from "@/lib/api-client";
+import type { VariationType } from "@/lib/api-client";
 import type { ProductIconName } from "@/lib/product-icons";
 
 /** Slide 4 — сценарии пользователей. */
@@ -9,9 +9,16 @@ export const SCENARIO_ICONS = {
   retake: "refresh-cw",
 } as const satisfies Record<string, ProductIconName>;
 
-export const SUBJECT_ICONS: Record<Subject, ProductIconName> = {
+export const SUBJECT_ICONS: Record<string, ProductIconName> = {
   math: "sigma",
   english: "languages",
+  russian_language: "book-open",
+  literature: "book-open",
+  history: "book-open",
+  physics: "calculator",
+  chemistry: "sparkles",
+  biology: "book-open",
+  informatics: "calculator",
 };
 
 export const VARIATION_ICONS: Record<VariationType, ProductIconName> = {

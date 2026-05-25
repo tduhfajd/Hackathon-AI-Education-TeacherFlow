@@ -1,0 +1,206 @@
+# Russian school subjects catalog — Federal curriculum 2026 (ФОП НОО/ООО/СОО).
+# Source of truth for TeacherFlow subject platform v1.
+# See docs/subjects-russia-2026.md and docs/plan-all-russian-school-subjects-2026.md
+
+catalog_version: "2026.1"
+source_basis:
+  - "ФОП НОО, приказ Минпросвещения России N 372, ред. 10.11.2025"
+  - "ФОП ООО, приказ Минпросвещения России N 370, ред. 10.11.2025"
+  - "ФОП СОО, приказ Минпросвещения России N 371, ред. 10.11.2025"
+  - "Приказы N 729 и N 808, актуализация ФООП к 01.09.2026"
+
+subjects:
+  # --- НОО + сквозные ---
+  - slug: russian_language
+    label: Русский язык
+    education_levels: [noo, ooo, soo]
+    grades: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    required_status: required
+    method_family: language_native
+
+  - slug: literary_reading
+    label: Литературное чтение
+    education_levels: [noo]
+    grades: [1, 2, 3, 4]
+    required_status: required
+    method_family: literature
+
+  - slug: english
+    label: Иностранный язык
+    education_levels: [noo, ooo, soo]
+    grades: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    required_status: required
+    method_family: language_foreign
+
+  - slug: math
+    label: Математика
+    education_levels: [noo, ooo, soo]
+    grades: [1, 2, 3, 4, 5, 6, 10, 11]
+    required_status: required
+    method_family: math
+    courses:
+      - slug: algebra
+        label: Алгебра
+        grades: [7, 8, 9, 10, 11]
+      - slug: geometry
+        label: Геометрия
+        grades: [7, 8, 9, 10, 11]
+      - slug: probability_statistics
+        label: Вероятность и статистика
+        grades: [7, 8, 9, 10, 11]
+
+  - slug: world_around
+    label: Окружающий мир
+    education_levels: [noo]
+    grades: [1, 2, 3, 4]
+    required_status: required
+    method_family: natural_science
+
+  - slug: orkse
+    label: Основы религиозных культур и светской этики
+    education_levels: [noo]
+    grades: [4]
+    required_status: required
+    method_family: social_science
+
+  - slug: visual_arts
+    label: Изобразительное искусство
+    education_levels: [noo, ooo]
+    grades: [1, 2, 3, 4, 5, 6, 7]
+    required_status: required
+    method_family: arts
+
+  - slug: music
+    label: Музыка
+    education_levels: [noo, ooo]
+    grades: [1, 2, 3, 4, 5, 6, 7, 8]
+    required_status: required
+    method_family: arts
+
+  - slug: technology
+    label: Труд (технология)
+    education_levels: [noo, ooo]
+    grades: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+    required_status: required
+    method_family: technology
+
+  - slug: physical_education
+    label: Физическая культура
+    education_levels: [noo, ooo, soo]
+    grades: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    required_status: required
+    method_family: physical_education
+
+  - slug: native_language
+    label: Родной язык
+    education_levels: [noo, ooo, soo]
+    grades: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    required_status: conditional
+    method_family: language_native
+
+  - slug: native_literary_reading
+    label: Литературное чтение на родном языке
+    education_levels: [noo]
+    grades: [1, 2, 3, 4]
+    required_status: conditional
+    method_family: literature
+
+  # --- ООО ---
+  - slug: literature
+    label: Литература
+    education_levels: [ooo, soo]
+    grades: [5, 6, 7, 8, 9, 10, 11]
+    required_status: required
+    method_family: literature
+
+  - slug: informatics
+    label: Информатика
+    education_levels: [ooo, soo]
+    grades: [7, 8, 9, 10, 11]
+    required_status: required
+    method_family: informatics
+
+  - slug: history
+    label: История
+    education_levels: [ooo, soo]
+    grades: [5, 6, 7, 8, 9, 10, 11]
+    required_status: required
+    method_family: social_science
+
+  - slug: social_studies
+    label: Обществознание
+    education_levels: [ooo, soo]
+    grades: [9, 10, 11]
+    required_status: required
+    method_family: social_science
+
+  - slug: geography
+    label: География
+    education_levels: [ooo, soo]
+    grades: [5, 6, 7, 8, 9, 10, 11]
+    required_status: required
+    method_family: natural_science
+
+  - slug: physics
+    label: Физика
+    education_levels: [ooo, soo]
+    grades: [7, 8, 9, 10, 11]
+    required_status: required
+    method_family: natural_science
+
+  - slug: chemistry
+    label: Химия
+    education_levels: [ooo, soo]
+    grades: [8, 9, 10, 11]
+    required_status: required
+    method_family: natural_science
+
+  - slug: biology
+    label: Биология
+    education_levels: [ooo, soo]
+    grades: [5, 6, 7, 8, 9, 10, 11]
+    required_status: required
+    method_family: natural_science
+
+  - slug: obzr
+    label: Основы безопасности и защиты Родины
+    education_levels: [ooo, soo]
+    grades: [8, 9, 10, 11]
+    required_status: required
+    method_family: safety
+
+  - slug: dnkr
+    label: Духовно-нравственная культура России
+    education_levels: [ooo]
+    grades: [5, 6, 7]
+    required_status: required_transition
+    method_family: social_science
+
+  - slug: native_literature
+    label: Родная литература
+    education_levels: [ooo, soo]
+    grades: [5, 6, 7, 8, 9, 10, 11]
+    required_status: conditional
+    method_family: literature
+
+  - slug: second_foreign_language
+    label: Второй иностранный язык
+    education_levels: [ooo, soo]
+    grades: [5, 6, 7, 8, 9, 10, 11]
+    required_status: conditional
+    method_family: language_foreign
+
+  # --- СОО ---
+  - slug: individual_project
+    label: Индивидуальный проект
+    education_levels: [soo]
+    grades: [10, 11]
+    required_status: required
+    method_family: project
+
+  - slug: elective_profile
+    label: Курсы по выбору (профильные углубления)
+    education_levels: [soo]
+    grades: [10, 11]
+    required_status: profile_or_choice
+    method_family: generic

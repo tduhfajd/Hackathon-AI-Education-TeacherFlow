@@ -118,13 +118,46 @@ export const auth = {
   me: () => apiGet<User>("/auth/me"),
 };
 
-export type Subject = "math" | "english";
+/** Legacy demo slugs; catalog may expose more subjects. */
+export type DemoSubject = "math" | "english";
 export type SourceType = "text" | "pdf" | "docx" | "pptx" | "img";
+
+export type RequiredStatus =
+  | "required"
+  | "conditional"
+  | "profile_or_choice"
+  | "required_transition";
+
+export interface CatalogCourse {
+  slug: string;
+  label: string;
+  grades: number[];
+}
+
+export interface CatalogSubject {
+  slug: string;
+  label: string;
+  education_levels: string[];
+  grades: number[];
+  required_status: RequiredStatus;
+  method_family: string;
+  courses: CatalogCourse[];
+  legacy_aliases?: string[];
+}
+
+export interface SubjectCatalog {
+  catalog_version: string;
+  source_basis: string[];
+  subjects: CatalogSubject[];
+}
 
 export interface Task {
   id: number;
   title: string;
   subject: string;
+  grade_level?: number | null;
+  course_slug?: string | null;
+  subject_catalog_version?: string | null;
   source_type: string;
   original_text: string;
   original_text_html?: string | null;
@@ -142,12 +175,23 @@ export interface AnalyzeTaskResponse {
 
 export interface CreateTaskRequest {
   title: string;
-  subject: Subject;
+  subject: string;
+  grade_level?: number;
+  course_slug?: string;
   original_text: string;
   original_text_html?: string;
   source_type?: SourceType;
   tags?: string[];
 }
+
+export const subjects = {
+  catalog: (grade?: number) =>
+    apiGet<SubjectCatalog>(
+      grade !== undefined
+        ? `/subjects/catalog?grade=${grade}`
+        : "/subjects/catalog"
+    ),
+};
 
 export interface PatchTaskRequest {
   title?: string;
@@ -166,11 +210,22 @@ export const tasks = {
   delete: (id: number) => apiDelete<void>(`/tasks/${id}`),
   modificationEvents: (id: number, limit = 50) =>
     apiGet<ModificationEvent[]>(`/tasks/${id}/modification_events?limit=${limit}`),
-  upload: async (file: File, title: string, subject: Subject): Promise<Task> => {
+  upload: async (
+    file: File,
+    title: string,
+    subject: string,
+    options?: { grade_level?: number; course_slug?: string }
+  ): Promise<Task> => {
     const form = new FormData();
     form.append("file", file);
     form.append("title", title);
     form.append("subject", subject);
+    if (options?.grade_level !== undefined) {
+      form.append("grade_level", String(options.grade_level));
+    }
+    if (options?.course_slug) {
+      form.append("course_slug", options.course_slug);
+    }
     const token = getToken();
     const res = await fetch(`${BASE}/tasks/upload`, {
       method: "POST",

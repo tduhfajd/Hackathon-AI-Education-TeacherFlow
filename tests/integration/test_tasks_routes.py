@@ -88,12 +88,44 @@ async def test_create_task_without_token_401(client: AsyncClient) -> None:
     assert r.status_code == 401
 
 
-async def test_create_task_invalid_subject_422(client: AsyncClient) -> None:
+async def test_create_task_unknown_subject_422(client: AsyncClient) -> None:
     token = await _signup(client, "t2@example.com")
     r = await client.post(
         "/tasks",
         headers=await _auth(token),
-        json={"title": "x", "subject": "history", "original_text": "y"},
+        json={"title": "x", "subject": "quantum_poetry", "original_text": "y"},
+    )
+    assert r.status_code == 422
+
+
+async def test_create_task_history_grade_9_ok(client: AsyncClient) -> None:
+    token = await _signup(client, "hist@example.com")
+    r = await client.post(
+        "/tasks",
+        headers=await _auth(token),
+        json={
+            "title": "История",
+            "subject": "history",
+            "grade_level": 9,
+            "original_text": "Опишите причины событий 1914 года.",
+        },
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["subject"] == "history"
+    assert r.json()["grade_level"] == 9
+
+
+async def test_create_task_physics_wrong_grade_422(client: AsyncClient) -> None:
+    token = await _signup(client, "phys@example.com")
+    r = await client.post(
+        "/tasks",
+        headers=await _auth(token),
+        json={
+            "title": "Физика",
+            "subject": "physics",
+            "grade_level": 5,
+            "original_text": "y",
+        },
     )
     assert r.status_code == 422
 
