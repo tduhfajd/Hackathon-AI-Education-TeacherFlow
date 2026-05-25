@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import HTTPException, status
 
 from apps.api.subjects.loader import get_catalog, get_subject, validate_subject_grade_course
+from apps.api.subjects.rollout import DEMO_SUBJECT_SLUGS, subject_catalog_enabled
 
 
 def resolve_task_subject_fields(
@@ -17,6 +18,16 @@ def resolve_task_subject_fields(
     Returns (canonical_subject, catalog_version, grade_level, course_slug).
     Raises HTTP 422 with Russian detail messages on failure.
     """
+    if not subject_catalog_enabled():
+        canonical = subject.strip().lower()
+        if canonical not in DEMO_SUBJECT_SLUGS:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Выберите предмет из списка",
+            )
+        catalog_version = None
+        return canonical, catalog_version, grade_level, (course_slug or "").strip().lower() or None
+
     entry = get_subject(subject)
     if entry is None:
         raise HTTPException(

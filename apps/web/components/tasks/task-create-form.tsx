@@ -19,11 +19,13 @@ import {
   betaSubjectSuffix,
   conditionalSubjectHint,
   coursesForGrade,
+  DEMO_SUBJECT_SLUGS,
   filterCatalogSubjects,
   groupCatalogSubjects,
   subjectAvailableInGrade,
   SUBJECT_GROUP_ORDER,
 } from "@/lib/subject-catalog-ui";
+import { usePublicConfig } from "@/lib/use-public-config";
 
 interface Props {
   onCancel: () => void;
@@ -100,6 +102,7 @@ function SubjectGroupedSelect({
 
 export function TaskCreateForm({ onCancel, onCreated }: Props) {
   const router = useRouter();
+  const { config: publicConfig, loading: publicConfigLoading } = usePublicConfig();
   const [title, setTitle] = React.useState("");
   const [gradeLevel, setGradeLevel] = React.useState<number>(6);
   const [catalogSubjects, setCatalogSubjects] = React.useState<CatalogSubject[]>(
@@ -117,6 +120,9 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
+    if (publicConfigLoading || !publicConfig.subject_catalog_enabled) {
+      return;
+    }
     let cancelled = false;
     setCatalogLoading(true);
     setError(null);
@@ -142,11 +148,18 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [gradeLevel]);
+  }, [gradeLevel, publicConfigLoading, publicConfig.subject_catalog_enabled]);
+
+  const rolloutSubjects = React.useMemo(() => {
+    if (publicConfig.subjects_all_enabled) {
+      return catalogSubjects;
+    }
+    return catalogSubjects.filter((s) => DEMO_SUBJECT_SLUGS.has(s.slug));
+  }, [catalogSubjects, publicConfig.subjects_all_enabled]);
 
   const filteredSubjects = React.useMemo(
-    () => filterCatalogSubjects(catalogSubjects, subjectSearch),
-    [catalogSubjects, subjectSearch]
+    () => filterCatalogSubjects(rolloutSubjects, subjectSearch),
+    [rolloutSubjects, subjectSearch]
   );
 
   const selectedSubject = catalogSubjects.find((s) => s.slug === subject);
@@ -225,7 +238,9 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
 
   const isValid =
     title.trim().length > 0 &&
+    publicConfig.subject_catalog_enabled &&
     !catalogLoading &&
+    !publicConfigLoading &&
     catalogSubjects.length > 0 &&
     filteredSubjects.length > 0 &&
     filteredSubjects.some((s) => s.slug === subject) &&
@@ -280,7 +295,11 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
           disabled={submitting || catalogLoading}
           aria-describedby="subject-hint"
         />
-        {catalogLoading ? (
+        {!publicConfig.subject_catalog_enabled ? (
+          <p id="subject-hint" className="text-sm text-destructive" role="alert">
+            Список предметов временно недоступен. Попробуйте позже.
+          </p>
+        ) : catalogLoading || publicConfigLoading ? (
           <p id="subject-hint" className="text-sm text-muted-foreground">
             Загрузка предметов для {gradeLevel} класса…
           </p>

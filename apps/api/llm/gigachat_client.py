@@ -241,6 +241,9 @@ class GigaChatClient:
         try:
             return schema.model_validate(raw)
         except ValidationError as first_err:
+            from apps.api.observability.subject_metrics import record_json_validation_failure
+
+            record_json_validation_failure(prompt=prompt, request_id=request_id)
             record_llm_call(1)
             retry_messages = messages + [
                 {"role": "assistant", "content": json.dumps(raw, ensure_ascii=False)},
@@ -260,6 +263,7 @@ class GigaChatClient:
             try:
                 return schema.model_validate(raw_retry)
             except ValidationError as second_err:
+                record_json_validation_failure(prompt=prompt, request_id=request_id)
                 raise LLMError(
                     f"GigaChat response failed schema validation after 1 retry "
                     f"for {schema.__name__}: {second_err}"

@@ -16,6 +16,26 @@ from apps.api.db.session import get_session
 router = APIRouter(prefix="/stats", tags=["stats"])
 
 
+class SubjectMetricRow(BaseModel):
+    subject_slug: str
+    method_family: str
+    generations_total: int
+    generations_ok: int
+    generations_partial: int
+    generations_failed: int
+    repair_total: int
+    judge_disagreements: int
+    json_validation_failures: int
+    manual_edits: int
+    success_rate: float | None
+
+
+class SubjectMetricsResponse(BaseModel):
+    """In-process counters since API worker start (ops/debug)."""
+
+    rows: list[SubjectMetricRow]
+
+
 class StatsSummaryResponse(BaseModel):
     tasks_count: int
     variant_sets_count: int
@@ -23,6 +43,16 @@ class StatsSummaryResponse(BaseModel):
     exports_count: int
     avg_keep_rate: float | None
     total_llm_calls: int
+
+
+@router.get("/subject-metrics", response_model=SubjectMetricsResponse)
+async def subject_metrics(
+    _user: Annotated[User, Depends(get_current_user)],
+) -> SubjectMetricsResponse:
+    from apps.api.observability.subject_metrics import get_subject_metrics_snapshot
+
+    rows = [SubjectMetricRow.model_validate(r) for r in get_subject_metrics_snapshot()]
+    return SubjectMetricsResponse(rows=rows)
 
 
 @router.get("/summary", response_model=StatsSummaryResponse)

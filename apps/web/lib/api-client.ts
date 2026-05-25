@@ -184,6 +184,16 @@ export interface CreateTaskRequest {
   tags?: string[];
 }
 
+export interface PublicConfig {
+  subject_catalog_enabled: boolean;
+  subjects_all_enabled: boolean;
+  demo_subject_slugs: string[];
+}
+
+export const config = {
+  public: () => apiGet<PublicConfig>("/config/public"),
+};
+
 export const subjects = {
   catalog: (grade?: number) =>
     apiGet<SubjectCatalog>(

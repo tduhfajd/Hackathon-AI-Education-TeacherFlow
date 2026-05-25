@@ -245,6 +245,30 @@ _MISSING_CASSETTE_MARKERS = (
 )
 
 
+def _record_job_failure_metrics(
+    task_row: Task,
+    request_id: str | None,
+    error_code: str,
+) -> None:
+    from apps.api.observability.subject_metrics import (
+        build_generation_context,
+        record_generation_failed,
+    )
+    from apps.api.policies import resolve_policy_for_subject
+
+    policy = resolve_policy_for_subject(task_row.subject, course_slug=task_row.course_slug)
+    ctx = build_generation_context(
+        subject_slug=task_row.subject,
+        grade_level=task_row.grade_level,
+        course_slug=task_row.course_slug,
+        method_family=None,
+        policy_name=policy.policy_name,
+        policy_version=policy.policy_version,
+        request_id=request_id,
+    )
+    record_generation_failed(ctx, error_code=error_code)
+
+
 def _classify_llm_error(message: str) -> tuple[str, str]:
     """Return (error_code, friendly_detail) for LLMError text.
 
@@ -284,6 +308,10 @@ async def _persist_success(
         result.profile.subject,
         course_slug=result.profile.course_slug,
         method_family=result.profile.method_family,
+    )
+    from apps.api.observability.subject_metrics import (
+        build_generation_context,
+        record_generation_completed,
     )
 
     await session.execute(
@@ -342,6 +370,23 @@ async def _persist_success(
     from apps.api.db.events import record_modification_event
 
     keep_count = sum(1 for d in result.decisions if d.decision in ("keep", "warn"))
+    keep_rate = round(keep_count / max(len(result.decisions), 1), 3)
+    judge_disagreements = sum(1 for d in result.decisions if d.pass_count < 3)
+    record_generation_completed(
+        build_generation_context(
+            subject_slug=result.profile.subject,
+            grade_level=result.profile.grade_level,
+            course_slug=result.profile.course_slug,
+            method_family=result.profile.method_family,
+            policy_name=policy.policy_name,
+            policy_version=policy.policy_version,
+            request_id=None,
+        ),
+        set_status=set_status,
+        keep_rate=keep_rate,
+        repair_attempts=result.repair_attempts,
+        judge_disagreements=judge_disagreements,
+    )
     await record_modification_event(
         session,
         user_id=user_id,
@@ -351,7 +396,11 @@ async def _persist_success(
         detail={
             "status": set_status,
             "n_variants": len(result.variants.variants),
-            "keep_rate": round(keep_count / max(len(result.decisions), 1), 3),
+            "keep_rate": keep_rate,
+            "subject_slug": result.profile.subject,
+            "method_family": result.profile.method_family,
+            "policy_name": policy.policy_name,
+            "policy_version": policy.policy_version,
             "llm_calls_total": result.llm_calls_total,
             "llm_tokens_total": result.llm_tokens_total,
         },
@@ -422,9 +471,14 @@ async def run_job(
                 )
         except asyncio.TimeoutError:
             logger.warning(
-                "pipeline timeout job=%s set=%s request_id=%s",
-                job_id, variant_set_id, request_id,
+                "pipeline timeout job=%s set=%s request_id=%s subject=%s grade=%s",
+                job_id,
+                variant_set_id,
+                request_id,
+                task_row.subject,
+                task_row.grade_level,
             )
+            _record_job_failure_metrics(task_row, request_id, "timeout")
             await _mark_failed(
                 session, job_id, variant_set_id,
                 "timeout", f"pipeline exceeded {WALLCLOCK_SECONDS}s",
@@ -433,18 +487,28 @@ async def run_job(
         except LLMError as e:
             error_code, error_detail = _classify_llm_error(str(e))
             logger.warning(
-                "pipeline LLM error job=%s set=%s request_id=%s code=%s: %s",
-                job_id, variant_set_id, request_id, error_code, e,
+                "pipeline LLM error job=%s set=%s request_id=%s subject=%s code=%s: %s",
+                job_id,
+                variant_set_id,
+                request_id,
+                task_row.subject,
+                error_code,
+                e,
             )
+            _record_job_failure_metrics(task_row, request_id, error_code)
             await _mark_failed(
                 session, job_id, variant_set_id, error_code, error_detail,
             )
             return
         except Exception as e:  # noqa: BLE001 — last-line defense, must persist
             logger.exception(
-                "pipeline internal error job=%s set=%s request_id=%s",
-                job_id, variant_set_id, request_id,
+                "pipeline internal error job=%s set=%s request_id=%s subject=%s",
+                job_id,
+                variant_set_id,
+                request_id,
+                task_row.subject,
             )
+            _record_job_failure_metrics(task_row, request_id, "internal")
             await _mark_failed(
                 session, job_id, variant_set_id, "internal", repr(e),
             )
