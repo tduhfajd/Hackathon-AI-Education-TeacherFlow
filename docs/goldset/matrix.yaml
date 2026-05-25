@@ -1,0 +1,12 @@
+# Goldset evaluation tiers (phase 7). Consumed by tests/goldset.py and scripts.
+version: "1.0"
+blocking_subject_dirs:
+  - math
+  - english
+tiers:
+  smoke:
+    description: One fixture per method_family present under docs/goldset/*
+  coverage:
+    description: All fixtures in blocking_subject_dirs (legacy CI gate scope)
+  strict:
+    description: Every fixture in every subject directory

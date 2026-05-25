@@ -92,14 +92,15 @@ goldset-smoke: ## Goldset SMOKE on FAKE: replays cassettes only (NOT a quality g
 		echo "goldset gate not wired yet — Day 1 PR #5 / Day 3 work."; \
 		exit 1; \
 	fi
-	@LLM_BACKEND=fake $(PYTEST) -v tests/goldset.py tests/antipattern.py | tee /tmp/teacherflow-goldset-smoke.log; rc=$${PIPESTATUS[0]}; \
+	@GOLDSET_TIER=smoke LLM_BACKEND=fake $(PYTEST) -v tests/goldset.py tests/antipattern.py | tee /tmp/teacherflow-goldset-smoke.log; rc=$${PIPESTATUS[0]}; \
 		summary=$$(grep -E '^=+ .+ in [0-9.]+s =+$$' /tmp/teacherflow-goldset-smoke.log | tail -n 1); \
 		echo ""; \
 		echo "── Goldset smoke summary (LLM_BACKEND=fake) ─────────────────────"; \
 		echo "  pytest: $$summary"; \
 		echo ""; \
 		echo "  This is a SMOKE test of the methodology wiring on whatever"; \
-		echo "  cassettes are checked in (today: m01). It is NOT the quality"; \
+		echo "  cassettes are checked in (tier=smoke: one per method_family)."; \
+		echo "  It is NOT the quality"; \
 		echo "  gate. Skipped tests = no cassette, NOT a pass."; \
 		echo ""; \
 		echo "  Authoritative gate (pass-rate ≥80%, reject-rate ≥80%):"; \

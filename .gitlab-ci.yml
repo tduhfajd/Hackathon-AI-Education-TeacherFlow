@@ -33,5 +33,5 @@ day0-smoke:
       else
         echo "CI goldset-smoke (LLM_BACKEND=fake) — wiring check on checked-in cassettes."
         echo "Authoritative quality gate: make goldset locally (requires GigaChat key)."
-        LLM_BACKEND=fake pytest tests/goldset.py tests/antipattern.py -q
+        GOLDSET_TIER=smoke LLM_BACKEND=fake pytest tests/goldset.py tests/antipattern.py -q
       fi
