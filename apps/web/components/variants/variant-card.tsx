@@ -4,7 +4,7 @@ import * as React from "react";
 
 import { RichTextEditor } from "@/components/editor";
 import { HtmlContentView } from "@/components/tasks/html-content-view";
-import { worksheetDisplayHtml } from "@/lib/format-task-content";
+import { variantBodyDisplayHtml } from "@/lib/format-task-content";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { JudgeBadges } from "@/components/variants/judge-badges";
@@ -63,6 +63,7 @@ export function VariantCard({
   const [showRefine, setShowRefine] = React.useState(false);
   const saveTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSavedHtml = React.useRef(variant.content_html ?? "");
+  const pendingHtml = React.useRef(variant.content_html ?? "");
 
   const judges = variant.judge_results_json;
   const isDraft = isDraftVariant(judges);
@@ -79,34 +80,50 @@ export function VariantCard({
     lastSavedHtml.current = variant.content_html ?? "";
   }, [variant.content, variant.answer, variant.content_html]);
 
-  const scheduleSaveHtml = React.useCallback(
-    (html: string) => {
-      setSaveStatus("dirty");
-      if (saveTimer.current) clearTimeout(saveTimer.current);
-      saveTimer.current = setTimeout(async () => {
-        const trimmed = html.trim();
-        if (!trimmed || trimmed === lastSavedHtml.current) {
-          setSaveStatus("saved");
-          return;
-        }
-        setSaveStatus("saving");
-        try {
-          const updated = await variantSets.patchContent(
-            variantSetId,
-            variant.idx,
-            { content_html: trimmed, answer: editAnswer || undefined }
-          );
-          lastSavedHtml.current = updated.content_html ?? trimmed;
-          setEditContent(updated.content);
-          setSaveStatus("saved");
-          onUpdated?.();
-        } catch {
-          setSaveStatus("dirty");
-        }
-      }, 1000);
+  const persistHtml = React.useCallback(
+    async (html: string) => {
+      const trimmed = html.trim();
+      if (!trimmed || trimmed === lastSavedHtml.current) {
+        setSaveStatus("saved");
+        return;
+      }
+      setSaveStatus("saving");
+      try {
+        const updated = await variantSets.patchContent(variantSetId, variant.idx, {
+          content_html: trimmed,
+          answer: editAnswer || undefined,
+        });
+        lastSavedHtml.current = updated.content_html ?? trimmed;
+        pendingHtml.current = lastSavedHtml.current;
+        setEditContent(updated.content);
+        setSaveStatus("saved");
+        onUpdated?.();
+      } catch {
+        setSaveStatus("dirty");
+      }
     },
     [variantSetId, variant.idx, editAnswer, onUpdated]
   );
+
+  const scheduleSaveHtml = React.useCallback(
+    (html: string) => {
+      pendingHtml.current = html;
+      setSaveStatus("dirty");
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      saveTimer.current = setTimeout(() => {
+        void persistHtml(html);
+      }, 1000);
+    },
+    [persistHtml]
+  );
+
+  const flushSaveHtml = React.useCallback(async () => {
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+    await persistHtml(pendingHtml.current);
+  }, [persistHtml]);
 
   const handleShare = async () => {
     setShareBusy(true);
@@ -261,7 +278,9 @@ export function VariantCard({
               <button
                 type="button"
                 className="text-primary hover:underline"
-                onClick={() => setIsEditing(false)}
+                onClick={() => {
+                  void flushSaveHtml().finally(() => setIsEditing(false));
+                }}
               >
                 Готово
               </button>
@@ -281,7 +300,12 @@ export function VariantCard({
             onClick={() => setIsEditing(true)}
             title="Нажмите для редактирования"
           >
-            <HtmlContentView html={worksheetDisplayHtml(variant.content)} />
+            <HtmlContentView
+              html={variantBodyDisplayHtml(
+                variant.content,
+                variant.content_html ?? lastSavedHtml.current
+              )}
+            />
             <span className="absolute right-2 top-2 hidden text-xs text-muted-foreground group-hover:inline">
               ✎
             </span>

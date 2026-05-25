@@ -66,16 +66,38 @@ _BLOCK_BREAK = re.compile(
     r"</(?:p|li|h[1-3]|blockquote|div|tr)>\s*",
     re.IGNORECASE,
 )
+_TIPTAP_MATH_RE = re.compile(
+    r'<span\b[^>]*data-type=["\'](inline-math|block-math)["\'][^>]*>[\s\S]*?</span>',
+    re.IGNORECASE,
+)
+
+
+def _tiptap_math_to_plain(match: re.Match[str]) -> str:
+    """Keep LaTeX when deriving plain text from TipTap Mathematics nodes."""
+    full = match.group(0)
+    typ_m = re.search(
+        r'data-type=["\'](inline-math|block-math)["\']', full, flags=re.IGNORECASE
+    )
+    latex_m = re.search(r'data-latex=["\']([^"\']*)["\']', full, flags=re.IGNORECASE)
+    if not latex_m:
+        return ""
+    latex = unescape(latex_m.group(1)).strip()
+    if not latex:
+        return ""
+    if typ_m and typ_m.group(1).lower() == "block-math":
+        return f"\n$${latex}$$\n"
+    return f"${latex}$"
 
 
 def html_to_plain_text(html: str) -> str:
     """Best-effort plain text for LLM prompts and DOCX line export."""
     if not html.strip():
         return ""
+    s = _TIPTAP_MATH_RE.sub(_tiptap_math_to_plain, html)
     s = re.sub(
         r'<img[^>]*alt=["\']([^"\']*)["\'][^>]*>',
         lambda m: f"\n[Изображение: {m.group(1)}]\n" if m.group(1).strip() else "\n[Изображение]\n",
-        html,
+        s,
         flags=re.IGNORECASE,
     )
     s = re.sub(r"<img[^>]*>", "\n[Изображение]\n", s, flags=re.IGNORECASE)

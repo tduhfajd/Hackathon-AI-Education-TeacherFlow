@@ -42,6 +42,18 @@ def test_sanitize_allows_table_and_https_image() -> None:
 
 
 @pytest.mark.fast
+def test_html_to_plain_text_preserves_tiptap_math() -> None:
+    html = (
+        '<p>Для уравнения '
+        '<span data-type="inline-math" data-latex="2x^2 - 3x + 1 = 0"></span> '
+        "вычислите дискриминант.</p>"
+    )
+    plain = html_to_plain_text(html)
+    assert "$2x^2 - 3x + 1 = 0$" in plain
+    assert "вычислите дискриминант" in plain
+
+
+@pytest.mark.fast
 def test_html_to_plain_text_table_cells() -> None:
     html = "<table><tr><td>Условие</td><td>Ответ</td></tr></table>"
     plain = html_to_plain_text(html)

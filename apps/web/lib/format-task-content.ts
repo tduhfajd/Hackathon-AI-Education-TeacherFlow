@@ -106,3 +106,14 @@ export function formatPlainTextToHtml(text: string): string {
 export function worksheetDisplayHtml(plain: string): string {
   return formatPlainTextToHtml(plain);
 }
+
+/** Variant card / present: prefer stored TipTap HTML (keeps editor math). */
+export function variantBodyDisplayHtml(
+  plain: string,
+  contentHtml?: string | null
+): string {
+  if (contentHtml?.trim()) {
+    return contentHtml;
+  }
+  return worksheetDisplayHtml(plain);
+}
