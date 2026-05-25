@@ -28,13 +28,15 @@ def test_smoke_tier_one_per_method_family() -> None:
     assert len(smoke) == len(families)
     assert "math" in families
     assert "language_foreign" in families
+    assert "language_native" in families
 
 
 def test_coverage_tier_only_blocking_dirs() -> None:
     all_entries = collect_goldset_entries()
     coverage = filter_entries_by_tier(all_entries, "coverage")
-    assert all(e.subject_dir in {"math", "english"} for e in coverage)
-    assert len(coverage) == len(all_entries)
+    blocking = {"math", "english"}
+    assert all(e.subject_dir in blocking for e in coverage)
+    assert len(coverage) == sum(1 for e in all_entries if e.subject_dir in blocking)
 
 
 def test_strict_tier_equals_all_entries() -> None:
@@ -57,3 +59,12 @@ def test_english_entries_map_to_language_foreign() -> None:
     entries = [e for e in collect_goldset_entries() if e.subject_dir == "english"]
     assert entries
     assert all(e.method_family == "language_foreign" for e in entries)
+
+
+def test_russian_language_dir_discovered() -> None:
+    entries = [
+        e for e in collect_goldset_entries() if e.subject_dir == "russian_language"
+    ]
+    assert len(entries) == 2
+    assert all(e.yaml_subject == "russian_language" for e in entries)
+    assert all(e.method_family == "language_native" for e in entries)

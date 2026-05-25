@@ -37,16 +37,19 @@ docs/goldset/
 │   ├── m01-fractions-mult.yaml
 │   ├── m02-percent-discount.yaml
 │   └── ... (10 total)
-└── english/
-    ├── e01-present-simple.yaml
-    └── ... (5 total)
+├── english/
+│   ├── e01-present-simple.yaml
+│   └── ... (5 total)
+└── russian_language/      ← report-only until cassettes + blocking
+    ├── r01-comma-vocative.yaml
+    └── r02-spelling-stress.yaml
 ```
 
 Future subjects add a sibling directory (`docs/goldset/<subject_slug>/`). The gate
 walks every subdirectory; only `blocking_subject_dirs` in `matrix.yaml` fail CI today.
 Others are report-only until fixtures and cassettes exist.
 
-Filename convention: `{subject-prefix}{NN}-{slug}.yaml`. Prefix `m` for math, `e` for english. NN is zero-padded — gold-set order is stable across runs.
+Filename convention: `{subject-prefix}{NN}-{slug}.yaml`. Prefix `m` math, `e` english, `r` russian_language. NN is zero-padded — gold-set order is stable across runs.
 
 ## YAML schema (summary; full spec in `schema.md`)
 
