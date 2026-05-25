@@ -17,7 +17,9 @@ import pytest
 from pydantic import ValidationError
 
 from apps.api.pipeline.analyzer import analyze, get_fixture_task_text
+from apps.api.pipeline.profile_context import apply_task_subject_context
 from apps.api.pipeline.schemas import AnalyzerOutput
+from apps.api.subjects.pack import build_subject_pack_json
 
 
 # --- schema validation ----------------------------------------------------
@@ -154,6 +156,80 @@ def test_analyzer_output_valid_math() -> None:
 
 
 @pytest.mark.fast
+def test_analyzer_output_catalog_subject_no_legacy_extensions() -> None:
+    """Catalog subjects (e.g. history) must not carry math/english extension fields."""
+    out = AnalyzerOutput(
+        subject="history",
+        method_family="social_science",
+        grade_level=6,
+        steps=2,
+        operations=["анализ источника", "хронология"],
+        bloom_level="analyze",
+        lexical_complexity="B1",
+        answer_form="текст",
+        invariants=["работа с историческим источником", "краткий ответ"],
+        subject_traits={"source_type": "документ"},
+    )
+    assert out.numeric_range_class is None
+    assert out.cefr_level is None
+    assert out.method_family == "social_science"
+
+
+@pytest.mark.fast
+def test_analyzer_output_catalog_strips_legacy_extensions() -> None:
+    """LLM mistakes on catalog subjects are coerced like math/english cross-axis."""
+    out = AnalyzerOutput(
+        subject="history",
+        steps=2,
+        operations=["анализ"],
+        bloom_level="analyze",
+        lexical_complexity="B1",
+        answer_form="текст",
+        invariants=["источник"],
+        numeric_range_class="int_0_100",
+        solution_uniqueness="unique",
+        cefr_level="A2",
+        grammar_targets=["articles"],
+    )
+    assert out.numeric_range_class is None
+    assert out.solution_uniqueness is None
+    assert out.cefr_level is None
+    assert out.grammar_targets is None
+
+
+@pytest.mark.fast
+def test_apply_task_subject_context_overrides_unknown() -> None:
+    profile = AnalyzerOutput(
+        subject="unknown",
+        steps=2,
+        operations=["анализ"],
+        bloom_level="analyze",
+        lexical_complexity="B1",
+        answer_form="текст",
+        invariants=["историческое задание"],
+    )
+    enriched = apply_task_subject_context(
+        profile,
+        task_subject="history",
+        grade_level=6,
+    )
+    assert enriched.subject == "history"
+    assert enriched.method_family == "social_science"
+    assert enriched.grade_level == 6
+
+
+@pytest.mark.fast
+def test_build_subject_pack_json_includes_catalog_entry() -> None:
+    raw = build_subject_pack_json(
+        task_subject="history",
+        grade_level=6,
+        course_slug=None,
+    )
+    assert '"slug": "history"' in raw
+    assert '"method_family": "social_science"' in raw
+
+
+@pytest.mark.fast
 def test_analyzer_output_valid_english() -> None:
     """Valid english profile passes all cross-axis checks."""
     out = AnalyzerOutput(
@@ -245,4 +321,7 @@ def test_analyze_gigachat_backend_calls_client_with_task_text(
     assert out.subject == "math"
     assert seen["init"] == {"model": "GigaChat-2-Pro"}
     assert seen["prompt"] == "analyzer"
-    assert seen["variables"] == {"task_text": "2+2="}
+    vars_ = seen["variables"]
+    assert vars_["task_text"] == "2+2="
+    assert "subject_pack" in vars_
+    assert vars_["task_subject_hint"] == "не задан"

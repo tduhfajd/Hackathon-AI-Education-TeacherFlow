@@ -94,6 +94,9 @@ def run_pipeline(
     locked_fragments: list[str] | None = None,
     number_range: dict | None = None,
     cached_profile: dict | None = None,
+    task_subject: str | None = None,
+    grade_level: int | None = None,
+    course_slug: str | None = None,
     quality_mode: QualityMode = "full",
     require_unique_answers: bool = True,
     on_step: StepCallback | None = None,
@@ -112,6 +115,9 @@ def run_pipeline(
         fixture_id=fixture_id,
         cached_profile=cached_profile,
         request_id=request_id,
+        task_subject=task_subject,
+        grade_level=grade_level,
+        course_slug=course_slug,
     )
 
     _step("generate")

@@ -205,6 +205,9 @@ async def analyze_task(
             task_text=task.original_text,
             fixture_id=fixture_id,
             cached_profile=task.analyzed_json,
+            task_subject=task.subject,
+            grade_level=task.grade_level,
+            course_slug=task.course_slug,
         )
     except LLMError as exc:
         raise HTTPException(

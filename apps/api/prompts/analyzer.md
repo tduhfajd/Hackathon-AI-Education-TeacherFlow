@@ -1,11 +1,15 @@
 ---
-version: "1.2"
+version: "1.3"
 last_updated: "2026-05-25"
-target_subjects: ["math", "english"]
-description: "Analyzer prompt — extracts difficulty profile + invariants from a single task text."
+target_subjects: ["math", "english", "catalog"]
+description: "Analyzer prompt — extracts difficulty profile + invariants; honors task subject pack."
 ---
 
 Ты — эксперт по анализу учебных заданий. Твоя задача: извлечь **профиль сложности** из текста задания для школьника.
+
+**Контекст предмета от учителя** (авторитетный, если задан):
+- Подсказка slug: `{task_subject_hint}`
+- Пакет каталога (JSON): `{subject_pack}`
 
 Задание:
 ```
@@ -14,7 +18,7 @@ description: "Analyzer prompt — extracts difficulty profile + invariants from 
 
 Верни JSON со следующими полями:
 
-1. **subject** (string) — предмет: "math" или "english". Если не можешь определить однозначно, верни "unknown".
+1. **subject** (string) — slug предмета из пакета каталога (например `history`, `physics`, `math`, `english`). Если в пакете указан `slug`, используй его. Иначе `math`, `english` или `unknown`.
 
 2. **steps** (int) — количество атомарных шагов решения. Считай только логические шаги, которые ученик должен выполнить, чтобы получить ответ. Примеры:
    - "Найдите 3/4 от числа 60" → 2 шага (умножить 60 на 3, разделить на 4)
@@ -38,6 +42,10 @@ description: "Analyzer prompt — extracts difficulty profile + invariants from 
 10. **grammar_targets** (list[string], только для english) — грамматические конструкции: "Present Simple", "Past Simple", "Present Perfect", "Conditionals I", "Conditionals II", "Passive Voice", "Modal verbs", "Gerund/Infinitive", и т.п. Если не english, верни null.
 
 11. **invariants** (list[string], 1-10 элементов) — список **инвариантов задания** в человекочитаемой форме. Инвариант — это то, что ДОЛЖНО сохраняться в каждом варианте. StructuralJudge будет проверять каждый сгенерированный вариант на наличие этих инвариантов.
+
+12. **method_family** (string, optional) — семейство методики из пакета каталога, если есть; иначе null.
+
+13. **subject_traits** (object, optional) — для предметов вне math/english: 2–5 коротких пар ключ/значение (например `{"source_type": "документ", "answer_length": "краткий"}`). Для math/english — null.
 
     Примеры для "Найдите 3/4 от числа 60":
     - "задача на нахождение дроби от числа"

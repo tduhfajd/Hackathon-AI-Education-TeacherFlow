@@ -378,6 +378,9 @@ async def run_job(
     session_factory = _async_session_factory()
     async with session_factory() as session:
         await _mark_running(session, job_id)
+        task_row = (await session.execute(
+            select(Task).where(Task.id == task_id)
+        )).scalar_one()
         vs_row = (await session.execute(
             select(VariantSet).where(VariantSet.id == variant_set_id)
         )).scalar_one()
@@ -404,6 +407,9 @@ async def run_job(
                         number_range=number_range,
                         require_unique_answers=require_unique_answers,
                         cached_profile=cached_profile,
+                        task_subject=task_row.subject,
+                        grade_level=task_row.grade_level,
+                        course_slug=task_row.course_slug,
                         quality_mode=quality_mode,  # type: ignore[arg-type]
                         on_step=on_step,
                         on_variants_draft=on_variants_draft,
