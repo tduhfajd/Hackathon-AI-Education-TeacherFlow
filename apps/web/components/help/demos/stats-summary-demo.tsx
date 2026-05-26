@@ -1,51 +1,41 @@
 "use client";
 
 import { HelpUiDemo } from "@/components/help/help-ui-demo";
+import { ProductIcon } from "@/components/icons/product-icon";
 
-function StatCard({
+function MiniMetric({
+  icon,
   label,
   value,
-  hint,
 }: {
+  icon: "clipboard-list" | "sparkles";
   label: string;
   value: string;
-  hint?: string;
 }) {
   return (
-    <div className="rounded-lg border bg-card p-5">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        {label}
-      </p>
-      <p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p>
-      {hint ? (
-        <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
-      ) : null}
+    <div className="flex gap-3 rounded-lg border bg-card p-3">
+      <ProductIcon name={icon} size="sm" className="mt-0.5 shrink-0 text-primary" />
+      <div>
+        <p className="text-xs font-medium text-foreground">{label}</p>
+        <p className="text-lg font-semibold tabular-nums">{value}</p>
+      </div>
     </div>
   );
 }
 
-/** Same card grid as /stats (sample numbers). */
+/** Preview of the teacher-friendly stats layout (sample numbers). */
 export function StatsSummaryDemo() {
   return (
     <HelpUiDemo
-      title="Сводка на странице «Статистика»"
-      caption="Пример цифр. В аккаунте показываются ваши реальные задания, генерации и экспорты."
+      title="Как выглядит страница «Статистика»"
+      caption="Пример. В аккаунте — ваши реальные цифры и подсказки под каждым показателем."
     >
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <StatCard label="Заданий" value="12" />
-        <StatCard label="Комплектов вариантов" value="9" />
-        <StatCard label="Успешных генераций" value="8" />
-        <StatCard label="Экспортов" value="5" />
-        <StatCard
-          label="Средний keep-rate"
-          value="87%"
-          hint="По последним 50 генерациям"
-        />
-        <StatCard
-          label="Вызовов LLM"
-          value="142"
-          hint="Сумма по завершённым job"
-        />
+      <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-3 text-sm text-muted-foreground">
+        У вас 12 учебных заданий и 8 раз успешно собирали варианты.
+      </div>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <MiniMetric icon="clipboard-list" label="Учебных заданий" value="12" />
+        <MiniMetric icon="sparkles" label="Успешных генераций" value="8" />
       </div>
     </HelpUiDemo>
   );

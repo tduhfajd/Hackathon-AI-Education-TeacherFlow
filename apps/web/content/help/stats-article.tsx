@@ -6,32 +6,43 @@ export function HelpStatsArticle() {
   return (
     <>
       <p>
-        <strong>Статистика</strong> — сводка по твоей работе в сервисе: сколько
-        заданий создано, сколько генераций запущено, как недавно пользовался
-        системой.
+        <strong>Статистика</strong> — простая сводка вашей работы в TeacherFlow:
+        сколько заданий создано, сколько раз вы собрали варианты и скачали
+        материалы для класса.
       </p>
 
       <section className="mt-8">
-        <h2 className="text-xl font-semibold">Зачем смотреть</h2>
+        <h2 className="text-xl font-semibold">Это не оценки учеников</h2>
         <p className="mt-2 text-muted-foreground">
-          Это не оценки учеников — только твоя активность. Удобно вспомнить,
-          сколько комплектов уже собрано за четверть, или проверить, что
-          генерации проходят регулярно.
+          Здесь нет баллов класса и успеваемости — только то, что вы сделали в
+          сервисе. Удобно вспомнить, сколько контрольных уже подготовили за
+          четверть, или оценить, насколько варианты обычно получаются «с первого
+          раза».
         </p>
       </section>
 
       <section className="mt-8">
-        <h2 className="text-xl font-semibold">Цифры на экране</h2>
+        <h2 className="text-xl font-semibold">Что означают блоки</h2>
         <ul className="mt-3 list-disc space-y-2 pl-5 text-muted-foreground">
-          <li>Количество заданий и успешных генераций.</li>
-          <li>Экспорты, средний keep-rate и суммарные вызовы LLM.</li>
+          <li>
+            <strong className="text-foreground">Ваши материалы</strong> —
+            учебные задания (эталоны) и наборы вариантов после «Сгенерировать».
+          </li>
+          <li>
+            <strong className="text-foreground">Генерация и раздача</strong> —
+            успешные генерации и скачивания PDF, Word или архива.
+          </li>
+          <li>
+            <strong className="text-foreground">Качество</strong> — доля
+            вариантов с меткой «можно принять» без перегенерации (по последним 50
+            генерациям).
+          </li>
         </ul>
         <StatsSummaryDemo />
         <p className="mt-3 text-sm text-muted-foreground">
-          Если раздел пустой — ты ещё не создавал заданий или не завершал
-          генерацию. Начни с{" "}
-          <Link href="/help/start" className="text-primary hover:underline">
-            С чего начать
+          Если страница пустая — создайте первое задание на{" "}
+          <Link href="/dashboard" className="text-primary hover:underline">
+            рабочем столе
           </Link>
           .
         </p>
