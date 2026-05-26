@@ -9,9 +9,25 @@ from apps.api.exports.math_delimiters import normalize_caret_math_delimiters
 
 _NUMBERED = re.compile(r"^(\d+)[\.\)]\s+(.+)$")
 _SECTION = re.compile(
-    r"^(?:часть\s+[a-zа-я0-9]+|part\s+[a-z0-9]+|exercise\s+[a-z0-9]+|задание\s+\d+)",
+    r"^(?:"
+    r"часть\s+[a-zа-я0-9]+"
+    r"|part\s+[a-z0-9]+"
+    r"|exercise\s+[a-z0-9]+"
+    r"|задание\s+\d+"
+    r"|[A-ZА-Я]\.\s"
+    r")",
     re.IGNORECASE,
 )
+# Lowercase а)/б)/a)/b) sub-items and em-dash lines continue the previous task.
+_SUB_ITEM = re.compile(r"^(?:[а-яa-z][\.\)]\s|—\s)")
+
+
+def _next_nonempty_line(lines: list[str], start: int) -> str | None:
+    for raw in lines[start + 1 :]:
+        stripped = raw.strip()
+        if stripped:
+            return stripped
+    return None
 
 
 def format_plain_text_to_html(text: str) -> str:
@@ -24,6 +40,9 @@ def format_plain_text_to_html(text: str) -> str:
     parts: list[str] = []
     paragraph: list[str] = []
     in_list = False
+    li_open = False
+    li_num = 0
+    li_lines: list[str] = []
 
     def flush_paragraph() -> None:
         nonlocal paragraph
@@ -33,15 +52,33 @@ def format_plain_text_to_html(text: str) -> str:
         parts.append(f"<p>{body.replace(chr(10), '<br/>')}</p>")
         paragraph = []
 
+    def close_current_li() -> None:
+        nonlocal li_open, li_lines, li_num
+        if not li_open:
+            return
+        body = "<br/>".join(html.escape(ln) for ln in li_lines)
+        parts.append(
+            f'<li value="{li_num}"><strong>{li_num})</strong> {body}</li>'
+        )
+        li_lines = []
+        li_open = False
+
     def close_list() -> None:
         nonlocal in_list
+        close_current_li()
         if in_list:
             parts.append("</ol>")
             in_list = False
 
-    for raw in lines:
+    for line_idx, raw in enumerate(lines):
         stripped = raw.strip()
         if not stripped:
+            if in_list and li_open:
+                nxt = _next_nonempty_line(lines, line_idx)
+                if nxt and _SUB_ITEM.match(nxt):
+                    continue
+                close_current_li()
+                continue
             flush_paragraph()
             close_list()
             continue
@@ -52,19 +89,33 @@ def format_plain_text_to_html(text: str) -> str:
             if not in_list:
                 parts.append('<ol class="task-items">')
                 in_list = True
-            num = int(numbered.group(1))
-            body = numbered.group(2)
-            parts.append(
-                f'<li value="{num}"><strong>{num})</strong> {html.escape(body)}</li>'
-            )
+            else:
+                close_current_li()
+            li_num = int(numbered.group(1))
+            li_lines = [numbered.group(2)]
+            li_open = True
             continue
 
         if _SECTION.match(stripped):
             flush_paragraph()
             close_list()
-            parts.append(
-                f'<p class="section-heading"><strong>{html.escape(stripped)}</strong></p>'
+            heading_class = (
+                "section-heading"
+                if re.match(
+                    r"^(?:часть|part|exercise|задание)",
+                    stripped,
+                    re.IGNORECASE,
+                )
+                else ""
             )
+            cls = f' class="{heading_class}"' if heading_class else ""
+            parts.append(
+                f"<p{cls}><strong>{html.escape(stripped)}</strong></p>"
+            )
+            continue
+
+        if in_list and li_open:
+            li_lines.append(stripped)
             continue
 
         close_list()
