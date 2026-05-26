@@ -55,10 +55,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://teacherflow:teacherflow@localhost:5432/teacherflow"
     alembic_database_url: str = "postgresql://teacherflow:teacherflow@localhost:5432/teacherflow"
 
-    # --- 4. Redis -------------------------------------------------------------
-    redis_url: str = "redis://localhost:6379/0"
-
-    # --- 5. Auth / JWT --------------------------------------------------------
+    # --- 4. Auth / JWT --------------------------------------------------------
     jwt_secret: str = Field(
         default="INSECURE_DEV_SECRET_CHANGE_IN_PRODUCTION",
         description="Secret key for signing JWT tokens. Generate via `openssl rand -base64 32`.",
@@ -66,7 +63,7 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_access_token_expire_minutes: int = 60 * 24 * 7  # 7 days
 
-    # --- 6. Public URLs / CORS -------------------------------------------------
+    # --- 5. Public URLs / CORS -------------------------------------------------
     public_api_url: str = "http://localhost:8000"
     public_web_url: str = "http://localhost:3000"
     public_share_url: str = "http://localhost:3000/share"
@@ -76,12 +73,12 @@ class Settings(BaseSettings):
         description="Comma-separated list of origins allowed by CORS middleware.",
     )
 
-    # --- 7. Rate limits (in-process, plan §4) ---------------------------------
+    # --- 6. Rate limits (in-process, plan §4) ---------------------------------
     rate_limit_enabled: bool = True
     rate_limit_generate_per_hour: int = 20
     rate_limit_api_per_minute: int = 100
 
-    # --- 8. Subject catalog rollout (plan phase 8) ----------------------------
+    # --- 7. Subject catalog rollout (plan phase 8) ----------------------------
     subject_catalog_enabled: bool = Field(
         default=True,
         description="Expose GET /subjects/catalog and validate tasks against catalog.",

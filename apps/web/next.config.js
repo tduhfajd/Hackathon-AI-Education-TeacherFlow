@@ -2,6 +2,15 @@
 const nextConfig = {
   reactStrictMode: true,
   output: "standalone",
+  async redirects() {
+    return [
+      {
+        source: "/qr",
+        destination: "/links",
+        permanent: false,
+      },
+    ];
+  },
   async rewrites() {
     return [
       {
