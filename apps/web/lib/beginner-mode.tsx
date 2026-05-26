@@ -61,3 +61,17 @@ export function useBeginnerMode(): BeginnerModeContextValue {
   }
   return ctx;
 }
+
+/** Help articles: force hints visible inside an interactive demo block. */
+export function BeginnerModeDemoScope({ children }: { children: React.ReactNode }) {
+  const base = useBeginnerMode();
+  const value = React.useMemo(
+    () => ({ ...base, enabled: true }),
+    [base.enabled, base.setEnabled, base.toggle, base.hydrated]
+  );
+  return (
+    <BeginnerModeContext.Provider value={value}>
+      {children}
+    </BeginnerModeContext.Provider>
+  );
+}

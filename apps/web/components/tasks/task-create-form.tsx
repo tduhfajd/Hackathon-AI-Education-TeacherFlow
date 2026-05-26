@@ -20,6 +20,8 @@ import { useSubjectCatalogSelection } from "@/lib/use-subject-catalog-selection"
 interface Props {
   onCancel: () => void;
   onCreated: () => void;
+  /** Help center: live form UI, no create/navigation. */
+  demo?: boolean;
 }
 
 type InputMode = "text" | "file";
@@ -92,11 +94,19 @@ function SubjectGroupedSelect({
   );
 }
 
-export function TaskCreateForm({ onCancel, onCreated }: Props) {
+export function TaskCreateForm({
+  onCancel,
+  onCreated,
+  demo = false,
+}: Props) {
   const router = useRouter();
-  const [title, setTitle] = React.useState("");
-  const [gradeLevel, setGradeLevel] = React.useState<number>(6);
-  const [originalText, setOriginalText] = React.useState("");
+  const [title, setTitle] = React.useState(
+    demo ? "Линейное уравнение, 7 класс" : ""
+  );
+  const [gradeLevel, setGradeLevel] = React.useState<number>(demo ? 7 : 6);
+  const [originalText, setOriginalText] = React.useState(
+    demo ? "Решите уравнение 2x + 5 = 13." : ""
+  );
   const [originalHtml, setOriginalHtml] = React.useState("");
   const [inputMode, setInputMode] = React.useState<InputMode>("text");
   const [file, setFile] = React.useState<File | null>(null);
@@ -126,6 +136,7 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (demo) return;
     setError(null);
     setSubmitting(true);
     try {
@@ -181,7 +192,11 @@ export function TaskCreateForm({ onCancel, onCreated }: Props) {
   return (
     <form
       onSubmit={onSubmit}
-      className="space-y-4 rounded-lg border bg-card p-6"
+      className={
+        demo
+          ? "space-y-4"
+          : "space-y-4 rounded-lg border bg-card p-6"
+      }
     >
       <div className="space-y-2">
         <Label htmlFor="title">Название</Label>

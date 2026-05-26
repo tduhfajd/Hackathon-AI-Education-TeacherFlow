@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { StatsSummaryDemo } from "@/components/help/demos/stats-summary-demo";
+
 export function HelpStatsArticle() {
   return (
     <>
@@ -22,8 +24,9 @@ export function HelpStatsArticle() {
         <h2 className="text-xl font-semibold">Цифры на экране</h2>
         <ul className="mt-3 list-disc space-y-2 pl-5 text-muted-foreground">
           <li>Количество заданий и успешных генераций.</li>
-          <li>Последняя активность — когда ты последний раз работал в сервисе.</li>
+          <li>Экспорты, средний keep-rate и суммарные вызовы LLM.</li>
         </ul>
+        <StatsSummaryDemo />
         <p className="mt-3 text-sm text-muted-foreground">
           Если раздел пустой — ты ещё не создавал заданий или не завершал
           генерацию. Начни с{" "}

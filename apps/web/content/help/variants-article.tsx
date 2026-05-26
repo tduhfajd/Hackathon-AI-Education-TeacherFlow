@@ -2,6 +2,8 @@ import Link from "next/link";
 
 import { JudgeBadgesDemo } from "@/components/help/demos/judge-badges-demo";
 import { VariantCardActionsDemo } from "@/components/help/demos/variant-card-actions-demo";
+import { VerdictHeaderDemo } from "@/components/help/demos/verdict-header-demo";
+import { ViewModeToggleDemo } from "@/components/help/demos/view-mode-toggle-demo";
 
 export function HelpVariantsArticle() {
   return (
@@ -11,6 +13,8 @@ export function HelpVariantsArticle() {
         Сверху номер и метки проверки, ниже — условие (как увидит ученик).
       </p>
 
+      <VerdictHeaderDemo />
+      <ViewModeToggleDemo />
       <JudgeBadgesDemo />
 
       <section className="mt-8">
