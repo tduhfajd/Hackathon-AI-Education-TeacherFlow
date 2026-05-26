@@ -13,6 +13,7 @@
   <a href="https://teacherflow.ru">teacherflow.ru</a> ·
   <a href="https://teacherflow.ru/help">Справка</a> ·
   <a href="https://teacherflow.ru/zakazchik">О проекте</a> ·
+  <a href="https://teacherflow.ru/links">Ссылки</a> ·
   <a href="https://api.teacherflow.ru">API</a>
 </p>
 
@@ -156,6 +157,7 @@ teacherflow/
 ├── apps/web/          # Next.js UI + /help + /zakazchik
 ├── infra/             # Docker Compose, nginx
 ├── docs/
+│   ├── developer/     # руководство разработчика (engineering handbook)
 │   ├── difficulty-methodology.md
 │   ├── research.md
 │   ├── Карточка_прототипа.md
@@ -242,6 +244,8 @@ make smoke-deploy   # с ноутбука
 
 | Документ | Содержание |
 |----------|------------|
+| [`docs/developer/`](docs/developer/) | **Руководство разработчика** — архитектура, backend, frontend, пайплайн, БД, тесты, деплой |
+| [teacherflow.ru/links](https://teacherflow.ru/links) | Посадочная со всеми ссылками (продукт, жюри, техника, контакт) |
 | [`docs/difficulty-methodology.md`](docs/difficulty-methodology.md) | Профиль сложности, судьи, голосование |
 | [`docs/research.md`](docs/research.md) | Desk research: проблема, AIG, ограничения |
 | [`docs/Карточка_прототипа.md`](docs/Карточка_прототипа.md) | Карточка прототипа для жюри |
