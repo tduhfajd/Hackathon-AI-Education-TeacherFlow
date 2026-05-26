@@ -22,6 +22,15 @@ _SECTION = re.compile(
 _SUB_ITEM = re.compile(r"^(?:[а-яa-z][\.\)]\s|—\s)")
 
 
+def normalize_worksheet_line_breaks(text: str) -> str:
+    """Turn LLM literal ``\\n2)`` sequences into real line breaks before parsing."""
+    if not text:
+        return text
+    out = text.replace("\r\n", "\n")
+    out = out.replace("\\r\\n", "\n").replace("\\n", "\n")
+    return out
+
+
 def _next_nonempty_line(lines: list[str], start: int) -> str | None:
     for raw in lines[start + 1 :]:
         stripped = raw.strip()
@@ -32,7 +41,9 @@ def _next_nonempty_line(lines: list[str], start: int) -> str | None:
 
 def format_plain_text_to_html(text: str) -> str:
     """Turn school worksheet plain text into paragraphs and ordered lists."""
-    normalized = normalize_caret_math_delimiters(text.replace("\r\n", "\n").strip())
+    normalized = normalize_caret_math_delimiters(
+        normalize_worksheet_line_breaks(text).strip()
+    )
     if not normalized:
         return "<p></p>"
 
