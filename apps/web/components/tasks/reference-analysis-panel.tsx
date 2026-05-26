@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { BeginnerHint } from "@/components/beginner-mode/beginner-hint";
 import { ProductIcon } from "@/components/icons/product-icon";
 import { Button } from "@/components/ui/button";
 import {
@@ -81,7 +82,9 @@ export function ReferenceAnalysisPanel({
       ) : null}
 
       {profile ? (
-        <ProfileGrid profile={profile} subjectLabels={subjectLabels} />
+        <BeginnerHint hintId="reference-profile">
+          <ProfileGrid profile={profile} subjectLabels={subjectLabels} />
+        </BeginnerHint>
       ) : null}
     </div>
   );

@@ -7,7 +7,14 @@ export function HelpStartArticle() {
         <h2 className="text-xl font-semibold">За 30 секунд</h2>
         <p className="mt-2 text-muted-foreground">
           Загрузи эталон → нажми «Сгенерировать» → просмотри карточки → скачай PDF
-          или раздай по классу. Справка ведёт по шагам ниже.
+          или раздай по классу. В шапке можно включить{" "}
+          <Link
+            href="/help/beginner-mode"
+            className="text-primary hover:underline"
+          >
+            режим новичка
+          </Link>{" "}
+          — короткие подсказки при наведении на неочевидные кнопки.
         </p>
       </section>
 
@@ -69,10 +76,19 @@ export function HelpStartArticle() {
         <h2 className="text-xl font-semibold">Что дальше</h2>
         <ul className="mt-3 list-disc space-y-2 pl-5 text-muted-foreground">
           <li>
+            <Link
+              href="/help/beginner-mode"
+              className="text-primary hover:underline"
+            >
+              Режим новичка
+            </Link>{" "}
+            — подсказки по интерфейсу.
+          </li>
+          <li>
             <Link href="/help/variants" className="text-primary hover:underline">
               Карточки вариантов
             </Link>{" "}
-            — статусы, правка, «Уточнить», «Перегенерировать».
+            — статусы, правка, «Уточнить», «Перегенерировать», «Удалить».
           </li>
           <li>
             <Link

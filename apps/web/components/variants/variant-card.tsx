@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { BeginnerHint } from "@/components/beginner-mode/beginner-hint";
 import { RichTextEditor } from "@/components/editor";
 import { HtmlContentView } from "@/components/tasks/html-content-view";
 import {
@@ -204,6 +205,7 @@ export function VariantCard({
             ) : null}
           </h3>
           <div className="flex flex-wrap gap-1">
+            <BeginnerHint hintId="variant-share" layout="inline">
             <Button
               variant="ghost"
               size="sm"
@@ -214,6 +216,7 @@ export function VariantCard({
               <ProductIcon name="share-2" size="sm" className="mr-1" />
               {shareBusy ? "…" : "Поделиться"}
             </Button>
+            </BeginnerHint>
             <Button
               variant="ghost"
               size="sm"
@@ -231,6 +234,7 @@ export function VariantCard({
             >
               PDF
             </Button>
+            <BeginnerHint hintId="variant-refine" layout="inline">
             <Button
               variant="ghost"
               size="sm"
@@ -239,6 +243,8 @@ export function VariantCard({
             >
               Уточнить
             </Button>
+            </BeginnerHint>
+            <BeginnerHint hintId="variant-regenerate" layout="inline">
             <Button
               variant="ghost"
               size="sm"
@@ -247,7 +253,9 @@ export function VariantCard({
             >
               {isRegenerating ? "Генерация…" : "Перегенерировать"}
             </Button>
+            </BeginnerHint>
             {canDelete && onDelete ? (
+              <BeginnerHint hintId="variant-delete" layout="inline">
               <Button
                 variant="ghost"
                 size="sm"
@@ -268,6 +276,7 @@ export function VariantCard({
               >
                 {isDeleting ? "…" : "Удалить"}
               </Button>
+              </BeginnerHint>
             ) : null}
           </div>
         </header>
@@ -364,6 +373,7 @@ export function VariantCard({
         ) : null}
 
         {judges && !isDraft && !isJudging && judges.structural ? (
+          <BeginnerHint hintId="variant-badges">
           <div className="space-y-3 border-t pt-3">
             {attentionSummary ? (
               <p className="text-sm font-medium text-amber-900">
@@ -390,6 +400,7 @@ export function VariantCard({
               </details>
             )}
           </div>
+          </BeginnerHint>
         ) : null}
 
         <ModificationHistory
