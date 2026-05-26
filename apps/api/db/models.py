@@ -421,6 +421,7 @@ MODIFICATION_EVENT_TYPES = (
     "generation_completed",
     "variant_edited",
     "variant_regenerated",
+    "variant_deleted",
     "export_pdf",
     "export_docx",
     "export_zip",

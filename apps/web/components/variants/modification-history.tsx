@@ -12,6 +12,7 @@ import {
 const EVENT_LABELS: Record<string, string> = {
   variant_edited: "Редактирование",
   variant_regenerated: "Перегенерация",
+  variant_deleted: "Удаление",
   generation_completed: "Генерация",
   export_pdf: "Экспорт PDF",
   export_docx: "Экспорт DOCX",

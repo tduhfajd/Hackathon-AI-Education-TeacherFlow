@@ -37,8 +37,10 @@ export function useGenerationFlow() {
   const [regeneratingIdx, setRegeneratingIdx] = React.useState<number | null>(
     null
   );
+  const [deletingIdx, setDeletingIdx] = React.useState<number | null>(null);
   const [regenJobId, setRegenJobId] = React.useState<number | null>(null);
   const [regenError, setRegenError] = React.useState<string | null>(null);
+  const [deleteError, setDeleteError] = React.useState<string | null>(null);
 
   const reloadVariantSet = React.useCallback(async (variantSetId: number) => {
     const vs = await variantSets.get(variantSetId);
@@ -202,6 +204,28 @@ export function useGenerationFlow() {
     };
   }, [state.kind === "polling" ? state.jobId : -1]);
 
+  const deleteVariant = React.useCallback(
+    async (variantSetId: number, variantIdx: number) => {
+      if (state.kind !== "ready") return;
+      setDeletingIdx(variantIdx);
+      setDeleteError(null);
+      try {
+        await variantSets.deleteVariant(variantSetId, variantIdx);
+        const vs = await variantSets.get(variantSetId);
+        setState({ kind: "ready", variantSet: vs });
+      } catch (err) {
+        const msg =
+          err instanceof ApiError
+            ? err.message
+            : "Не удалось удалить вариант.";
+        setDeleteError(msg);
+      } finally {
+        setDeletingIdx(null);
+      }
+    },
+    [state],
+  );
+
   const regenerate = React.useCallback(
     async (variantSetId: number, variantIdx: number) => {
       setRegeneratingIdx(variantIdx);
@@ -272,9 +296,12 @@ export function useGenerationFlow() {
     state,
     start,
     regenerate,
+    deleteVariant,
     reloadVariantSet,
     loadLatestForTask,
     regeneratingIdx,
+    deletingIdx,
     regenError,
+    deleteError,
   };
 }

@@ -70,10 +70,30 @@ def wrap_bare_latex_expressions(text: str) -> str:
 
 _SPACE_BEFORE_INLINE_MATH = re.compile(r"([:;,])(\$)")
 
+# LLM answers often omit $…$ around «x = \pm 5».
+_VARIABLE_PM_ANSWER_RE = re.compile(
+    r"(?<!\$)"
+    r"([a-zA-Z](?:_\{?[^{}]+\}?)?\s*=\s*\\pm\s*-?\d+(?:\.\d+)?)"
+    r"(?!\$)",
+)
+
 
 def ensure_space_before_inline_math(text: str) -> str:
     """Insert a space after : ; , when LaTeX starts immediately (GigaChat omits it)."""
     return _SPACE_BEFORE_INLINE_MATH.sub(r"\1 \2", text)
+
+
+def normalize_answer_math(text: str) -> str:
+    """Wrap bare LaTeX in variant answers (e.g. x = \\pm 5) for KaTeX."""
+    if not text.strip():
+        return text
+    out = repair_json_latex_escapes(text.strip())
+    out = _VARIABLE_PM_ANSWER_RE.sub(_wrap_inline, out)
+    if "$" not in out:
+        out = wrap_bare_latex_expressions(out)
+    if "\\" in out and "$" not in out:
+        return f"${out}$"
+    return out
 
 
 def normalize_caret_math_delimiters(text: str) -> str:

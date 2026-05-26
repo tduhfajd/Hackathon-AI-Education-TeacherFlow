@@ -1,12 +1,28 @@
 import type { VariantJudgeResults, VariantPayload } from "@/lib/api-client";
 import { isDraftVariant } from "@/lib/api-client";
 
-/** Variant did not get unanimous keep — teacher should review badges / regenerate. */
+function resolvedDecision(
+  judges: VariantJudgeResults | null | undefined,
+): VariantJudgeResults["decision"] | null {
+  if (!judges || isDraftVariant(judges) || judges.decision === "pending") {
+    return null;
+  }
+  return judges.decision;
+}
+
+/** Yellow card chrome — repair / needs_review only (not soft warn). */
 export function variantNeedsAttention(
   judges: VariantJudgeResults | null | undefined,
 ): boolean {
-  if (isDraftVariant(judges)) return false;
-  return Boolean(judges && judges.decision !== "keep");
+  const decision = resolvedDecision(judges);
+  return decision === "repair" || decision === "needs_review";
+}
+
+/** 2/3 judges passed — show badges without alarming frame. */
+export function variantNeedsSoftReview(
+  judges: VariantJudgeResults | null | undefined,
+): boolean {
+  return resolvedDecision(judges) === "warn";
 }
 
 export function attentionVariantIndices(

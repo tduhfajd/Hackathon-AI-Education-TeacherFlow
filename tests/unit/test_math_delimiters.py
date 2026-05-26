@@ -4,6 +4,7 @@ import pytest
 
 from apps.api.exports.math_delimiters import (
     ensure_space_before_inline_math,
+    normalize_answer_math,
     normalize_caret_math_delimiters,
     reference_uses_latex_delimiters,
     repair_json_latex_escapes,
@@ -76,6 +77,12 @@ def test_normalize_wraps_bare_frac_after_json_repair() -> None:
     raw = "2) Значение \x0crac{4x + 3}{3} при $x = 5$."
     out = normalize_caret_math_delimiters(raw)
     assert "$\\frac{4x + 3}{3}$" in out
+
+
+@pytest.mark.fast
+def test_normalize_answer_math_wraps_pm() -> None:
+    out = normalize_answer_math(r"x = \pm 5")
+    assert out == "$x = \\pm 5$"
 
 
 @pytest.mark.fast

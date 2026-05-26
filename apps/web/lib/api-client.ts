@@ -584,6 +584,10 @@ export const variantSets = {
     apiPost<RegenerateResponse>(
       `/variant_sets/${variantSetId}/variants/${variantIdx}/regenerate`
     ),
+  deleteVariant: (variantSetId: number, variantIdx: number) =>
+    apiDelete<void>(
+      `/variant_sets/${variantSetId}/variants/${variantIdx}`
+    ),
   rollback: (variantSetId: number, variantIdx: number, eventId: number) =>
     apiPost<VariantPayload>(
       `/variant_sets/${variantSetId}/variants/${variantIdx}/rollback`,
