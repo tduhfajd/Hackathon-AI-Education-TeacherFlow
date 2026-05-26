@@ -39,6 +39,11 @@ function wrapBareLatexExpressions(text: string): string {
   return text.replace(BARE_LATEX_INLINE, (cmd) => `$${cmd}$`);
 }
 
+/** Colon/semicolon glued to $…$ → insert space (LLM / PDF parity with API). */
+function ensureSpaceBeforeInlineMath(text: string): string {
+  return text.replace(/([:;,])(\$)/g, "$1 $2");
+}
+
 /** Bare x^2 … = 0 and bare \\frac → $...$ for KaTeX in HtmlContentView. */
 export function normalizeCaretMathDelimiters(text: string): string {
   if (!text.trim()) return text;
@@ -46,5 +51,5 @@ export function normalizeCaretMathDelimiters(text: string): string {
   out = out.replace(POLY_EQ, (_, eq) => wrapInline(eq));
   out = out.replace(DISCRIMINANT, (_, eq) => wrapInline(eq));
   out = wrapBareLatexExpressions(out);
-  return out;
+  return ensureSpaceBeforeInlineMath(out);
 }
