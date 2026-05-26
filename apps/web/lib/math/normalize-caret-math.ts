@@ -3,7 +3,7 @@
  */
 
 const POLY_EQ =
-  /(?<!\$)(\d*\s*[xX](?:\s*\^\s*\{?\d+\}?|\^{?\d+})?(?:\s*[-+−]\s*(?:\d+\s*[xX](?:\s*\^\s*\{?\d+\}?)?|\d+))*\s*=\s*0)(?!\$)/g;
+  /(?<!\$)(\d*\s*[a-zA-Z](?:\s*\^\s*\{?\d+\}?|\^{?\d+})?(?:\s*[-+−]\s*(?:\d+\s*[a-zA-Z](?:\s*\^\s*\{?\d+\}?)?|\d+))*\s*=\s*-?\d+(?:\.\d+)?)(?!\$)/g;
 
 const DISCRIMINANT = /(?<!\$)(D\s*=\s*b\s*\^?\{?2\}?\s*[-+−]\s*4\s*ac)(?!\$)/gi;
 
@@ -25,7 +25,7 @@ const JSON_LATEX_REPAIRS: [string, string][] = [
 ];
 
 const BARE_LATEX_INLINE =
-  /(?<!\$)(\\(?:frac|dfrac|tfrac)\{[^{}]+\}\{[^{}]+\}|\\(?:times|cdot|div|pm|mp|leq|geq|neq))(?!\$)/g;
+  /(?<!\$)(\\(?:frac|dfrac|tfrac)\{[^{}]+\}\{[^{}]+\}|\\sqrt\{[^{}]+\}|\\(?:times|cdot|div|pm|mp|leq|geq|neq))(?!\$)/g;
 
 function repairJsonLatexEscapes(text: string): string {
   let out = text;
