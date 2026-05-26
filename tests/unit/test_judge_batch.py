@@ -77,6 +77,7 @@ def test_batch_mode_uses_two_structural_calls_not_six(
             invariant_hints=fail,
             math_answer_class=fail,
             numbered_item_count=GateVerdict(passed=True),
+            locked_fragments=GateVerdict(passed=True),
         )
 
     monkeypatch.setattr(judge_runner, "run_cheap_gates", _force_llm_judges)

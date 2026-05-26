@@ -31,6 +31,12 @@ def test_format_locked_fragments_empty() -> None:
     assert "Нет жёстко" in format_locked_fragments_for_prompt([])
 
 
+def test_format_locked_fragments_forbids_synonyms() -> None:
+    text = format_locked_fragments_for_prompt(["Ответ поясните."])
+    assert "дословно" in text
+    assert "синоним" in text.lower()
+
+
 def test_format_number_range_with_bounds() -> None:
     text = format_number_range_for_prompt({"kind": "fraction", "min": 0.5, "max": 2})
     assert "дроби" in text

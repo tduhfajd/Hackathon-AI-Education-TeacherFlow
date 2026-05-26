@@ -34,6 +34,15 @@ def test_format_prompt_lists_selected_only() -> None:
 
 
 @pytest.mark.fast
+def test_format_prompt_warns_when_locked_fragments() -> None:
+    text = format_variation_types_for_prompt(
+        ["numbers", "context", "synonyms"],
+        locked_fragments=["Ответ поясните."],
+    )
+    assert "зафиксированные" in text.lower()
+
+
+@pytest.mark.fast
 def test_canonical_params_includes_variation_types() -> None:
     body = CreateVariantSetRequest(
         task_id=1,

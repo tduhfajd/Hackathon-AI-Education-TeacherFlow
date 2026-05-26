@@ -37,8 +37,11 @@ const BLOOM_LABELS: Record<string, string> = {
   create: "Создание",
 };
 
-/** CEFR codes from analyzer — for math show Russian labels, not «лексика B1». */
-const MATH_TEXT_COMPLEXITY_LABELS: Record<string, string> = {
+/**
+ * Internal CEFR-style codes from the analyzer — Russian labels for teachers.
+ * For english we show the code explicitly; for all other subjects avoid «B1» as «уровень английского».
+ */
+const SCHOOL_TEXT_COMPLEXITY_LABELS: Record<string, string> = {
   A1: "простые формулировки",
   A2: "стандартные школьные формулировки",
   B1: "стандартные школьные формулировки",
@@ -118,15 +121,13 @@ export function difficultySummary(profile: AnalyzerProfile): string {
     parts.push(BLOOM_LABELS[profile.bloom_level] ?? profile.bloom_level);
   }
   if (profile.lexical_complexity) {
-    if (profile.subject === "math") {
-      parts.push(
-        MATH_TEXT_COMPLEXITY_LABELS[profile.lexical_complexity] ??
-          `сложность формулировки (${profile.lexical_complexity})`
-      );
-    } else if (profile.subject === "english") {
+    if (profile.subject === "english") {
       parts.push(`лексика ${profile.lexical_complexity}`);
     } else {
-      parts.push(`сложность текста ${profile.lexical_complexity}`);
+      parts.push(
+        SCHOOL_TEXT_COMPLEXITY_LABELS[profile.lexical_complexity] ??
+          `сложность формулировки (${profile.lexical_complexity})`
+      );
     }
   }
   if (profile.subject === "english" && profile.cefr_level) {

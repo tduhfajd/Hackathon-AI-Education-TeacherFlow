@@ -12,6 +12,7 @@ from apps.api.pipeline.schemas import (
     GeneratorOutput,
     StructuralJudgeOutput,
 )
+from apps.api.pipeline.generation_params import normalize_locked_fragments
 from apps.api.pipeline.worksheet_strip import (
     count_numbered_task_items,
     strip_worksheet_boilerplate,
@@ -37,6 +38,7 @@ class CheapGateReport:
     invariant_hints: GateVerdict
     math_answer_class: GateVerdict
     numbered_item_count: GateVerdict
+    locked_fragments: GateVerdict
 
     @property
     def all_passed(self) -> bool:
@@ -46,6 +48,7 @@ class CheapGateReport:
             and self.invariant_hints.passed
             and self.math_answer_class.passed
             and self.numbered_item_count.passed
+            and self.locked_fragments.passed
         )
 
     def needs_semantic_llm(self) -> bool:
@@ -54,7 +57,7 @@ class CheapGateReport:
         )
 
     def needs_structural_llm(self) -> bool:
-        return not self.invariant_hints.passed
+        return not self.invariant_hints.passed or not self.locked_fragments.passed
 
     def needs_difficulty_llm(self, *, subject: str) -> bool:
         if subject == "english":
@@ -293,6 +296,66 @@ def numbered_structure_verdict(
     )
 
 
+def _locked_fragment_present(text: str, fragment: str) -> bool:
+    if fragment in text:
+        return True
+    stripped = fragment.rstrip(".,;:!?")
+    return bool(stripped and stripped in text)
+
+
+def check_locked_fragments(
+    variants: GeneratorOutput,
+    fragments: list[str],
+) -> GateVerdict:
+    if not fragments:
+        return GateVerdict(passed=True)
+    missing: list[str] = []
+    for variant in variants.variants:
+        for frag in fragments:
+            if not _locked_fragment_present(variant.text, frag):
+                missing.append(f"#{variant.idx}: «{frag}»")
+    if missing:
+        return GateVerdict(
+            passed=False,
+            detail="; ".join(missing[:6]),
+        )
+    return GateVerdict(passed=True)
+
+
+def locked_fragments_verdict(*, missing: list[str]) -> StructuralJudgeOutput:
+    """Deterministic structural fail when a teacher-locked phrase was paraphrased."""
+    return StructuralJudgeOutput(
+        pass_=False,
+        missing_invariants=[f"зафиксированный фрагмент: {m}" for m in missing],
+        extras=[],
+        score=0,
+        reasoning=(
+            "Учитель запретил менять указанные фрагменты условия — "
+            "они должны встречаться в тексте варианта дословно, без синонимов."
+        ),
+    )
+
+
+def apply_locked_fragments_structural_overlay(
+    *,
+    variants: GeneratorOutput,
+    structural: list[StructuralJudgeOutput],
+    locked_fragments: list[str] | None,
+) -> list[StructuralJudgeOutput]:
+    """Override structural verdicts when locked teacher fragments are missing."""
+    fragments = normalize_locked_fragments(locked_fragments)
+    if not fragments:
+        return structural
+    out: list[StructuralJudgeOutput] = []
+    for variant, verdict in zip(variants.variants, structural, strict=True):
+        missing = [f for f in fragments if not _locked_fragment_present(variant.text, f)]
+        if missing:
+            out.append(locked_fragments_verdict(missing=missing))
+        else:
+            out.append(verdict)
+    return out
+
+
 def apply_numbered_structural_overlay(
     *,
     reference_text: str,
@@ -324,16 +387,19 @@ def run_cheap_gates(
     profile: AnalyzerOutput,
     variants: GeneratorOutput,
     reference_text: str | None = None,
+    locked_fragments: list[str] | None = None,
 ) -> CheapGateReport:
     numbered = (
         check_numbered_item_count(reference_text, variants)
         if reference_text
         else GateVerdict(passed=True)
     )
+    fragments = normalize_locked_fragments(locked_fragments)
     return CheapGateReport(
         answer_collisions=check_answer_collisions(variants, profile=profile),
         text_near_duplicates=check_text_near_duplicates(variants),
         invariant_hints=check_invariant_hints(profile, variants),
         math_answer_class=check_math_answer_class(profile, variants),
         numbered_item_count=numbered,
+        locked_fragments=check_locked_fragments(variants, fragments),
     )

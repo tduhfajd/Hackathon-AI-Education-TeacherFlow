@@ -5,10 +5,13 @@ from __future__ import annotations
 import pytest
 
 from apps.api.pipeline.cheap_gates import (
+    apply_locked_fragments_structural_overlay,
     check_answer_collisions,
+    check_locked_fragments,
     normalize_answer,
     run_cheap_gates,
 )
+from apps.api.pipeline.schemas import StructuralJudgeOutput
 from apps.api.pipeline.schemas import AnalyzerOutput, GeneratedVariant, GeneratorOutput
 
 
@@ -93,3 +96,48 @@ def test_cheap_gates_all_pass_on_distinct_answers() -> None:
     report = run_cheap_gates(profile=profile, variants=variants)
     assert report.all_passed
     assert not report.needs_semantic_llm()
+
+
+@pytest.mark.fast
+def test_locked_fragments_gate_detects_paraphrase() -> None:
+    variants = GeneratorOutput(
+        variants=[
+            GeneratedVariant(
+                idx=0,
+                text="Кто прав? Ответ поясните.",
+                answer="оба",
+            ),
+            GeneratedVariant(
+                idx=1,
+                text="Кто прав? Объясните ваш ответ.",
+                answer="второй",
+            ),
+        ]
+    )
+    verdict = check_locked_fragments(variants, ["Ответ поясните."])
+    assert not verdict.passed
+    assert "#1" in verdict.detail
+
+
+@pytest.mark.fast
+def test_locked_fragments_structural_overlay_fails_variant() -> None:
+    variants = GeneratorOutput(
+        variants=[
+            GeneratedVariant(idx=0, text="… Ответ поясните.", answer="a"),
+            GeneratedVariant(idx=1, text="… Объясните ваш ответ.", answer="b"),
+        ]
+    )
+    ok = StructuralJudgeOutput(
+        pass_=True,
+        missing_invariants=[],
+        extras=[],
+        score=10,
+        reasoning="ok",
+    )
+    out = apply_locked_fragments_structural_overlay(
+        variants=variants,
+        structural=[ok, ok],
+        locked_fragments=["Ответ поясните."],
+    )
+    assert out[0].pass_
+    assert not out[1].pass_
