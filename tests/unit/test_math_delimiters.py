@@ -3,6 +3,7 @@
 import pytest
 
 from apps.api.exports.math_delimiters import (
+    ensure_space_before_inline_math,
     normalize_caret_math_delimiters,
     reference_uses_latex_delimiters,
     repair_json_latex_escapes,
@@ -26,6 +27,13 @@ def test_wraps_second_equation_in_line() -> None:
     out = normalize_caret_math_delimiters(raw)
     assert "$x^2 - 9x + 20 = 0$" in out
     assert "$4x^2 - 5x + 1 = 0$" in out
+
+
+@pytest.mark.fast
+def test_inserts_space_before_dollar_after_colon() -> None:
+    raw = "Решите уравнение:$x^2 = 49$"
+    out = ensure_space_before_inline_math(raw)
+    assert "уравнение: $x^2" in out
 
 
 @pytest.mark.fast

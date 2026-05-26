@@ -68,6 +68,14 @@ def wrap_bare_latex_expressions(text: str) -> str:
     return _BARE_LATEX_INLINE.sub(lambda m: f"${m.group(1)}$", text)
 
 
+_SPACE_BEFORE_INLINE_MATH = re.compile(r"([:;,])(\$)")
+
+
+def ensure_space_before_inline_math(text: str) -> str:
+    """Insert a space after : ; , when LaTeX starts immediately (GigaChat omits it)."""
+    return _SPACE_BEFORE_INLINE_MATH.sub(r"\1 \2", text)
+
+
 def normalize_caret_math_delimiters(text: str) -> str:
     """Turn bare x^2 … = 0 into $...$ so UI/PDF KaTeX can render."""
     if not text.strip():
@@ -76,7 +84,7 @@ def normalize_caret_math_delimiters(text: str) -> str:
     out = _POLY_EQ_RE.sub(_wrap_inline, out)
     out = _DISCRIMINANT_RE.sub(_wrap_inline, out)
     out = wrap_bare_latex_expressions(out)
-    return out
+    return ensure_space_before_inline_math(out)
 
 
 def reference_uses_latex_delimiters(text: str) -> bool:
