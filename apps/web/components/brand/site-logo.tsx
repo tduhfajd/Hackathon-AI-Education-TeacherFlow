@@ -28,7 +28,11 @@ export function SiteLogo({ href, className, priority }: SiteLogoProps) {
   }
 
   return (
-    <Link href={href} className={className} aria-label="TeacherFlow — на главную">
+    <Link
+      href={href}
+      className={className ?? "inline-flex shrink-0"}
+      aria-label="TeacherFlow — на главную"
+    >
       {img}
     </Link>
   );
