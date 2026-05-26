@@ -42,7 +42,15 @@ def render_variant_set_docx(payload: dict) -> bytes:
             doc.add_heading(header, level=1)
         elif layout == "handout":
             doc.add_heading("Задания", level=1)
-        for line in variant["content"].splitlines():
+        from apps.api.exports.math_delimiters import simplify_fractions_for_print
+        from apps.api.exports.text_format import normalize_worksheet_line_breaks
+
+        content = normalize_worksheet_line_breaks(variant["content"])
+        content = simplify_fractions_for_print(content)
+        # Word doesn't render $...$ math delimiters; keep content readable.
+        content = content.replace("$$", "").replace("$", "")
+
+        for line in content.splitlines():
             stripped = line.strip()
             if stripped:
                 doc.add_paragraph(stripped)
