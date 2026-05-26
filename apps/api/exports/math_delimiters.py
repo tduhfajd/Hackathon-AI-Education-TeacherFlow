@@ -96,6 +96,22 @@ def normalize_answer_math(text: str) -> str:
     return out
 
 
+_FRAC_IN_DOLLARS = re.compile(
+    r"\$\s*\\(?:dfrac|tfrac|frac)\{([^{}]+)\}\{([^{}]+)\}\s*\$"
+)
+_FRAC_BARE = re.compile(r"\\(?:dfrac|tfrac|frac)\{([^{}]+)\}\{([^{}]+)\}")
+
+
+def simplify_fractions_for_print(text: str) -> str:
+    """Use slash fractions for PDF — WeasyPrint often breaks KaTeX \\frac layout."""
+    if not text:
+        return text
+    out = repair_json_latex_escapes(text)
+    out = _FRAC_IN_DOLLARS.sub(r"\1/\2", out)
+    out = _FRAC_BARE.sub(r"\1/\2", out)
+    return out
+
+
 def normalize_caret_math_delimiters(text: str) -> str:
     """Turn bare x^2 … = 0 into $...$ so UI/PDF KaTeX can render."""
     if not text.strip():

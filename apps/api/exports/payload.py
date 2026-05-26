@@ -8,11 +8,11 @@ from apps.api.db.models import Task, VariantSet
 from apps.api.exports.difficulty_label import difficulty_delta_label
 from apps.api.exports.html_sanitize import sanitize_html
 from apps.api.exports.math_render import render_math_in_html
-from apps.api.pipeline.worksheet_strip import variant_body_html
+from apps.api.pipeline.worksheet_strip import variant_body_html_for_export
 
 
 def _export_content_html(content: str, content_html: str | None) -> str:
-    raw = variant_body_html(content, content_html)
+    raw = variant_body_html_for_export(content, content_html)
     return sanitize_html(render_math_in_html(raw))
 
 ExportLayout = Literal["handout", "compact"]

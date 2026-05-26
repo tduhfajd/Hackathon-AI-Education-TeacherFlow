@@ -214,3 +214,13 @@ def variant_body_html(text: str, content_html: str | None = None) -> str:
     plain = html_to_plain_text(content_html) if content_html else text
     stripped = strip_worksheet_boilerplate(plain)
     return sanitize_html(format_plain_text_to_html(stripped))
+
+
+def variant_body_html_for_export(text: str, content_html: str | None = None) -> str:
+    """PDF/DOCX path: slash fractions instead of KaTeX \\frac (WeasyPrint-safe)."""
+    from apps.api.exports.html_sanitize import html_to_plain_text, sanitize_html
+    from apps.api.exports.text_format import format_plain_text_to_html
+
+    plain = html_to_plain_text(content_html) if content_html else text
+    stripped = strip_worksheet_boilerplate(plain)
+    return sanitize_html(format_plain_text_to_html(stripped, print_friendly_math=True))

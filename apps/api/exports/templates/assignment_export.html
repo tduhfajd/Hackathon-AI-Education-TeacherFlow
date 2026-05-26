@@ -77,8 +77,21 @@
     }
 
     .content ol.task-items {
+      list-style: none !important;
+      list-style-type: none !important;
       margin: 0;
-      padding-left: 7mm;
+      padding-left: 0;
+    }
+
+    .content ol.task-items li {
+      list-style: none !important;
+      list-style-type: none !important;
+      display: block;
+      padding-left: 0;
+    }
+
+    .content ol.task-items li::marker {
+      content: none;
     }
 
   .answer-key h2 {
