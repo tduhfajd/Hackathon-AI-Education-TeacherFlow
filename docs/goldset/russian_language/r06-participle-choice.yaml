@@ -1,0 +1,35 @@
+id: r06-participle-choice
+subject: russian_language
+level: "7"
+source: vpr-russian-7
+original_task:
+  text: |
+    Укажите вариант, в котором выделенное слово — причастие.
+    1) читающий  2) читать  3) читал  4) читание
+  expected_answer: "1"
+  expected_profile:
+    steps: 1
+    operations: ["морфология", "части речи"]
+    bloom_level: apply
+    lexical_complexity: A2
+    answer_form: выбор
+reference_variant:
+  text: |
+    Укажите вариант, в котором выделенное слово — причастие.
+    1) плывущий  2) плыть  3) плыл  4) плавание
+  expected_answer: "1"
+  why_accepted: "Тот же навык: отличить причастие от глагола, деепричастия и существительного."
+rejection_cases:
+  - text: |
+      Укажите вариант, в котором выделенное слово — причастие.
+      1) читающий  2) читать  3) читал  4) читание
+    expected_reject_reason: duplicate_phrasing
+    note: "Дословная копия эталона."
+  - text: |
+      Разберите по составу слово «читающий» и укажите суффикс, приставку и окончание.
+    expected_reject_reason: step_delta
+    note: "Морфемный разбор — больше шагов, чем один выбор."
+  - text: |
+      Indicate which word is a participle: reading, read, was reading, reading room.
+    expected_reject_reason: lexical_jump
+    note: "Смена языка задания."

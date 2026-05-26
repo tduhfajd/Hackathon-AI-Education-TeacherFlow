@@ -1,0 +1,34 @@
+id: b02-food-chain-choice
+subject: biology
+level: "6"
+source: biology-6-textbook
+original_task:
+  text: |
+    Какой организм в цепи питания является консументом?
+    Растение → кузнечик → лягушка → цапля
+    1) растение  2) кузнечик  3) лягушка  4) цапля
+  expected_answer: "2"
+  expected_profile:
+    steps: 1
+    operations: ["экология", "цепь питания"]
+    bloom_level: apply
+    lexical_complexity: A2
+    answer_form: выбор
+reference_variant:
+  text: |
+    Какой организм в цепи питания является консументом?
+    Водоросли → моллюск → рыба → чайка
+    1) водоросли  2) моллюск  3) рыба  4) чайка
+  expected_answer: "2"
+  why_accepted: "Тот же навык: найти консумента (травоядного) в цепи, другие виды."
+rejection_cases:
+  - text: |
+      Какой организм в цепи питания является консументом?
+      Растение → кузнечик → лягушка → цапля
+      1) растение  2) кузнечик  3) лягушка  4) цапля
+    expected_reject_reason: duplicate_phrasing
+    note: "Дословная копия."
+  - text: |
+      Составьте схему круговорота веществ в лесной экосистеме и подпишите роль каждого звена.
+    expected_reject_reason: step_delta
+    note: "Комплексная схема — больше шагов, чем один выбор."

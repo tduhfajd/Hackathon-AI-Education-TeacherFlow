@@ -18,7 +18,7 @@ def test_collect_includes_math_and_english_dirs() -> None:
     dirs = {e.subject_dir for e in entries}
     assert "math" in dirs
     assert "english" in dirs
-    assert len(entries) >= 47
+    assert len(entries) >= 50
 
 
 def test_every_catalog_subject_has_goldset_dir() -> None:
@@ -96,7 +96,7 @@ def test_russian_language_dir_discovered() -> None:
     entries = [
         e for e in collect_goldset_entries() if e.subject_dir == "russian_language"
     ]
-    assert len(entries) == 5
+    assert len(entries) == 6
     assert all(e.yaml_subject == "russian_language" for e in entries)
     assert all(e.method_family == "language_native" for e in entries)
 

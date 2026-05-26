@@ -1,0 +1,35 @@
+# Copy to docs/goldset/<catalog-slug>/<id>.yaml — see IDEAL-GOLDSET.md + schema.md
+id: example-choice-archetype
+subject: biology  # catalog slug from apps/api/subjects/catalog.yaml
+level: "6"
+source: textbook-or-vpr-label
+original_task:
+  text: |
+    Текст задания как вставит учитель.
+    1) Вариант А  2) Вариант Б  3) Вариант В  4) Вариант Г
+  expected_answer: "2"
+  expected_profile:
+    steps: 1
+    operations: ["навык-тег"]
+    bloom_level: remember
+    lexical_complexity: A2
+    answer_form: выбор
+reference_variant:
+  text: |
+    Тот же тип задания, другие слова и числа.
+    1) …  2) …  3) …  4) …
+  expected_answer: "3"
+  why_accepted: "Одна фраза: почему сложность и навык те же, ответ другой."
+rejection_cases:
+  - text: |
+      Дословная копия original_task.
+    expected_reject_reason: duplicate_phrasing
+    note: "Копия эталона — не вариант."
+  - text: |
+      Задание с дополнительным подпунктом / другим навыком.
+    expected_reject_reason: step_delta
+    note: "Больше шагов или другой тип мышления."
+  - text: |
+      Тот же навык, но формулировка на другом языке или с терминами уровнем выше.
+    expected_reject_reason: lexical_jump
+    note: "Смена языка или скачок лексики."

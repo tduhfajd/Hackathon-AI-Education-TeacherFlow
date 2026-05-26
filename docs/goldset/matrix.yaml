@@ -42,6 +42,21 @@ smoke_representatives:
   physical_education: pe01-lap-count
   project: p01-research-topic
   generic: ep01-research-question
+# Target depth per method_family (wave 1–2). Not a separate CI tier — see IDEAL-GOLDSET.md.
+ideal_depth:
+  math: 12
+  language_foreign: 8
+  language_native: 6
+  literature: 8
+  natural_science: 12
+  social_science: 10
+  informatics: 3
+  technology: 3
+  arts: 5
+  safety: 2
+  physical_education: 2
+  project: 2
+  generic: 2
 tiers:
   smoke:
     description: One fixture per method_family present under docs/goldset/*
