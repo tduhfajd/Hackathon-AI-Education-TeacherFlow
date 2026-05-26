@@ -38,6 +38,21 @@ def test_empty_string_returns_empty_paragraph() -> None:
     assert format_plain_text_to_html("   ") == "<p></p>"
 
 
+def test_sub_items_stay_inside_same_list_item() -> None:
+    """а)/б) lines must not become a separate <p> (WeasyPrint overlap in PDF)."""
+    text = """1) Найдите отношение:
+а) 256 к 4;
+б) 4,8 к 3 .
+— 15 марок.
+2) У Дениса есть 9 мячей."""
+    html = format_plain_text_to_html(text)
+    first_item = html.split('<li value="2">')[0]
+    assert "— 15 марок" in first_item
+    assert "б) 4,8 к 3" in first_item
+    assert "<p>а)" not in html
+    assert html.count('<ol class="task-items">') == 1
+
+
 def test_english_sections_get_separate_lists_with_multiple_items() -> None:
     """Each block keeps one <ol> so list markers are 1,2,… not all 1."""
     text = """A. Fill in the blank
