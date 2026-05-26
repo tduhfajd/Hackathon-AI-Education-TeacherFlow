@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from apps.api.exports.text_format import format_plain_text_to_html
+from apps.api.exports.text_format import (
+    format_plain_text_to_html,
+    normalize_worksheet_line_breaks,
+)
 
 pytestmark = pytest.mark.fast
 
@@ -36,6 +39,22 @@ def test_section_headings_render_bold() -> None:
 
 def test_empty_string_returns_empty_paragraph() -> None:
     assert format_plain_text_to_html("   ") == "<p></p>"
+
+
+def test_literal_backslash_n_splits_numbered_tasks() -> None:
+    """GigaChat sometimes emits ``\\n2)`` inside one line — must become separate tasks."""
+    text = (
+        "1) Найдите отношение: а) 432 к 9; б) 3,6 к 2 .\\n"
+        "2) У Светы есть 9 игрушек.\\n"
+        "3) Длина стороны — 50 см."
+    )
+    normalized = normalize_worksheet_line_breaks(text)
+    assert "\n2)" in normalized
+    assert "\\n" not in normalized
+    html = format_plain_text_to_html(text)
+    assert "\\n" not in html
+    assert html.count("<li ") == 3
+    assert "3,6 к 2" in html.split("<li value=\"2\">")[0]
 
 
 def test_sub_items_stay_inside_same_list_item() -> None:

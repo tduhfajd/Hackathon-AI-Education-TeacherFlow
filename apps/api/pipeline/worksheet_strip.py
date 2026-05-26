@@ -171,7 +171,9 @@ def strip_trailing_answer_block(text: str) -> str:
 
 def strip_worksheet_boilerplate(text: str) -> str:
     """Remove leading worksheet metadata; keep numbered tasks and section labels."""
-    normalized = text.replace("\r\n", "\n").strip()
+    from apps.api.exports.text_format import normalize_worksheet_line_breaks
+
+    normalized = normalize_worksheet_line_breaks(text).strip()
     if not normalized:
         return ""
 
