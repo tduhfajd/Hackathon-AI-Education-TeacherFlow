@@ -1,5 +1,8 @@
 import Link from "next/link";
 
+import { GenerationProgressRailDemo } from "@/components/help/demos/generation-progress-rail-demo";
+import { QualityModePickerDemo } from "@/components/help/demos/quality-mode-picker-demo";
+
 export function HelpStartArticle() {
   return (
     <>
@@ -16,6 +19,10 @@ export function HelpStartArticle() {
           </Link>{" "}
           — короткие подсказки при наведении на неочевидные кнопки.
         </p>
+        <div className="mt-6 space-y-4">
+          <QualityModePickerDemo />
+          <GenerationProgressRailDemo />
+        </div>
       </section>
 
       <section className="mt-8">

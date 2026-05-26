@@ -1,5 +1,8 @@
 import Link from "next/link";
 
+import { LibraryTaskRowDemo } from "@/components/help/demos/library-task-row-demo";
+import { LibraryToolbarDemo } from "@/components/help/demos/library-toolbar-demo";
+
 export function HelpLibraryArticle() {
   return (
     <>
@@ -11,9 +14,11 @@ export function HelpLibraryArticle() {
       <section className="mt-8">
         <h2 className="text-xl font-semibold">Поиск и сортировка</h2>
         <p className="mt-2 text-muted-foreground">
-          Строка поиска фильтрует по названию. Список показывает предмет и дату
-          — клик открывает страницу задания.
+          Строка поиска фильтрует по названию. Список показывает предмет и тег
+          темы — кнопка «Открыть» ведёт на страницу задания.
         </p>
+        <LibraryToolbarDemo />
+        <LibraryTaskRowDemo />
       </section>
 
       <section className="mt-8">

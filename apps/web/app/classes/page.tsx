@@ -11,9 +11,8 @@ import {
   HelpNavLinkButton,
   NavLinkButton,
 } from "@/components/layout/app-shell-header";
+import { ClassCreateForm } from "@/components/classes/class-create-form";
 import { ProductIcon } from "@/components/icons/product-icon";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { ApiError, classes as classesApi, type ClassSummary } from "@/lib/api-client";
 
 export default function ClassesPage() {
@@ -51,8 +50,6 @@ function ClassesBody() {
   const router = useRouter();
   const [items, setItems] = React.useState<ClassSummary[] | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const [newName, setNewName] = React.useState("");
-  const [creating, setCreating] = React.useState(false);
 
   const load = React.useCallback(async () => {
     setError(null);
@@ -69,56 +66,9 @@ function ClassesBody() {
     void load();
   }, [load]);
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const name = newName.trim();
-    if (!name) return;
-    setCreating(true);
-    setError(null);
-    try {
-      const created = await classesApi.create(name);
-      setNewName("");
-      router.push(`/classes/${created.id}`);
-    } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : "Не удалось создать класс."
-      );
-    } finally {
-      setCreating(false);
-    }
-  };
-
   return (
     <div className="space-y-8">
-      <section className="rounded-lg border border-border bg-card p-6 shadow-sm">
-        <h2 className="text-lg font-semibold text-foreground">Новый класс</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Например, «5А» или «10Б — алгебра». Состав учеников добавляется на
-          странице класса.
-        </p>
-        <form
-          onSubmit={(e) => void handleCreate(e)}
-          className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end"
-        >
-          <div className="flex-1">
-            <label className="text-sm font-medium text-foreground" htmlFor="class-name">
-              Название
-            </label>
-            <Input
-              id="class-name"
-              className="mt-1.5"
-              placeholder="5А"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              maxLength={120}
-            />
-          </div>
-          <Button type="submit" disabled={creating || !newName.trim()}>
-            <ProductIcon name="plus" size="sm" />
-            Создать
-          </Button>
-        </form>
-      </section>
+      <ClassCreateForm onCreated={(id) => router.push(`/classes/${id}`)} />
 
       {error ? (
         <p className="text-sm text-destructive" role="alert">

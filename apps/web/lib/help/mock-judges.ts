@@ -1,55 +1,49 @@
 import type { VariantJudgeResults } from "@/lib/api-client";
 
-/** Demo data for help articles — not used in production API paths. */
-export const HELP_MOCK_JUDGES_OK: VariantJudgeResults = {
-  decision: "keep",
-  pass_count: 3,
-  structural: {
-    pass: true,
-    missing_invariants: [],
-    extras: [],
-    score: 9,
-    reasoning: "",
-  },
-  difficulty: {
-    pass: true,
-    delta_estimate: 0,
-    score: 9,
-    reasoning: "",
-  },
-  semantic: {
-    pass: true,
-    duplicate_pairs: [],
-    answer_collisions: [],
-    trivial_copies: [],
-    score: 8,
-    reasoning: "",
-  },
+const structuralOk = {
+  pass: true,
+  missing_invariants: [] as string[],
+  extras: [] as string[],
+  score: 9,
+  reasoning: "Структура совпадает с эталоном.",
 };
 
+const difficultyOk = {
+  pass: true,
+  delta_estimate: 0,
+  score: 9,
+  reasoning: "Сложность в допуске.",
+};
+
+const semanticOk = {
+  pass: true,
+  duplicate_pairs: [] as number[][],
+  answer_collisions: [] as { ids: number[]; answer: string }[],
+  trivial_copies: [] as number[][],
+  score: 9,
+  reasoning: "Вариант достаточно отличается от соседних.",
+};
+
+/** All three axes pass — green badges in help demos. */
+export const HELP_MOCK_JUDGES_OK: VariantJudgeResults = {
+  structural: structuralOk,
+  difficulty: difficultyOk,
+  semantic: semanticOk,
+  decision: "keep",
+  pass_count: 3,
+};
+
+/** One axis on the edge — yellow «проверьте вручную» in help demos. */
 export const HELP_MOCK_JUDGES_WARN: VariantJudgeResults = {
-  decision: "warn",
-  pass_count: 2,
-  reasons: ["Сложность чуть выше эталона"],
-  structural: {
-    pass: true,
-    missing_invariants: [],
-    extras: [],
-    score: 8,
-    reasoning: "",
-  },
+  structural: structuralOk,
   difficulty: {
     pass: false,
     delta_estimate: 1,
     score: 6,
-    reasoning: "",
+    reasoning: "Чуть сложнее эталона.",
   },
-  semantic: {
-    pass: true,
-    duplicate_pairs: [],
-    answer_collisions: [],
-    trivial_copies: [],
-    score: 7,
-    reasoning: "",
-  },
+  semantic: semanticOk,
+  decision: "warn",
+  pass_count: 2,
+  reasons: ["Сложность на грани допуска"],
 };

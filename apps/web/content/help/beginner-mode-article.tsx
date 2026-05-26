@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { BeginnerModeDemo } from "@/components/help/demos/beginner-mode-demo";
+
 export function HelpBeginnerModeArticle() {
   return (
     <>
@@ -31,6 +33,7 @@ export function HelpBeginnerModeArticle() {
           <strong className="text-foreground">без</strong> подсказок — они
           очевидны.
         </p>
+        <BeginnerModeDemo />
       </section>
 
       <section className="mt-8">

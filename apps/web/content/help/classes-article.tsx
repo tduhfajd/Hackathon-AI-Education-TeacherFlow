@@ -1,5 +1,8 @@
 import Link from "next/link";
 
+import { ClassCreateFormDemo } from "@/components/help/demos/class-create-form-demo";
+import { ClassMemberImportDemo } from "@/components/help/demos/class-member-import-demo";
+
 export function HelpClassesArticle() {
   return (
     <>
@@ -11,9 +14,10 @@ export function HelpClassesArticle() {
       <section className="mt-8">
         <h2 className="text-xl font-semibold">Создать класс</h2>
         <p className="mt-2 text-muted-foreground">
-          На странице «Классы» — «Новый класс», введи название (например, «7Б
-          2025»). Откроется карточка класса.
+          На странице «Классы» — форма «Новый класс», введи название (например,
+          «7Б 2025»). Откроется карточка класса.
         </p>
+        <ClassCreateFormDemo />
       </section>
 
       <section className="mt-8">
@@ -29,6 +33,7 @@ export function HelpClassesArticle() {
             .docx, по одному имени в абзаце.
           </li>
         </ul>
+        <ClassMemberImportDemo />
       </section>
 
       <section className="mt-8">
