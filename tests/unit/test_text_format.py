@@ -27,8 +27,9 @@ _SAMPLE = """Математика, 5 класс
 def test_numbered_lines_become_ordered_list() -> None:
     html = format_plain_text_to_html(_SAMPLE)
     assert '<ol class="task-items">' in html
-    assert '<li value="1"><strong>1)</strong> Найдите 1/2 от числа 48.</li>' in html
-    assert '<li value="2"><strong>2)</strong> Найдите 3/4 от числа 60.</li>' in html
+    assert "<li><strong>1)</strong> Найдите 1/2 от числа 48.</li>" in html
+    assert "<li><strong>2)</strong> Найдите 3/4 от числа 60.</li>" in html
+    assert 'value="' not in html
 
 
 def test_section_headings_render_bold() -> None:
@@ -53,8 +54,8 @@ def test_literal_backslash_n_splits_numbered_tasks() -> None:
     assert "\\n" not in normalized
     html = format_plain_text_to_html(text)
     assert "\\n" not in html
-    assert html.count("<li ") == 3
-    assert "3,6 к 2" in html.split("<li value=\"2\">")[0]
+    assert html.count("<li>") == 3
+    assert "3,6 к 2" in html.split("<li><strong>2)")[0]
 
 
 def test_sub_items_stay_inside_same_list_item() -> None:
@@ -65,11 +66,26 @@ def test_sub_items_stay_inside_same_list_item() -> None:
 — 15 марок.
 2) У Дениса есть 9 мячей."""
     html = format_plain_text_to_html(text)
-    first_item = html.split('<li value="2">')[0]
+    first_item = html.split("<li><strong>2)")[0]
     assert "— 15 марок" in first_item
     assert "б) 4,8 к 3" in first_item
     assert "<p>а)" not in html
     assert html.count('<ol class="task-items">') == 1
+
+
+def test_numbered_dot_preserves_delimiter_not_paren() -> None:
+    text = "1. Найдите:\nа) 2/7 от 14."
+    html = format_plain_text_to_html(text)
+    assert "<strong>1.</strong>" in html
+    assert "<strong>1)</strong>" not in html
+
+
+def test_print_friendly_math_uses_slash_not_frac_dollars() -> None:
+    text = r"1. Найдите: а) $\frac{2}{7}$ от 60."
+    html = format_plain_text_to_html(text, print_friendly_math=True)
+    assert "2/7" in html
+    assert r"\frac" not in html
+    assert "$" not in html
 
 
 def test_english_sections_get_separate_lists_with_multiple_items() -> None:
@@ -83,6 +99,6 @@ B. Arrange the words
 7) played / football / we"""
     html = format_plain_text_to_html(text)
     assert html.count('<ol class="task-items">') == 2
-    assert '<li value="1"><strong>1)</strong> Emma helped her brother.</li>' in html
-    assert '<li value="2"><strong>2)</strong> They visited Moscow.</li>' in html
-    assert '<li value="6"><strong>6)</strong> drank / water / they</li>' in html
+    assert "<li><strong>1)</strong> Emma helped her brother.</li>" in html
+    assert "<li><strong>2)</strong> They visited Moscow.</li>" in html
+    assert "<li><strong>6)</strong> drank / water / they</li>" in html

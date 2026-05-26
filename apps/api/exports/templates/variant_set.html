@@ -112,15 +112,23 @@
     }
 
     .content ol.task-items {
-      list-style: none;
+      list-style: none !important;
+      list-style-type: none !important;
       margin: 0;
       padding-left: 0;
     }
 
     .content ol.task-items li {
+      list-style: none !important;
+      list-style-type: none !important;
+      display: block;
       margin-bottom: 5mm;
       line-height: 1.65;
       padding-left: 0;
+    }
+
+    .content ol.task-items li::marker {
+      content: none;
     }
 
     .content p {

@@ -7,7 +7,7 @@ import re
 
 from apps.api.exports.math_delimiters import normalize_caret_math_delimiters
 
-_NUMBERED = re.compile(r"^(\d+)[\.\)]\s+(.+)$")
+_NUMBERED = re.compile(r"^(\d+)([\.\)])\s+(.+)$")
 _SECTION = re.compile(
     r"^(?:"
     r"часть\s+[a-zа-я0-9]+"
@@ -39,11 +39,15 @@ def _next_nonempty_line(lines: list[str], start: int) -> str | None:
     return None
 
 
-def format_plain_text_to_html(text: str) -> str:
+def format_plain_text_to_html(text: str, *, print_friendly_math: bool = False) -> str:
     """Turn school worksheet plain text into paragraphs and ordered lists."""
-    normalized = normalize_caret_math_delimiters(
-        normalize_worksheet_line_breaks(text).strip()
-    )
+    normalized = normalize_worksheet_line_breaks(text).strip()
+    if print_friendly_math:
+        from apps.api.exports.math_delimiters import simplify_fractions_for_print
+
+        normalized = simplify_fractions_for_print(normalized)
+    else:
+        normalized = normalize_caret_math_delimiters(normalized)
     if not normalized:
         return "<p></p>"
 
@@ -53,6 +57,7 @@ def format_plain_text_to_html(text: str) -> str:
     in_list = False
     li_open = False
     li_num = 0
+    li_delim = "."
     li_lines: list[str] = []
 
     def flush_paragraph() -> None:
@@ -64,13 +69,11 @@ def format_plain_text_to_html(text: str) -> str:
         paragraph = []
 
     def close_current_li() -> None:
-        nonlocal li_open, li_lines, li_num
+        nonlocal li_open, li_lines, li_num, li_delim
         if not li_open:
             return
         body = "<br/>".join(html.escape(ln) for ln in li_lines)
-        parts.append(
-            f'<li value="{li_num}"><strong>{li_num})</strong> {body}</li>'
-        )
+        parts.append(f"<li><strong>{li_num}{li_delim}</strong> {body}</li>")
         li_lines = []
         li_open = False
 
@@ -103,7 +106,8 @@ def format_plain_text_to_html(text: str) -> str:
             else:
                 close_current_li()
             li_num = int(numbered.group(1))
-            li_lines = [numbered.group(2)]
+            li_delim = numbered.group(2)
+            li_lines = [numbered.group(3)]
             li_open = True
             continue
 
