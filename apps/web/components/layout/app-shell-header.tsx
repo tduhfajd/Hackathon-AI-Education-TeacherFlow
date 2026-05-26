@@ -19,10 +19,10 @@ export function AppShellHeader({
   children,
 }: AppShellHeaderProps) {
   return (
-    <header className="flex flex-col gap-6 border-b border-border pb-8 sm:flex-row sm:items-start sm:justify-between">
-      <div className="flex flex-col gap-4">
-        <SiteLogo href="/dashboard" priority />
-        <div>
+    <header className="flex flex-col gap-6 border-b border-border pb-8">
+      <SiteLogo href="/dashboard" priority className="inline-flex shrink-0 self-start" />
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0 shrink-0">
           <h1 className="text-3xl font-bold tracking-tight text-foreground">
             {title}
           </h1>
@@ -30,10 +30,12 @@ export function AppShellHeader({
             <p className="mt-1.5 text-sm text-muted-foreground">{subtitle}</p>
           ) : null}
         </div>
+        {children ? (
+          <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+            {children}
+          </div>
+        ) : null}
       </div>
-      {children ? (
-        <div className="flex shrink-0 items-center gap-2">{children}</div>
-      ) : null}
     </header>
   );
 }
