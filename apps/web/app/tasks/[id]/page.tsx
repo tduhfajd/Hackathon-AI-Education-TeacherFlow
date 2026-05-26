@@ -38,6 +38,8 @@ import {
   type VariationType,
 } from "@/lib/api-client";
 import { isFastQualityMode, variantSetQualityMode } from "@/lib/quality-mode";
+import { BeginnerHint } from "@/components/beginner-mode/beginner-hint";
+import { BeginnerModeToggle } from "@/components/beginner-mode/beginner-mode-toggle";
 import { useSubjectCatalog } from "@/lib/use-subject-catalog";
 
 // Day 5 (deprecated): fixture_id was hard-pinned per subject so the fake
@@ -81,6 +83,7 @@ export default function TaskDetailPage() {
               Назад к списку
             </Button>
           </Link>
+          <BeginnerModeToggle compact />
           <Link href="/help">
             <Button variant="ghost" size="sm" className="gap-2">
               <ProductIcon name="book-open" size="sm" />
@@ -197,13 +200,15 @@ function ReferenceCard({
         Эталон
       </p>
       <EditableReferenceBody task={task} onUpdated={onTaskUpdated} />
-      <ReferenceAnalysisPanel
-        profile={profile}
-        loading={analyzeLoading}
-        error={analyzeError}
-        onAnalyze={() => void runAnalyze()}
-        subjectLabels={subjectLabels}
-      />
+      <BeginnerHint hintId="reference-analyze">
+        <ReferenceAnalysisPanel
+          profile={profile}
+          loading={analyzeLoading}
+          error={analyzeError}
+          onAnalyze={() => void runAnalyze()}
+          subjectLabels={subjectLabels}
+        />
+      </BeginnerHint>
     </section>
   );
 }
@@ -282,60 +287,75 @@ function GenerationSection({
             </p>
           </div>
           <div className="flex shrink-0 items-end gap-3">
-            <div className="space-y-1">
-              <Label htmlFor="n_variants" className="text-xs">
-                Количество
-              </Label>
-              <Select
-                id="n_variants"
-                value={String(nVariants)}
-                onChange={(e) => setNVariants(Number(e.target.value))}
+            <BeginnerHint hintId="n-variants" layout="inline">
+              <div className="space-y-1">
+                <Label htmlFor="n_variants" className="text-xs">
+                  Количество
+                </Label>
+                <Select
+                  id="n_variants"
+                  value={String(nVariants)}
+                  onChange={(e) => setNVariants(Number(e.target.value))}
+                  disabled={controlsDisabled}
+                  className="w-24"
+                >
+                  {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            </BeginnerHint>
+            <BeginnerHint hintId="generate" layout="inline">
+              <Button
+                onClick={onGenerate}
                 disabled={controlsDisabled}
-                className="w-24"
+                className="gap-2"
               >
-                {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <Button
-              onClick={onGenerate}
-              disabled={controlsDisabled}
-              className="gap-2"
-            >
-              <ProductIcon name="sparkles" size="sm" />
-              {state.kind === "ready" ? "Сгенерировать ещё" : "Сгенерировать"}
-            </Button>
+                <ProductIcon name="sparkles" size="sm" />
+                {state.kind === "ready" ? "Сгенерировать ещё" : "Сгенерировать"}
+              </Button>
+            </BeginnerHint>
           </div>
         </div>
-        <QualityModePicker
-          value={qualityMode}
-          onChange={setQualityMode}
-          disabled={controlsDisabled}
-        />
-        <VariationPresets
-          value={variationTypes}
-          onChange={setVariationTypes}
-          disabled={controlsDisabled}
-        />
-        <VariationStrategyPicker
-          value={variationTypes}
-          onChange={setVariationTypes}
-          disabled={controlsDisabled}
-        />
-        <NumberRangePicker
-          value={numberRange}
-          onChange={setNumberRange}
-          disabled={controlsDisabled}
-        />
-        <LockedFragmentsInput
-          value={lockedFragments}
-          onChange={setLockedFragments}
-          referenceText={task.original_text}
-          disabled={controlsDisabled}
-        />
+        <BeginnerHint hintId="quality-mode">
+          <QualityModePicker
+            value={qualityMode}
+            onChange={setQualityMode}
+            disabled={controlsDisabled}
+          />
+        </BeginnerHint>
+        <BeginnerHint hintId="variation-presets">
+          <VariationPresets
+            value={variationTypes}
+            onChange={setVariationTypes}
+            disabled={controlsDisabled}
+          />
+        </BeginnerHint>
+        <BeginnerHint hintId="variation-strategies">
+          <VariationStrategyPicker
+            value={variationTypes}
+            onChange={setVariationTypes}
+            disabled={controlsDisabled}
+          />
+        </BeginnerHint>
+        <BeginnerHint hintId="number-range">
+          <NumberRangePicker
+            value={numberRange}
+            onChange={setNumberRange}
+            disabled={controlsDisabled}
+          />
+        </BeginnerHint>
+        <BeginnerHint hintId="locked-fragments">
+          <LockedFragmentsInput
+            value={lockedFragments}
+            onChange={setLockedFragments}
+            referenceText={task.original_text}
+            disabled={controlsDisabled}
+          />
+        </BeginnerHint>
+        <BeginnerHint hintId="unique-answers">
         <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border bg-card px-3 py-2.5">
           <input
             type="checkbox"
@@ -355,9 +375,12 @@ function GenerationSection({
             </span>
           </span>
         </label>
+        </BeginnerHint>
       </header>
 
-      <GenerationStatus state={state} />
+      <BeginnerHint hintId="generation-progress">
+        <GenerationStatus state={state} />
+      </BeginnerHint>
       {regenError && (
         <p
           role="alert"
@@ -507,47 +530,61 @@ function GenerationResult({
       <div className="flex flex-wrap items-center justify-end gap-2">
         {exportReady ? (
           <>
-            <AssignToClassButton variantSetId={variantSet.id} />
-            <Link href={`/tasks/${taskId}/present`} target="_blank">
-              <Button variant="outline" size="sm" className="gap-2">
-                <ProductIcon name="layout-grid" size="sm" />
-                На экран
-              </Button>
-            </Link>
+            <BeginnerHint hintId="assign-class" layout="inline">
+              <AssignToClassButton variantSetId={variantSet.id} />
+            </BeginnerHint>
+            <BeginnerHint hintId="present-screen" layout="inline">
+              <Link href={`/tasks/${taskId}/present`} target="_blank">
+                <Button variant="outline" size="sm" className="gap-2">
+                  <ProductIcon name="layout-grid" size="sm" />
+                  На экран
+                </Button>
+              </Link>
+            </BeginnerHint>
           </>
         ) : null}
-        <ExportDownloadMenu
-          variantSetId={variantSet.id}
-          title={taskTitle}
-          disabled={!exportReady}
-        />
+        <BeginnerHint hintId="export-menu" layout="inline">
+          <ExportDownloadMenu
+            variantSetId={variantSet.id}
+            title={taskTitle}
+            disabled={!exportReady}
+          />
+        </BeginnerHint>
       </div>
       {exportReady ? (
         <>
-          <VerdictHeader variantSet={variantSet} />
-          <TrustStrip variantSet={variantSet} />
+          <BeginnerHint hintId="verdict-header">
+            <VerdictHeader variantSet={variantSet} />
+          </BeginnerHint>
+          <BeginnerHint hintId="trust-strip">
+            <TrustStrip variantSet={variantSet} />
+          </BeginnerHint>
         </>
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex gap-2">
-          <Button
-            variant={viewMode === "cards" ? "default" : "outline"}
-            size="sm"
-            className="gap-2"
-            onClick={() => onViewModeChange("cards")}
-          >
-            <ProductIcon name="layout-grid" size="sm" />
-            Карточки
-          </Button>
-          <Button
-            variant={viewMode === "diff" ? "default" : "outline"}
-            size="sm"
-            className="gap-2"
-            onClick={() => onViewModeChange("diff")}
-          >
-            <ProductIcon name="git-compare" size="sm" />
-            Эталон vs вариант
-          </Button>
+          <BeginnerHint hintId="view-cards" layout="inline">
+            <Button
+              variant={viewMode === "cards" ? "default" : "outline"}
+              size="sm"
+              className="gap-2"
+              onClick={() => onViewModeChange("cards")}
+            >
+              <ProductIcon name="layout-grid" size="sm" />
+              Карточки
+            </Button>
+          </BeginnerHint>
+          <BeginnerHint hintId="view-diff" layout="inline">
+            <Button
+              variant={viewMode === "diff" ? "default" : "outline"}
+              size="sm"
+              className="gap-2"
+              onClick={() => onViewModeChange("diff")}
+            >
+              <ProductIcon name="git-compare" size="sm" />
+              Эталон vs вариант
+            </Button>
+          </BeginnerHint>
         </div>
       </div>
       {viewMode === "diff" ? (

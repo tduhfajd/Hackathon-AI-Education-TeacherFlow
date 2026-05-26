@@ -22,7 +22,8 @@ export function HelpVariantsArticle() {
           </li>
           <li>
             <strong className="text-foreground">Проверь вручную</strong> — что-то
-            на грани; прочитай условие и ответ.
+            на грани; карточка может быть с мягкой жёлтой рамкой (это не
+            запрет). Прочитай условие и ответ, наведи на бейджи судей.
           </li>
           <li>
             <strong className="text-foreground">Лучше перегенерировать</strong> —
@@ -36,6 +37,26 @@ export function HelpVariantsArticle() {
       </section>
 
       <VariantCardActionsDemo />
+
+      <section className="mt-8">
+        <h2 className="text-xl font-semibold">Удалить вариант</h2>
+        <p className="mt-2 text-muted-foreground">
+          Кнопка <strong className="text-foreground">«Удалить»</strong> убирает
+          карточку из комплекта. В наборе должно остаться{" "}
+          <strong className="text-foreground">не меньше двух</strong> вариантов.
+          Удобно, если один вариант явно не подошёл, а остальные уже готовы к
+          раздаче.
+        </p>
+      </section>
+
+      <section className="mt-8">
+        <h2 className="text-xl font-semibold">Формулы в ответе</h2>
+        <p className="mt-2 text-muted-foreground">
+          В математике ответы с дробями и степенями отображаются как формулы
+          (как в учебнике), в том числе в PDF. Если формула выглядит странно —
+          поправь ответ вручную в редакторе карточки.
+        </p>
+      </section>
 
       <section className="mt-8">
         <h2 className="text-xl font-semibold">Правка вручную</h2>

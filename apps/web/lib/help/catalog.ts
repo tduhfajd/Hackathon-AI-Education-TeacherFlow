@@ -19,6 +19,21 @@ export const HELP_ARTICLES: HelpArticleMeta[] = [
     order: 10,
   },
   {
+    slug: "beginner-mode",
+    title: "Режим новичка",
+    description:
+      "Подсказки при наведении на неочевидные элементы интерфейса.",
+    keywords: [
+      "новичок",
+      "подсказка",
+      "подсказки",
+      "hover",
+      "обучение",
+      "интерфейс",
+    ],
+    order: 12,
+  },
+  {
     slug: "create-task",
     title: "Создать задание",
     description: "Название, предмет, текст или файл с условием.",

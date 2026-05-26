@@ -10,7 +10,7 @@ export function VariantCardActionsDemo() {
   return (
     <HelpUiDemo
       title="Действия на карточке варианта"
-      caption="Поделиться — ссылка без ответа. PDF — один вариант. Уточнить и Перегенерировать — доработка через ИИ."
+      caption="Поделиться — ссылка без ответа. PDF — один вариант. Уточнить и Перегенерировать — доработка через ИИ. Удалить — убрать карточку (минимум 2 в наборе)."
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold">
@@ -32,6 +32,9 @@ export function VariantCardActionsDemo() {
           </Button>
           <Button variant="ghost" size="sm" disabled>
             Перегенерировать
+          </Button>
+          <Button variant="ghost" size="sm" disabled>
+            Удалить
           </Button>
         </div>
       </header>

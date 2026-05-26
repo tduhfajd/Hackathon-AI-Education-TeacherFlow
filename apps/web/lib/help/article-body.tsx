@@ -8,6 +8,7 @@ import { HelpGenerateArticle } from "@/content/help/generate-article";
 import { HelpGlossaryArticle } from "@/content/help/glossary-article";
 import { HelpLibraryArticle } from "@/content/help/library-article";
 import { HelpReferenceArticle } from "@/content/help/reference-article";
+import { HelpBeginnerModeArticle } from "@/content/help/beginner-mode-article";
 import { HelpStartArticle } from "@/content/help/start-article";
 import { HelpStatsArticle } from "@/content/help/stats-article";
 import { HelpTroubleshootingArticle } from "@/content/help/troubleshooting-article";
@@ -16,6 +17,7 @@ import type { HelpArticleMeta } from "@/lib/help/catalog";
 
 const ARTICLE_BODIES: Record<string, () => ReactElement> = {
   start: () => <HelpStartArticle />,
+  "beginner-mode": () => <HelpBeginnerModeArticle />,
   "create-task": () => <HelpCreateTaskArticle />,
   reference: () => <HelpReferenceArticle />,
   generate: () => <HelpGenerateArticle />,

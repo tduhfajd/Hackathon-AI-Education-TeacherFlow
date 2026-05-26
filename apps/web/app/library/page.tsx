@@ -16,6 +16,8 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { ApiError, library as libraryApi, type Task } from "@/lib/api-client";
 import { resolveSubjectLabel } from "@/lib/subject-catalog-ui";
+import { BeginnerHint } from "@/components/beginner-mode/beginner-hint";
+import { BeginnerModeToggle } from "@/components/beginner-mode/beginner-mode-toggle";
 import { useSubjectCatalog } from "@/lib/use-subject-catalog";
 
 export default function LibraryPage() {
@@ -37,6 +39,7 @@ export default function LibraryPage() {
           title="Библиотека"
           subtitle="Поиск · предмет · тема · закреплённые сверху"
         >
+          <BeginnerModeToggle compact />
           <HelpNavLinkButton />
           <NavLinkButton
             href="/dashboard"
@@ -117,6 +120,7 @@ function LibraryBody() {
   };
 
   return (
+    <BeginnerHint hintId="library">
     <section className="mt-8 space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
         <Input
@@ -232,5 +236,6 @@ function LibraryBody() {
         </ul>
       )}
     </section>
+    </BeginnerHint>
   );
 }

@@ -57,12 +57,20 @@ export function HelpGlossaryArticle() {
           </dd>
         </div>
         <div>
+          <dt className="font-semibold text-foreground">Режим новичка</dt>
+          <dd className="mt-1 text-muted-foreground">
+            Галочка в шапке: при наведении на неочевидные элементы показываются
+            короткие подсказки. Сохраняется в браузере.
+          </dd>
+        </div>
+        <div>
           <dt className="font-semibold text-foreground">
             Не менять фрагменты условия
           </dt>
           <dd className="mt-1 text-muted-foreground">
             Фразы из эталона, которые должны остаться дословно во всех вариантах
-            (ввод по строкам или «+ из выделения» в тексте эталона).
+            (ввод по строкам или «+ из выделения»). Синонимы их не переписывают;
+            при нарушении возможна автоперегенерация.
           </dd>
         </div>
         <div>
@@ -89,6 +97,12 @@ export function HelpGlossaryArticle() {
           <dt className="font-semibold text-foreground">Перегенерировать</dt>
           <dd className="mt-1 text-muted-foreground">
             Заменить вариант новым с нуля (если ты его не правил вручную).
+          </dd>
+        </div>
+        <div>
+          <dt className="font-semibold text-foreground">Удалить вариант</dt>
+          <dd className="mt-1 text-muted-foreground">
+            Убрать карточку из комплекта. В наборе остаётся минимум два варианта.
           </dd>
         </div>
         <div>

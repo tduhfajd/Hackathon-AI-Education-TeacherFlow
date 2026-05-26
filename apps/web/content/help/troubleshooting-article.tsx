@@ -33,11 +33,29 @@ export function HelpTroubleshootingArticle() {
       <section className="mt-8">
         <h2 className="text-xl font-semibold">Жёлтые и красные метки</h2>
         <p className="mt-2 text-muted-foreground">
-          Это не запрет. Открой вариант, прочитай условие. Можно{" "}
+          Это не запрет. Жёлтая рамка карточки — мягкое «проверьте вручную»;
+          красный вердикт — сильнее расхождение. Открой вариант, прочитай
+          условие. Можно{" "}
           <Link href="/help/variants" className="text-primary hover:underline">
             уточнить
           </Link>
           , перегенерировать или поправить вручную.
+        </p>
+      </section>
+
+      <section className="mt-8">
+        <h2 className="text-xl font-semibold">
+          Закреплённая фраза всё равно изменилась
+        </h2>
+        <p className="mt-2 text-muted-foreground">
+          Фрагмент в «Не менять» должен совпадать с эталоном{" "}
+          <strong className="text-foreground">дословно</strong> (точка, регистр,
+          пробелы). «Синонимы» на такие строки не действуют; при нарушении
+          вариант может перегенерироваться автоматически. Подробнее — в разделе{" "}
+          <Link href="/help/generate" className="text-primary hover:underline">
+            Сгенерировать варианты
+          </Link>
+          .
         </p>
       </section>
 

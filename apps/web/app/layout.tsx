@@ -5,6 +5,8 @@ import "katex/dist/katex.min.css";
 
 import "./globals.css";
 
+import { AppProviders } from "@/components/providers";
+
 const inter = Inter({
   subsets: ["latin", "cyrillic"],
   variable: "--font-sans",
@@ -23,7 +25,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="ru" className={inter.variable}>
-      <body>{children}</body>
+      <body>
+        <AppProviders>{children}</AppProviders>
+      </body>
     </html>
   );
 }

@@ -13,6 +13,8 @@ import { TaskList } from "@/components/tasks/task-list";
 import { ProductIcon } from "@/components/icons/product-icon";
 import { Button } from "@/components/ui/button";
 import { ApiError, tasks as tasksApi, type Task } from "@/lib/api-client";
+import { BeginnerModeToggle } from "@/components/beginner-mode/beginner-mode-toggle";
+import { BeginnerHint } from "@/components/beginner-mode/beginner-hint";
 import { useSubjectCatalog } from "@/lib/use-subject-catalog";
 
 export default function DashboardPage() {
@@ -34,6 +36,7 @@ export default function DashboardPage() {
           title="Рабочий стол"
           subtitle={state.user.email}
         >
+          <BeginnerModeToggle compact />
           <HelpNavLinkButton />
           <NavLinkButton href="/classes" label="Классы" icon="users" />
           <NavLinkButton href="/library" label="Библиотека" icon="library" />
@@ -84,13 +87,15 @@ function DashboardBody() {
       )}
 
       {creating && (
-        <TaskCreateForm
-          onCancel={() => setCreating(false)}
-          onCreated={() => {
-            setCreating(false);
-            void reload();
-          }}
-        />
+        <BeginnerHint hintId="task-create">
+          <TaskCreateForm
+            onCancel={() => setCreating(false)}
+            onCreated={() => {
+              setCreating(false);
+              void reload();
+            }}
+          />
+        </BeginnerHint>
       )}
 
       {loadError && (
@@ -105,7 +110,9 @@ function DashboardBody() {
       {items === null ? (
         <p className="text-sm text-muted-foreground">Загрузка заданий…</p>
       ) : (
-        <TaskList tasks={items} subjectLabels={subjectLabels} />
+        <BeginnerHint hintId="task-list">
+          <TaskList tasks={items} subjectLabels={subjectLabels} />
+        </BeginnerHint>
       )}
     </section>
   );
