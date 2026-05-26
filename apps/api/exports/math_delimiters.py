@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import re
 
-# Quadratic / polynomial equations ending in = 0 (GigaChat often omits $ delimiters).
+# Quadratic / power equations without $ (GigaChat often omits delimiters).
+# Covers …= 0 and simple x^2 = 49 style roots tasks.
 _POLY_EQ_RE = re.compile(
     r"(?<!\$)"
     r"("
-    r"\d*\s*[xX]"
+    r"\d*\s*[a-zA-Z]"
     r"(?:\s*\^\s*\{?\d+\}?|\^{?\d+})?"
-    r"(?:\s*[-+−]\s*(?:\d+\s*[xX](?:\s*\^\s*\{?\d+\}?)?|\d+))*"
-    r"\s*=\s*0"
+    r"(?:\s*[-+−]\s*(?:\d+\s*[a-zA-Z](?:\s*\^\s*\{?\d+\}?)?|\d+))*"
+    r"\s*=\s*-?\d+(?:\.\d+)?"
     r")"
     r"(?!\$)",
 )
@@ -43,7 +44,11 @@ _JSON_LATEX_REPAIRS: tuple[tuple[str, str], ...] = (
 # Bare \frac{…}{…} / \times (not already inside $…$).
 _BARE_LATEX_INLINE = re.compile(
     r"(?<!\$)"
-    r"(\\(?:frac|dfrac|tfrac)\{[^{}]+\}\{[^{}]+\}|\\(?:times|cdot|div|pm|mp|leq|geq|neq))"
+    r"("
+    r"\\(?:frac|dfrac|tfrac)\{[^{}]+\}\{[^{}]+\}"
+    r"|\\sqrt\{[^{}]+\}"
+    r"|\\(?:times|cdot|div|pm|mp|leq|geq|neq)"
+    r")"
     r"(?!\$)",
 )
 

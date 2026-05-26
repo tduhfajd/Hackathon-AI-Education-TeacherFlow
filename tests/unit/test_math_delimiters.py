@@ -29,6 +29,21 @@ def test_wraps_second_equation_in_line() -> None:
 
 
 @pytest.mark.fast
+def test_wraps_simple_power_equation_not_only_zero() -> None:
+    raw = "Решите уравнение: x^2 = 49. Найдите решение уравнения: y^2 = 81"
+    out = normalize_caret_math_delimiters(raw)
+    assert "$x^2 = 49$" in out
+    assert "$y^2 = 81$" in out
+
+
+@pytest.mark.fast
+def test_wraps_bare_sqrt() -> None:
+    raw = "Вычислите: \\sqrt{64} + 2^3"
+    out = normalize_caret_math_delimiters(raw)
+    assert "$\\sqrt{64}$" in out
+
+
+@pytest.mark.fast
 def test_leaves_existing_dollar_delimiters() -> None:
     raw = "Решите $x^2 + 1 = 0$ и $2x^2 - 3 = 0$."
     out = normalize_caret_math_delimiters(raw)
