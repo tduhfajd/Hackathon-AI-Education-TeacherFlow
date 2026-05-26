@@ -5,7 +5,7 @@ import * as React from "react";
 import { RichTextEditor } from "@/components/editor";
 import { HtmlContentView } from "@/components/tasks/html-content-view";
 import { tasks as tasksApi, type Task } from "@/lib/api-client";
-import { worksheetDisplayHtml } from "@/lib/format-task-content";
+import { referenceBodyDisplayHtml } from "@/lib/format-task-content";
 
 interface Props {
   task: Task;
@@ -96,7 +96,12 @@ export function EditableReferenceBody({ task, onUpdated }: Props) {
       tabIndex={0}
       title="Нажмите для редактирования эталона"
     >
-      <HtmlContentView html={worksheetDisplayHtml(task.original_text)} />
+      <HtmlContentView
+        html={referenceBodyDisplayHtml(
+          task.original_text,
+          task.original_text_html
+        )}
+      />
       <span className="absolute right-2 top-2 hidden text-xs text-muted-foreground group-hover:inline">
         ✎ Редактировать
       </span>

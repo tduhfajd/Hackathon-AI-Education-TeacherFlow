@@ -9,68 +9,24 @@ import {
 } from "@/lib/math/normalize-caret-math";
 import { renderMathInHtml } from "@/lib/math/render-math-in-html";
 
-export type NumberedTaskItem = { number: number; text: string };
-
-export type TaskContentBlock =
-  | { kind: "paragraph"; lines: string[] }
-  | { kind: "section"; text: string }
-  | { kind: "items"; items: NumberedTaskItem[] };
-
 const NUMBERED = /^(\d+)[.)]\s+(.+)$/;
 const SECTION =
-  /^(?:часть\s+[a-zа-я0-9]+|part\s+[a-z0-9]+|exercise\s+[a-z0-9]+|задание\s+\d+)/i;
+  /^(?:часть\s+[a-zа-я0-9]+|part\s+[a-z0-9]+|exercise\s+[a-z0-9]+|задание\s+\d+|[A-ZА-Я]\.\s)/i;
+const SECTION_HEADING = /^(?:часть|part|exercise|задание)/i;
+/** Lowercase а)/б)/a)/b) sub-items and em-dash lines continue the previous task. */
+const SUB_ITEM = /^(?:[а-яa-z][.)]\s|—\s)/;
 
-export function parseTaskContent(text: string): TaskContentBlock[] {
-  const normalized = text.replace(/\r\n/g, "\n").trim();
-  if (!normalized) return [];
+export function normalizeWorksheetLineBreaks(text: string): string {
+  if (!text) return text;
+  return text.replace(/\r\n/g, "\n").replace(/\\r\\n/g, "\n").replace(/\\n/g, "\n");
+}
 
-  const blocks: TaskContentBlock[] = [];
-  let paragraph: string[] = [];
-  let items: NumberedTaskItem[] = [];
-
-  const flushParagraph = () => {
-    if (paragraph.length) {
-      blocks.push({ kind: "paragraph", lines: [...paragraph] });
-      paragraph = [];
-    }
-  };
-
-  const flushItems = () => {
-    if (items.length) {
-      blocks.push({ kind: "items", items: [...items] });
-      items = [];
-    }
-  };
-
-  for (const raw of normalized.split("\n")) {
-    const stripped = raw.trim();
-    if (!stripped) {
-      flushParagraph();
-      flushItems();
-      continue;
-    }
-
-    const numbered = stripped.match(NUMBERED);
-    if (numbered) {
-      flushParagraph();
-      items.push({ number: Number.parseInt(numbered[1], 10), text: numbered[2] });
-      continue;
-    }
-
-    if (SECTION.test(stripped)) {
-      flushParagraph();
-      flushItems();
-      blocks.push({ kind: "section", text: stripped });
-      continue;
-    }
-
-    flushItems();
-    paragraph.push(stripped);
+function nextNonemptyLine(lines: string[], start: number): string | null {
+  for (let i = start + 1; i < lines.length; i += 1) {
+    const stripped = lines[i].trim();
+    if (stripped) return stripped;
   }
-
-  flushParagraph();
-  flushItems();
-  return blocks;
+  return null;
 }
 
 function escapeHtml(s: string): string {
@@ -83,32 +39,93 @@ function escapeHtml(s: string): string {
 
 /** Plain text → HTML for display when no stored rich-text column exists. */
 export function formatPlainTextToHtml(text: string): string {
-  const blocks = parseTaskContent(normalizeCaretMathDelimiters(text));
-  if (!blocks.length) return "<p></p>";
+  const normalized = normalizeCaretMathDelimiters(
+    normalizeWorksheetLineBreaks(text).trim()
+  );
+  if (!normalized) return "<p></p>";
 
+  const lines = normalized.split("\n");
   const parts: string[] = [];
-  for (const block of blocks) {
-    if (block.kind === "section") {
-      parts.push(
-        `<p class="section-heading"><strong>${escapeHtml(block.text)}</strong></p>`
-      );
-    } else if (block.kind === "items") {
-      parts.push(
-        '<ol class="task-items">' +
-          block.items
-            .map(
-              (it) =>
-                `<li value="${it.number}"><strong>${it.number})</strong> ${escapeHtml(it.text)}</li>`
-            )
-            .join("") +
-          "</ol>"
-      );
-    } else {
-      const body = escapeHtml(block.lines.join("\n")).replace(/\n/g, "<br/>");
-      parts.push(`<p>${body}</p>`);
+  const paragraph: string[] = [];
+  let inList = false;
+  let liOpen = false;
+  let liNum = 0;
+  let liLines: string[] = [];
+
+  const flushParagraph = () => {
+    if (!paragraph.length) return;
+    const body = escapeHtml(paragraph.join("\n")).replace(/\n/g, "<br/>");
+    parts.push(`<p>${body}</p>`);
+    paragraph.length = 0;
+  };
+
+  const closeCurrentLi = () => {
+    if (!liOpen) return;
+    const body = liLines.map(escapeHtml).join("<br/>");
+    parts.push(`<li value="${liNum}"><strong>${liNum})</strong> ${body}</li>`);
+    liLines = [];
+    liOpen = false;
+  };
+
+  const closeList = () => {
+    closeCurrentLi();
+    if (inList) {
+      parts.push("</ol>");
+      inList = false;
     }
+  };
+
+  for (let lineIdx = 0; lineIdx < lines.length; lineIdx += 1) {
+    const stripped = lines[lineIdx].trim();
+    if (!stripped) {
+      if (inList && liOpen) {
+        const nxt = nextNonemptyLine(lines, lineIdx);
+        if (nxt && SUB_ITEM.test(nxt)) continue;
+        closeCurrentLi();
+        continue;
+      }
+      flushParagraph();
+      closeList();
+      continue;
+    }
+
+    const numbered = stripped.match(NUMBERED);
+    if (numbered) {
+      flushParagraph();
+      if (!inList) {
+        parts.push('<ol class="task-items">');
+        inList = true;
+      } else {
+        closeCurrentLi();
+      }
+      liNum = Number.parseInt(numbered[1], 10);
+      liLines = [numbered[2]];
+      liOpen = true;
+      continue;
+    }
+
+    if (SECTION.test(stripped)) {
+      flushParagraph();
+      closeList();
+      const headingClass = SECTION_HEADING.test(stripped) ? "section-heading" : "";
+      const cls = headingClass ? ` class="${headingClass}"` : "";
+      parts.push(`<p${cls}><strong>${escapeHtml(stripped)}</strong></p>`);
+      continue;
+    }
+
+    if (inList && liOpen) {
+      liLines.push(stripped);
+      continue;
+    }
+
+    closeList();
+    paragraph.push(stripped);
   }
-  return parts.join("\n");
+
+  flushParagraph();
+  closeList();
+
+  return parts.length ? parts.join("\n") : `<p>${escapeHtml(normalized)}</p>`;
 }
 
 /**
@@ -118,6 +135,17 @@ export function formatPlainTextToHtml(text: string): string {
  */
 export function worksheetDisplayHtml(plain: string): string {
   return formatPlainTextToHtml(plain);
+}
+
+/** Эталон / task reference: prefer saved TipTap HTML (same as variant cards). */
+export function referenceBodyDisplayHtml(
+  plain: string,
+  originalTextHtml?: string | null
+): string {
+  if (originalTextHtml?.trim()) {
+    return originalTextHtml;
+  }
+  return worksheetDisplayHtml(plain);
 }
 
 /** Variant card / present: prefer stored TipTap HTML (keeps editor math). */
