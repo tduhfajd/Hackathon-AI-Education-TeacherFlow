@@ -50,7 +50,7 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from apps.api.config import get_settings
-from apps.api.llm.base import LLMError, render_messages
+from apps.api.llm.base import LLMError, load_prompt_content, render_messages
 from apps.api.llm.metrics import record_llm_call, record_llm_tokens
 from apps.api.llm.json_utils import (
     close_truncated_json_object,
@@ -480,12 +480,7 @@ class GigaChatClient:
                 messages=[
                     {
                         "role": "user",
-                        "content": (
-                            "Извлеки текст учебного задания с изображения. "
-                            "Сохрани порядок строк и колонок насколько возможно. "
-                            "Верни только распознанный текст без комментариев. "
-                            "Если символ не уверен, оставь ближайший читаемый вариант."
-                        ),
+                        "content": load_prompt_content("ocr"),
                         "attachments": [file_id],
                     }
                 ],

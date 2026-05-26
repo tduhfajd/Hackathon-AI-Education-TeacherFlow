@@ -400,9 +400,12 @@ def _parse_image_gigachat(data: bytes, mime_type: str) -> str:
     from apps.api.llm.base import LLMError
     from apps.api.llm.gigachat_client import GigaChatClient
 
+    from apps.api.exports.text_format import normalize_worksheet_line_breaks
+
     try:
         client = GigaChatClient(model=os.environ.get("GIGACHAT_MODEL_OCR", "GigaChat-2-Pro"))
-        return client.extract_text_from_image(data=data, mime_type=mime_type)
+        raw = client.extract_text_from_image(data=data, mime_type=mime_type)
+        return normalize_worksheet_line_breaks(raw).strip()
     except LLMError as exc:
         raise ParserError(f"GigaChat OCR failed: {exc}") from exc
 
