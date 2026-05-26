@@ -1,5 +1,6 @@
 import { engineeringSpeedSection } from "@/lib/zakazchik/sections/engineering-speed";
 import { methodologySection } from "@/lib/zakazchik/sections/methodology";
+import { pipelineSection } from "@/lib/zakazchik/sections/pipeline";
 import { organizersLimitsSection } from "@/lib/zakazchik/sections/organizers-limits";
 import { perspectiveScaleSection } from "@/lib/zakazchik/sections/perspective-scale";
 import { problemValueSection } from "@/lib/zakazchik/sections/problem-value";
@@ -21,6 +22,7 @@ export const ZAKAZCHIK_SECTIONS: ZakazchikSection[] = [
   researchEvidenceSection,
   solutionDemoSection,
   methodologySection,
+  pipelineSection,
   engineeringSpeedSection,
   techStackSection,
   organizersLimitsSection,

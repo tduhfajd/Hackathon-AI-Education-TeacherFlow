@@ -1,6 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import {
+  isPipelineFlowchartMarker,
+  PipelineFlowchart,
+} from "@/components/zakazchik/pipeline-flowchart";
+
 const NUMBERED_LINE = /^\d+\.\s+/;
 const BULLET_LINE = /^[-•*]\s+/;
 const H3_LINE = /^###\s+(.+)$/;
@@ -275,6 +280,10 @@ function renderTextLines(lines: string[], blockIndex: number): ReactNode {
 }
 
 function renderBlock(block: string, blockIndex: number): ReactNode {
+  if (isPipelineFlowchartMarker(block)) {
+    return <PipelineFlowchart key={`b${blockIndex}-pipeline`} />;
+  }
+
   const lines = splitLines(block);
   if (lines.length === 0) return null;
 
