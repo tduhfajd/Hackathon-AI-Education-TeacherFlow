@@ -223,4 +223,11 @@ def variant_body_html_for_export(text: str, content_html: str | None = None) -> 
 
     plain = html_to_plain_text(content_html) if content_html else text
     stripped = strip_worksheet_boilerplate(plain)
-    return sanitize_html(format_plain_text_to_html(stripped, print_friendly_math=True))
+    # Avoid native <ol>/<li> markers in WeasyPrint PDF (double numbering).
+    return sanitize_html(
+        format_plain_text_to_html(
+            stripped,
+            print_friendly_math=True,
+            render_task_list=False,
+        )
+    )

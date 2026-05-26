@@ -39,7 +39,12 @@ def _next_nonempty_line(lines: list[str], start: int) -> str | None:
     return None
 
 
-def format_plain_text_to_html(text: str, *, print_friendly_math: bool = False) -> str:
+def format_plain_text_to_html(
+    text: str,
+    *,
+    print_friendly_math: bool = False,
+    render_task_list: bool = True,
+) -> str:
     """Turn school worksheet plain text into paragraphs and ordered lists."""
     normalized = normalize_worksheet_line_breaks(text).strip()
     if print_friendly_math:
@@ -73,7 +78,10 @@ def format_plain_text_to_html(text: str, *, print_friendly_math: bool = False) -
         if not li_open:
             return
         body = "<br/>".join(html.escape(ln) for ln in li_lines)
-        parts.append(f"<li><strong>{li_num}{li_delim}</strong> {body}</li>")
+        if render_task_list:
+            parts.append(f"<li><strong>{li_num}{li_delim}</strong> {body}</li>")
+        else:
+            parts.append(f"<p><strong>{li_num}{li_delim}</strong> {body}</p>")
         li_lines = []
         li_open = False
 
@@ -81,7 +89,8 @@ def format_plain_text_to_html(text: str, *, print_friendly_math: bool = False) -
         nonlocal in_list
         close_current_li()
         if in_list:
-            parts.append("</ol>")
+            if render_task_list:
+                parts.append("</ol>")
             in_list = False
 
     for line_idx, raw in enumerate(lines):
@@ -101,7 +110,8 @@ def format_plain_text_to_html(text: str, *, print_friendly_math: bool = False) -
         if numbered:
             flush_paragraph()
             if not in_list:
-                parts.append('<ol class="task-items">')
+                if render_task_list:
+                    parts.append('<ol class="task-items">')
                 in_list = True
             else:
                 close_current_li()
