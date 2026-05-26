@@ -10,6 +10,7 @@ from apps.api.config import get_settings
 from apps.api.llm.metrics import record_llm_skipped
 from apps.api.pipeline.cheap_gates import (
     CheapGateReport,
+    apply_locked_fragments_structural_overlay,
     apply_numbered_structural_overlay,
     run_cheap_gates,
 )
@@ -97,6 +98,7 @@ def run_judges(
     policy: PolicyDocument,
     quality_mode: QualityMode = "full",
     gates: CheapGateReport | None = None,
+    locked_fragments: list[str] | None = None,
 ) -> tuple[
     list[StructuralJudgeOutput],
     list[DifficultyJudgeOutput],
@@ -106,7 +108,10 @@ def run_judges(
 ]:
     """Run cheap gates then LLM judges where still needed."""
     gate_report = gates or run_cheap_gates(
-        profile=profile, variants=variants, reference_text=reference_text
+        profile=profile,
+        variants=variants,
+        reference_text=reference_text,
+        locked_fragments=locked_fragments,
     )
     variant_list = variants.variants
     max_idx = max((v.idx for v in variant_list), default=-1)
@@ -241,6 +246,11 @@ def run_judges(
         variants=variants,
         structural=struct_out,
     )
+    struct_out = apply_locked_fragments_structural_overlay(
+        variants=variants,
+        structural=struct_out,
+        locked_fragments=locked_fragments,
+    )
     sources = JudgeSources(
         structural=tuple(s if s is not None else "llm" for s in struct_src),
         difficulty=tuple(d if d is not None else "llm" for d in diff_src),
@@ -262,6 +272,7 @@ def run_judges_incremental(
     prior_structural: list[StructuralJudgeOutput],
     prior_difficulty: list[DifficultyJudgeOutput],
     prior_sources: JudgeSources | None = None,
+    locked_fragments: list[str] | None = None,
 ) -> tuple[
     list[StructuralJudgeOutput],
     list[DifficultyJudgeOutput],
@@ -271,7 +282,10 @@ def run_judges_incremental(
 ]:
     """Re-run judges only for ``changed_idxs``; always refresh semantic (plan P1-B)."""
     gate_report = run_cheap_gates(
-        profile=profile, variants=variants, reference_text=reference_text
+        profile=profile,
+        variants=variants,
+        reference_text=reference_text,
+        locked_fragments=locked_fragments,
     )
     variant_list = variants.variants
     max_idx = max((v.idx for v in variant_list), default=-1)
@@ -373,6 +387,11 @@ def run_judges_incremental(
         reference_text=reference_text,
         variants=variants,
         structural=struct_out,
+    )
+    struct_out = apply_locked_fragments_structural_overlay(
+        variants=variants,
+        structural=struct_out,
+        locked_fragments=locked_fragments,
     )
     sources = JudgeSources(
         structural=tuple(s if s is not None else "llm" for s in struct_src),

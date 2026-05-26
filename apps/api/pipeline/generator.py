@@ -152,7 +152,9 @@ def _generator_variables(
         ),
         "n_variants": str(n_variants),
         "repair_notes": repair_notes if repair_notes is not None else _NO_REPAIR_NOTES,
-        "variation_types": format_variation_types_for_prompt(types),
+        "variation_types": format_variation_types_for_prompt(
+            types, locked_fragments=fragments
+        ),
         "locked_fragments": format_locked_fragments_for_prompt(fragments),
         "number_range": format_number_range_for_prompt(nr),
     }

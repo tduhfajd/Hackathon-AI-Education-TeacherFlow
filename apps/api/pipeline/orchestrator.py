@@ -171,6 +171,7 @@ def run_pipeline(
                     request_id=request_id,
                     policy=policy_doc,
                     quality_mode=quality_mode,
+                    locked_fragments=locked_fragments,
                 )
             )
             semantic_result = apply_semantic_preferences(
@@ -194,6 +195,7 @@ def run_pipeline(
                     prior_structural=structural_results,
                     prior_difficulty=difficulty_results,
                     prior_sources=judge_sources,
+                    locked_fragments=locked_fragments,
                 )
             )
             semantic_result = apply_semantic_preferences(

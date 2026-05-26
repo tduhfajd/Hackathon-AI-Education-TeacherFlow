@@ -69,15 +69,26 @@ def normalize_variation_types(raw: Any) -> list[VariationType]:
     return out if out else list(DEFAULT_VARIATION_TYPES)
 
 
-def format_variation_types_for_prompt(types: list[str]) -> str:
+def format_variation_types_for_prompt(
+    types: list[str],
+    *,
+    locked_fragments: list[str] | None = None,
+) -> str:
     """Human-readable strategy block for the generator prompt."""
     normalized = normalize_variation_types(types)
     if set(normalized) == set(DEFAULT_VARIATION_TYPES):
-        return (
+        body = (
             "Применяй все три базовые стратегии вариации: числа, контекст и синонимы — "
             "комбинируй их в каждом варианте, где это уместно."
         )
-    lines = ["Используй только выбранные учителем стратегии вариации:"]
-    for key in sorted(normalized):
-        lines.append(f"- {_PROMPT_LABELS[key]}")
-    return "\n".join(lines)
+    else:
+        lines = ["Используй только выбранные учителем стратегии вариации:"]
+        for key in sorted(normalized):
+            lines.append(f"- {_PROMPT_LABELS[key]}")
+        body = "\n".join(lines)
+    if locked_fragments:
+        body += (
+            "\n\nЕсли заданы зафиксированные фрагменты условия — не перефразируй их "
+            "(в том числе стратегией «синонимы»); меняй только остальной текст."
+        )
+    return body
