@@ -69,11 +69,22 @@ export default function ZakazchikHubPage() {
         <a
           href="https://teacherflow.ru"
           className="font-medium text-primary underline hover:no-underline"
+          target="_blank"
+          rel="noopener noreferrer"
         >
           teacherflow.ru
         </a>
         : {topicCount} тем в {ZAKAZCHIK_ARTICLES.length} разделах. Можно читать
-        подряд или искать по ключевым словам.
+        подряд или искать по ключевым словам.{" "}
+        <a
+          href="/links"
+          className="font-medium text-primary underline hover:no-underline"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Все ссылки проекта
+        </a>{" "}
+        — одна страница для QR с презентации.
       </div>
 
       <div className="mt-8 lg:hidden">

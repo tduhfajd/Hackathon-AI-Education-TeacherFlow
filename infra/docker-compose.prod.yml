@@ -26,16 +26,6 @@ services:
       timeout: 5s
       retries: 5
 
-  redis:
-    image: redis:7-alpine
-    container_name: teacherflow-redis
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
   api:
     build:
       context: ..
@@ -47,7 +37,6 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-teacherflow}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-teacherflow}
       ALEMBIC_DATABASE_URL: postgresql://${POSTGRES_USER:-teacherflow}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-teacherflow}
-      REDIS_URL: redis://redis:6379/0
       API_PORT: "8000"
       CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:-https://teacherflow.ru,https://www.teacherflow.ru,https://share.teacherflow.ru}
       LLM_BACKEND: ${LLM_BACKEND:-gigachat}
@@ -68,8 +57,6 @@ services:
       - "8000"
     depends_on:
       postgres:
-        condition: service_healthy
-      redis:
         condition: service_healthy
     volumes:
       - media_uploads:/app/data/media

@@ -4,15 +4,10 @@
 unless the worker is dying. Used by docker compose healthcheck and nginx
 upstream check.
 
-`/readyz` — can I serve traffic? Aggregates dependency checks (DB, Redis,
-GigaChat reachable, certificate not expired). Returns 200 only when all
-required checks pass; 503 with a `checks` payload otherwise so monitoring
+`/readyz` — can I serve traffic? Aggregates dependency checks (DB now;
+GigaChat is validated via goldset CI, not on every poll). Returns 200 only
+when required checks pass; 503 with a `checks` payload otherwise so monitoring
 can show *what* is broken.
-
-Right now (Day 1 PR #3) both endpoints return 200 with `checks=skipped` for
-dependencies — DB/Redis/GigaChat clients land in PR #4 and #5. The contract
-shape is locked, so callers (nginx, docker, monitoring) don't need to change
-when checks light up.
 """
 
 from __future__ import annotations
@@ -71,8 +66,6 @@ async def healthz() -> HealthResponse:
 async def readyz() -> JSONResponse:
     checks: dict[str, ReadyCheck] = {
         "database": await _check_database(),
-        # Redis client not wired yet — rate limits use in-process store for MVP.
-        "redis": ReadyCheck(status="skipped", detail="no redis client in hot path"),
         # GigaChat is probed by goldset CI, not on every readiness poll (avoids OAuth noise).
         "gigachat": ReadyCheck(status="skipped", detail="checked via goldset gate, not readyz"),
     }

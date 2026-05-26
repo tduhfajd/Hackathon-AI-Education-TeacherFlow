@@ -105,7 +105,8 @@ flowchart TD
 5. **Сгенерировать** 3–5 вариантов → карточки, diff, вердикты.
 6. **PDF/DOCX** или **Поделиться** ссылкой для класса.
 
-Развёрнутая презентация продукта: [teacherflow.ru/zakazchik](https://teacherflow.ru/zakazchik).
+Развёрнутая презентация продукта: [teacherflow.ru/zakazchik](https://teacherflow.ru/zakazchik).  
+Посадочная для QR в презентации: [teacherflow.ru/links](https://teacherflow.ru/links) (короткий путь: [/qr](https://teacherflow.ru/qr)).
 
 ---
 
@@ -141,8 +142,8 @@ flowchart TD
 |------|------------|
 | Backend | Python 3.12, FastAPI, SQLAlchemy, Alembic |
 | Frontend | Next.js 14, Tailwind, shadcn/ui, TipTap |
-| БД | PostgreSQL 16, Redis 7 |
-| Инфра | Docker Compose, nginx, Let's Encrypt |
+| БД | PostgreSQL 16 |
+| Инфра | Docker Compose (postgres, api, web; локально + nginx), Let's Encrypt |
 | CI | GitLab CI, self-hosted runner |
 
 ---
@@ -169,7 +170,7 @@ teacherflow/
 
 ## Быстрый старт (локально)
 
-**Нужно:** Docker + Compose v2, Git, порты 3000, 5432, 6379, 8000, 8080.
+**Нужно:** Docker + Compose v2, Git, порты 3000, 5432, 8000, 8080 (локально через nginx).
 
 ```bash
 git clone https://gitlab.vadimevgrafov.ru/learning/teacherflow.git
@@ -248,6 +249,12 @@ make smoke-deploy   # с ноутбука
 | [`docs/antipatterns/`](docs/antipatterns/) | Антипримеры для CI |
 
 Онлайн: [справка для учителей](https://teacherflow.ru/help), [материалы для заказчика](https://teacherflow.ru/zakazchik).
+
+---
+
+## Развитие инфраструктуры (не в MVP)
+
+При горизонтальном масштабировании API (несколько воркеров, пиковая нагрузка вечером перед контрольной) планируется **Redis** (или аналог): общие rate limits, кэш результата анализа эталона, при необходимости — очередь фоновых задач. В текущей версии лимиты запросов и состояние генерации — **PostgreSQL** + in-process счётчики при `UVICORN_WORKERS=1`. Подробнее для заказчика: [Промышленная эксплуатация](https://teacherflow.ru/zakazchik/mat-production).
 
 ---
 

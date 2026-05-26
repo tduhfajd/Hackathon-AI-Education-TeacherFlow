@@ -1,4 +1,4 @@
-"""In-process rate limits — plan §4 (no Redis).
+"""In-process rate limits — plan §4 (MVP; shared store при масштабировании — см. roadmap).
 
 - 20 generation calls / hour / user (``POST /variant_sets`` and regenerate).
 - 100 API requests / minute / client IP (middleware).

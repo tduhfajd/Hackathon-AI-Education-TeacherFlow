@@ -58,3 +58,4 @@ docs/*
 !docs/goldset/**
 !docs/antipatterns/
 !docs/antipatterns/**
+scripts/build_prototype_card_pdf.py

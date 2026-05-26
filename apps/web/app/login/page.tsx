@@ -20,6 +20,10 @@ export default function LoginPage() {
             </a>
             {" "}
             — без входа
+            <span className="mx-2 text-border">·</span>
+            <a href="/links" className="text-primary underline-offset-4 hover:underline">
+              Все ссылки проекта
+            </a>
           </p>
         </div>
       </div>

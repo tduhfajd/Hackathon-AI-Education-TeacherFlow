@@ -44,9 +44,8 @@ def test_readyz_returns_ok_with_database_check(client: TestClient) -> None:
     assert resp.status_code == 200
     body = resp.json()
     assert body["ok"] is True
-    assert set(body["checks"].keys()) == {"database", "redis", "gigachat"}
+    assert set(body["checks"].keys()) == {"database", "gigachat"}
     assert body["checks"]["database"]["status"] == "ok"
-    assert body["checks"]["redis"]["status"] == "skipped"
     assert body["checks"]["gigachat"]["status"] == "skipped"
 
 
