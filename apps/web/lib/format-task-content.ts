@@ -3,7 +3,11 @@
  * Keep numbering / section heuristics in sync when changing either file.
  */
 
-import { normalizeCaretMathDelimiters } from "@/lib/math/normalize-caret-math";
+import {
+  normalizeAnswerMath,
+  normalizeCaretMathDelimiters,
+} from "@/lib/math/normalize-caret-math";
+import { renderMathInHtml } from "@/lib/math/render-math-in-html";
 
 export type NumberedTaskItem = { number: number; text: string };
 
@@ -125,4 +129,11 @@ export function variantBodyDisplayHtml(
     return contentHtml;
   }
   return worksheetDisplayHtml(plain);
+}
+
+/** KaTeX-ready HTML for the answer line on variant cards. */
+export function variantAnswerDisplayHtml(answer: string): string {
+  const norm = normalizeAnswerMath(answer.trim());
+  const escaped = escapeHtml(norm);
+  return `<p class="variant-answer">${renderMathInHtml(escaped)}</p>`;
 }

@@ -4,13 +4,17 @@ import * as React from "react";
 
 import { RichTextEditor } from "@/components/editor";
 import { HtmlContentView } from "@/components/tasks/html-content-view";
-import { variantBodyDisplayHtml } from "@/lib/format-task-content";
+import {
+  variantAnswerDisplayHtml,
+  variantBodyDisplayHtml,
+} from "@/lib/format-task-content";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { JudgeBadges } from "@/components/variants/judge-badges";
 import {
   formatFailingAxesSummary,
   variantNeedsAttention,
+  variantNeedsSoftReview,
 } from "@/lib/variant-attention";
 import { humanizeVerdictReasons } from "@/lib/verdict-reasons";
 import { ModificationHistory } from "@/components/variants/modification-history";
@@ -30,8 +34,11 @@ interface Props {
   variantSetId: number;
   taskTitle?: string;
   onRegenerate?: (idx: number) => void;
+  onDelete?: (idx: number) => void;
   onUpdated?: () => void;
   isRegenerating?: boolean;
+  isDeleting?: boolean;
+  canDelete?: boolean;
   /** True while judges run after progressive draft (P4-B). */
   isJudging?: boolean;
   /** When false, hide share (pipeline still judging). */
@@ -45,8 +52,11 @@ export function VariantCard({
   variantSetId,
   taskTitle = "worksheet",
   onRegenerate,
+  onDelete,
   onUpdated,
   isRegenerating,
+  isDeleting = false,
+  canDelete = true,
   isJudging = false,
   exportReady = true,
   fastMode = false,
@@ -68,8 +78,11 @@ export function VariantCard({
   const judges = variant.judge_results_json;
   const isDraft = isDraftVariant(judges);
   const needsAttention = variantNeedsAttention(judges);
+  const needsSoftReview = variantNeedsSoftReview(judges);
   const attentionSummary =
-    judges && needsAttention ? formatFailingAxesSummary(judges) : null;
+    judges && (needsAttention || needsSoftReview)
+      ? formatFailingAxesSummary(judges)
+      : null;
   const detailReasons = judges?.reasons
     ? humanizeVerdictReasons(judges.reasons)
     : [];
@@ -162,7 +175,9 @@ export function VariantCard({
         className={
           needsAttention
             ? "flex flex-col gap-3 rounded-lg border-2 border-[hsl(var(--surface-attention-border))] bg-[hsl(var(--surface-attention)/0.65)] p-5 shadow-sm ring-1 ring-[hsl(var(--surface-attention-border)/0.35)]"
-            : "flex flex-col gap-3 rounded-lg border bg-card p-5"
+            : needsSoftReview
+              ? "flex flex-col gap-3 rounded-lg border border-[hsl(var(--verdict-warn)/0.35)] bg-card p-5"
+              : "flex flex-col gap-3 rounded-lg border bg-card p-5"
         }
       >
         <header className="flex flex-wrap items-center justify-between gap-2">
@@ -176,6 +191,10 @@ export function VariantCard({
             {needsAttention ? (
               <Badge tone="warn" className="font-normal">
                 Требует внимания
+              </Badge>
+            ) : needsSoftReview ? (
+              <Badge tone="neutral" className="font-normal">
+                Проверьте бейджи
               </Badge>
             ) : null}
             {variant.is_locked_by_user ? (
@@ -228,6 +247,28 @@ export function VariantCard({
             >
               {isRegenerating ? "Генерация…" : "Перегенерировать"}
             </Button>
+            {canDelete && onDelete ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={
+                  isRegenerating || isDeleting || isJudging || !exportReady
+                }
+                className="text-destructive hover:text-destructive"
+                onClick={() => {
+                  if (
+                    !window.confirm(
+                      `Удалить вариант №${variant.idx + 1}? Останется минимум 2 варианта в наборе.`,
+                    )
+                  ) {
+                    return;
+                  }
+                  onDelete(variant.idx);
+                }}
+              >
+                {isDeleting ? "…" : "Удалить"}
+              </Button>
+            ) : null}
           </div>
         </header>
 
@@ -312,12 +353,15 @@ export function VariantCard({
           </div>
         )}
 
-        {!isEditing && editAnswer && (
-          <p className="text-sm">
+        {!isEditing && editAnswer ? (
+          <div className="text-sm">
             <span className="text-muted-foreground">Ответ: </span>
-            <span className="font-medium">{editAnswer}</span>
-          </p>
-        )}
+            <HtmlContentView
+              className="inline [&_.variant-answer]:inline [&_p]:inline [&_p]:m-0"
+              html={variantAnswerDisplayHtml(editAnswer)}
+            />
+          </div>
+        ) : null}
 
         {judges && !isDraft && !isJudging && judges.structural ? (
           <div className="space-y-3 border-t pt-3">

@@ -27,6 +27,9 @@ const JSON_LATEX_REPAIRS: [string, string][] = [
 const BARE_LATEX_INLINE =
   /(?<!\$)(\\(?:frac|dfrac|tfrac)\{[^{}]+\}\{[^{}]+\}|\\sqrt\{[^{}]+\}|\\(?:times|cdot|div|pm|mp|leq|geq|neq))(?!\$)/g;
 
+const VARIABLE_PM_ANSWER =
+  /(?<!\$)([a-zA-Z](?:_\{?[^{}]+\}?)?\s*=\s*\\pm\s*-?\d+(?:\.\d+)?)(?!\$)/g;
+
 function repairJsonLatexEscapes(text: string): string {
   let out = text;
   for (const [broken, fixed] of JSON_LATEX_REPAIRS) {
@@ -52,4 +55,19 @@ export function normalizeCaretMathDelimiters(text: string): string {
   out = out.replace(DISCRIMINANT, (_, eq) => wrapInline(eq));
   out = wrapBareLatexExpressions(out);
   return ensureSpaceBeforeInlineMath(out);
+}
+
+/** Variant answer line — mirror apps/api/exports/math_delimiters.normalize_answer_math */
+export function normalizeAnswerMath(text: string): string {
+  const trimmed = text.trim();
+  if (!trimmed) return text;
+  let out = repairJsonLatexEscapes(trimmed);
+  out = out.replace(VARIABLE_PM_ANSWER, (_, eq) => wrapInline(eq));
+  if (!out.includes("$")) {
+    out = wrapBareLatexExpressions(out);
+  }
+  if (out.includes("\\") && !out.includes("$")) {
+    return `$${out}$`;
+  }
+  return out;
 }

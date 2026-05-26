@@ -5,7 +5,11 @@ import * as React from "react";
 import { ProductIcon } from "@/components/icons/product-icon";
 import type { VariantSet } from "@/lib/api-client";
 import { isFastQualityMode, variantSetQualityMode } from "@/lib/quality-mode";
-import { formatAttentionHint } from "@/lib/variant-attention";
+import {
+  attentionVariantIndices,
+  formatAttentionHint,
+  variantNeedsSoftReview,
+} from "@/lib/variant-attention";
 
 /**
  * Verdict header — binary teacher-facing read-out over the variant grid
@@ -22,8 +26,41 @@ export function VerdictHeader({ variantSet }: Props) {
   const keep = variantSet.variants.filter(
     (v) => v.judge_results_json?.decision === "keep",
   ).length;
+  const softReview = variantSet.variants.filter((v) =>
+    variantNeedsSoftReview(v.judge_results_json),
+  ).length;
+  const strongAttention = attentionVariantIndices(variantSet.variants).length;
   const allKeep = total > 0 && keep === total;
-  const needsAttention = total - keep;
+  const onlySoftReview =
+    total > 0 && strongAttention === 0 && softReview > 0 && keep + softReview === total;
+
+  if (onlySoftReview) {
+    return (
+      <div
+        role="status"
+        data-testid="verdict-header"
+        data-verdict="soft_review"
+        data-quality-mode={fast ? "fast" : "full"}
+        className="flex items-start gap-3 rounded-lg border border-[hsl(var(--verdict-warn)/0.35)] bg-card px-4 py-3 text-sm"
+      >
+        <ProductIcon
+          name="shield-check"
+          size="md"
+          className="mt-0.5 shrink-0 text-[hsl(var(--verdict-warn))]"
+        />
+        <div>
+          <p className="font-semibold text-foreground">
+            Можно использовать с быстрой проверкой
+          </p>
+          <p className="mt-0.5 text-xs text-foreground/80">
+            {softReview} из {total} {pluralVariants(total)} с пометкой
+            «проверьте бейджи» (2 из 3 судей). Откройте карточки — при
+            необходимости примите вручную или перегенерируйте один вариант.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   if (allKeep) {
     return (
@@ -82,7 +119,7 @@ export function VerdictHeader({ variantSet }: Props) {
           Нужно вмешательство
         </p>
         <p className="mt-0.5 text-xs text-foreground/80">
-          {needsAttention} из {total} {pluralVariants(total)} требуют
+          {strongAttention} из {total} {pluralVariants(total)} требуют
           внимания
           {fast ? " по быстрым проверкам" : ""}.{" "}
           <a

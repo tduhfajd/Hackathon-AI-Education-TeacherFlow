@@ -191,6 +191,26 @@ def test_vote_semantic_fail_implicated_attaches_reason() -> None:
 
 
 @pytest.mark.fast
+def test_vote_trivial_copy_only_with_two_passes_warns() -> None:
+    sem = SemanticJudgeOutput(
+        duplicate_pairs=[],
+        answer_collisions=[],
+        trivial_copies=[[0, 1]],
+        pass_=False,
+        score=4,
+        reasoning="Only numbers changed from reference.",
+    )
+    decision = vote_on_variant(
+        variant_idx=0,
+        structural=_structural_pass(),
+        difficulty=_difficulty_pass(),
+        semantic=sem,
+    )
+    assert decision.pass_count == 2
+    assert decision.decision == "warn"
+
+
+@pytest.mark.fast
 def test_vote_semantic_duplicate_pair_repairs() -> None:
     sem = SemanticJudgeOutput(
         duplicate_pairs=[(0, 1)],

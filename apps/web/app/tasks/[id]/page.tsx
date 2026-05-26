@@ -230,10 +230,13 @@ function GenerationSection({
     state,
     start,
     regenerate,
+    deleteVariant,
     reloadVariantSet,
     loadLatestForTask,
     regeneratingIdx,
+    deletingIdx,
     regenError,
+    deleteError,
   } =
     useGenerationFlow();
 
@@ -363,6 +366,14 @@ function GenerationSection({
           {regenError}
         </p>
       )}
+      {deleteError && (
+        <p
+          role="alert"
+          className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        >
+          {deleteError}
+        </p>
+      )}
       <GenerationResult
         state={state}
         taskId={task.id}
@@ -371,8 +382,10 @@ function GenerationSection({
         viewMode={viewMode}
         onViewModeChange={setViewMode}
         onRegenerate={regenerate}
+        onDelete={deleteVariant}
         onReload={(id) => void reloadVariantSet(id)}
         regeneratingIdx={regeneratingIdx}
+        deletingIdx={deletingIdx}
       />
     </section>
   );
@@ -445,8 +458,10 @@ function GenerationResult({
   viewMode,
   onViewModeChange,
   onRegenerate,
+  onDelete,
   onReload,
   regeneratingIdx,
+  deletingIdx,
 }: {
   state: ReturnType<typeof useGenerationFlow>["state"];
   taskId: number;
@@ -455,8 +470,10 @@ function GenerationResult({
   viewMode: "cards" | "diff";
   onViewModeChange: (mode: "cards" | "diff") => void;
   onRegenerate: ReturnType<typeof useGenerationFlow>["regenerate"];
+  onDelete: ReturnType<typeof useGenerationFlow>["deleteVariant"];
   onReload: (variantSetId: number) => void;
   regeneratingIdx: number | null;
+  deletingIdx: number | null;
 }) {
   const variantSet =
     state.kind === "ready"
@@ -552,8 +569,15 @@ function GenerationResult({
                   ? (idx) => onRegenerate(variantSet.id, idx)
                   : undefined
               }
+              onDelete={
+                exportReady
+                  ? (idx) => void onDelete(variantSet.id, idx)
+                  : undefined
+              }
               onUpdated={() => onReload(variantSet.id)}
               isRegenerating={regeneratingIdx === v.idx}
+              isDeleting={deletingIdx === v.idx}
+              canDelete={variantSet.variants.length > 2}
               isJudging={!exportReady}
               exportReady={exportReady}
               fastMode={fastMode}

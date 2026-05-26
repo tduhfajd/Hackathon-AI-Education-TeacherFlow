@@ -83,9 +83,19 @@ def vote_on_variant(
         # counts against pass_count above — that's intentional, because
         # a set-level failure means the orchestrator needs to act.
 
+    in_trivial = any(variant_idx in pair for pair in semantic.trivial_copies)
+    in_duplicate = any(variant_idx in pair for pair in semantic.duplicate_pairs)
+    in_collision = any(variant_idx in c.ids for c in semantic.answer_collisions)
+    trivial_only = (
+        not semantic.pass_
+        and implicated
+        and in_trivial
+        and not in_duplicate
+        and not in_collision
+    )
     # Uniqueness violations on *this* variant are never a soft warn (antipattern
     # gate + teacher UX: duplicate answer / near-copy → must repair).
-    semantic_hard_fail = not semantic.pass_ and implicated
+    semantic_hard_fail = not semantic.pass_ and implicated and not trivial_only
     # Material difficulty drift (methodology: |delta| > 1) must not downgrade to warn.
     difficulty_hard_fail = not difficulty.pass_ and abs(difficulty.delta_estimate) > 1
     # Structural mismatch (invariants / numbered items) must trigger repair, not warn.

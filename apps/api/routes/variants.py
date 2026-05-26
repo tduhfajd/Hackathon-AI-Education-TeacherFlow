@@ -671,6 +671,88 @@ async def rollback_variant(
     return VariantResponse.model_validate(variant_row)
 
 
+@router.delete(
+    "/{variant_set_id}/variants/{variant_idx}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def delete_variant(
+    variant_set_id: int,
+    variant_idx: int,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> None:
+    """Remove one variant from a completed set (minimum 2 remain)."""
+    vs = (await session.execute(
+        select(VariantSet)
+        .where(VariantSet.id == variant_set_id)
+        .options(selectinload(VariantSet.variants))
+    )).scalar_one_or_none()
+    if vs is None:
+        raise HTTPException(status_code=404, detail="variant_set not found")
+
+    await load_owned_task(session, vs.task_id, user.id)
+
+    if vs.status not in ("ok", "partial"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="variant_set is not in a terminal state",
+        )
+
+    in_flight = (await session.execute(
+        select(GenerationJob)
+        .where(
+            GenerationJob.variant_set_id == variant_set_id,
+            GenerationJob.status.in_(["queued", "running"]),
+        )
+    )).scalar_one_or_none()
+    if in_flight is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="another generation is in progress for this variant set",
+        )
+
+    if len(vs.variants) <= 2:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="cannot delete: at least 2 variants required",
+        )
+
+    variant_row = next((v for v in vs.variants if v.idx == variant_idx), None)
+    if variant_row is None:
+        raise HTTPException(status_code=404, detail="variant not found")
+
+    deleted_idx = variant_row.idx
+    snapshot = {
+        "content": variant_row.content,
+        "content_html": variant_row.content_html,
+        "answer": variant_row.answer,
+        "judge_results_json": variant_row.judge_results_json,
+    }
+    await session.delete(variant_row)
+    await session.flush()
+
+    others = (await session.execute(
+        select(Variant)
+        .where(Variant.variant_set_id == variant_set_id)
+        .order_by(Variant.idx)
+    )).scalars().all()
+    for other in others:
+        if other.idx > deleted_idx:
+            other.idx -= 1
+
+    vs.n_variants = len(others)
+    await record_modification_event(
+        session,
+        user_id=user.id,
+        event_type="variant_deleted",
+        task_id=vs.task_id,
+        variant_set_id=variant_set_id,
+        variant_id=None,
+        detail={"variant_idx": deleted_idx, "snapshot": snapshot},
+    )
+    await session.commit()
+
+
 @router.post(
     "/{variant_set_id}/variants/{variant_idx}/refine",
     response_model=VariantResponse,

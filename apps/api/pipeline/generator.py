@@ -33,7 +33,10 @@ from apps.api.pipeline.variation_types import (
     format_variation_types_for_prompt,
     normalize_variation_types,
 )
-from apps.api.exports.math_delimiters import normalize_caret_math_delimiters
+from apps.api.exports.math_delimiters import (
+    normalize_answer_math,
+    normalize_caret_math_delimiters,
+)
 from apps.api.pipeline.worksheet_strip import strip_worksheet_boilerplate
 from apps.api.pipeline.schemas import (
     AnalyzerOutput,
@@ -73,7 +76,10 @@ def _strip_variant_bodies(output: GeneratorOutput) -> GeneratorOutput:
                     update={
                         "text": normalize_caret_math_delimiters(
                             strip_worksheet_boilerplate(v.text)
-                        )
+                        ),
+                        "answer": normalize_answer_math(v.answer)
+                        if v.answer
+                        else v.answer,
                     }
                 )
                 for v in output.variants
@@ -281,8 +287,10 @@ def generate_single(
         src = multi.variants[variant_idx % len(multi.variants)]
         return GeneratedVariant(
             idx=variant_idx,
-            text=strip_worksheet_boilerplate(src.text),
-            answer=src.answer,
+            text=normalize_caret_math_delimiters(
+                strip_worksheet_boilerplate(src.text)
+            ),
+            answer=normalize_answer_math(src.answer) if src.answer else src.answer,
             profile=src.profile,
         )
 
@@ -297,8 +305,10 @@ def generate_single(
         v = out.variants[0]
         return GeneratedVariant(
             idx=variant_idx,
-            text=strip_worksheet_boilerplate(v.text),
-            answer=v.answer,
+            text=normalize_caret_math_delimiters(
+                strip_worksheet_boilerplate(v.text)
+            ),
+            answer=normalize_answer_math(v.answer) if v.answer else v.answer,
         )
 
     if backend == "gigachat":
@@ -325,8 +335,10 @@ def generate_single(
         v = out.variants[0]
         return GeneratedVariant(
             idx=variant_idx,
-            text=strip_worksheet_boilerplate(v.text),
-            answer=v.answer,
+            text=normalize_caret_math_delimiters(
+                strip_worksheet_boilerplate(v.text)
+            ),
+            answer=normalize_answer_math(v.answer) if v.answer else v.answer,
         )
 
     raise LLMError(f"unknown LLM_BACKEND: {backend!r}")
