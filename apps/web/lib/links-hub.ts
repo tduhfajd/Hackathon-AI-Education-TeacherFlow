@@ -133,6 +133,19 @@ export function getLinksHubGroups(): LinksHubGroup[] {
           description: "Исходный код, goldset, CI",
           href: L.repo,
         },
+        {
+          id: "dev-handbook",
+          title: "Руководство разработчика",
+          description:
+            "Архитектура, backend, frontend, пайплайн, БД, тесты, деплой",
+          href: L.devHandbook,
+        },
+        {
+          id: "links-hub",
+          title: "Эта страница (/links)",
+          description: "Сводная посадочная для QR в презентации",
+          href: web("/links"),
+        },
       ],
     },
     {
