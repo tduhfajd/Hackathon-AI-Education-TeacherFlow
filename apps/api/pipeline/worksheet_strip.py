@@ -52,6 +52,19 @@ _INSTRUCTION = re.compile(
     re.IGNORECASE,
 )
 
+_ANSWER_SECTION = re.compile(
+    r"^(?:"
+    r"ответы?"
+    r"|ключ(?:\s+к)?"
+    r"|answer\s*keys?"
+    r"|для\s+учителя"
+    r"|teacher\s*key"
+    r")",
+    re.IGNORECASE,
+)
+
+_ORPHAN_NUMBER_MARKER = re.compile(r"^\d+[\.\)]\s*$")
+
 
 def _is_fill_in_line(line: str) -> bool:
     s = line.strip()
@@ -108,6 +121,54 @@ def is_multi_item_worksheet(text: str) -> bool:
     return count_numbered_task_items(text) >= 2
 
 
+def strip_trailing_answer_block(text: str) -> str:
+    """Remove answer keys the model sometimes appends to variant ``text``.
+
+  LLM output should keep answers in ``answer``, but leaked blocks like::
+
+      1) …задание…
+      2) …
+      3) …
+      1)
+      53%
+      2)
+      …
+
+  would otherwise render as a second numbered list or a stray paragraph in PDF.
+    """
+    normalized = text.replace("\r\n", "\n").strip()
+    if not normalized:
+        return ""
+
+    lines = normalized.split("\n")
+
+    for i, line in enumerate(lines):
+        if _ANSWER_SECTION.match(line.strip()):
+            return "\n".join(lines[:i]).strip()
+
+    markers: list[tuple[int, int]] = []
+    for i, line in enumerate(lines):
+        stripped = line.strip()
+        if not stripped or len(_numbered_markers_on_line(stripped)) != 1:
+            continue
+        m = re.match(r"^(\d+)[\.\)]", stripped)
+        if not m:
+            continue
+        num = int(m.group(1))
+        if _NUMBERED.match(stripped):
+            markers.append((i, num))
+        elif _ORPHAN_NUMBER_MARKER.match(stripped) and markers and markers[-1][1] >= 2:
+            return "\n".join(lines[:i]).strip()
+
+    max_seen = 0
+    for line_i, num in markers:
+        if num == 1 and max_seen >= 2:
+            return "\n".join(lines[:line_i]).strip()
+        max_seen = max(max_seen, num)
+
+    return normalized
+
+
 def strip_worksheet_boilerplate(text: str) -> str:
     """Remove leading worksheet metadata; keep numbered tasks and section labels."""
     normalized = text.replace("\r\n", "\n").strip()
@@ -138,6 +199,8 @@ def strip_worksheet_boilerplate(text: str) -> str:
             kept.append(line)
 
     result = "\n".join(kept).strip()
+    if result:
+        result = strip_trailing_answer_block(result)
     return result if result else normalized
 
 
