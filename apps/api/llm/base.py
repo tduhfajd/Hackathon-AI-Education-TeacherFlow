@@ -27,6 +27,22 @@ T = TypeVar("T", bound=BaseModel)
 PROMPTS_DIR = Path(__file__).resolve().parent.parent / "prompts"
 
 
+def load_prompt_content(name: str) -> str:
+    """Load ``apps/api/prompts/{name}.md`` body without YAML frontmatter."""
+    path = PROMPTS_DIR / f"{name}.md"
+    if not path.exists():
+        raise LLMError(
+            f"Prompt template missing at {path}. Live LLM backends require "
+            f"prompt files under apps/api/prompts/."
+        )
+    text = path.read_text(encoding="utf-8")
+    if text.startswith("---\n"):
+        end = text.find("\n---\n", 4)
+        if end != -1:
+            return text[end + 5 :].lstrip()
+    return text
+
+
 class LLMError(RuntimeError):
     """Raised for network, HTTP, OAuth, and schema-validation failures."""
 
