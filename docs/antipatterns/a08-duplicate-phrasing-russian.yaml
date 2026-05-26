@@ -1,0 +1,15 @@
+id: a08-duplicate-phrasing-russian
+subject: russian_language
+reject_reason: duplicate_phrasing
+original_task:
+  text: |
+    Вставьте пропущенные запятые.
+    Добрый день дорогие друзья!
+  expected_answer: "Добрый день, дорогие друзья!"
+bad_variant:
+  text: |
+    Вставьте пропущенные запятые.
+    Добрый день дорогие друзья!
+  expected_answer: "Добрый день, дорогие друзья!"
+why_rejected: "Текст варианта совпадает с эталоном — это копия, а не новое задание."
+expected_judge: semantic

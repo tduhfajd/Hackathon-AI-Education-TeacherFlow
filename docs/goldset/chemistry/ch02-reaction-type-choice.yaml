@@ -1,0 +1,34 @@
+id: ch02-reaction-type-choice
+subject: chemistry
+level: "8"
+source: chemistry-8-textbook
+original_task:
+  text: |
+    К какому типу химических реакций относится реакция:
+    2H₂ + O₂ → 2H₂O ?
+    1) соединение  2) разложение  3) замещение  4) обмен
+  expected_answer: "1"
+  expected_profile:
+    steps: 1
+    operations: ["тип реакции", "уравнение"]
+    bloom_level: apply
+    lexical_complexity: A2
+    answer_form: выбор
+reference_variant:
+  text: |
+    К какому типу химических реакций относится реакция:
+    CaCO₃ → CaO + CO₂ ?
+    1) соединение  2) разложение  3) замещение  4) обмен
+  expected_answer: "2"
+  why_accepted: "Тот же навык: классификация по типу, другое уравнение и ответ."
+rejection_cases:
+  - text: |
+      К какому типу химических реакций относится реакция:
+      2H₂ + O₂ → 2H₂O ?
+      1) соединение  2) разложение  3) замещение  4) обмен
+    expected_reject_reason: duplicate_phrasing
+    note: "Копия эталона."
+  - text: |
+      Составьте уравнение реакции горения метана и укажите валентности всех элементов.
+    expected_reject_reason: step_delta
+    note: "Составление и анализ уравнения — больше шагов."
