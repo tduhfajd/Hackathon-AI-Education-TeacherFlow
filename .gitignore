@@ -43,10 +43,18 @@ htmlcov/
 .planning
 teacherflow-wiki
 .gstack/
-docs/REVIEW-2026-05-21.md
-docs/pipeline-speed-optimization-plan.md
-docs/hackathon-closure-backlog.md
-docs/hackathon-coverage-report.md
 .playwright-mcp
-docs/test-artifacts
-docs/grade-6-sample-tasks.md
+
+# Local-only docs (jury remote `main` keeps a slim set — see README «Документация»)
+CLAUDE.md
+DESIGN.md
+instructions-and-cases/
+recommendation/
+docs/*
+!docs/difficulty-methodology.md
+!docs/research.md
+!docs/Карточка_прототипа.md
+!docs/goldset/
+!docs/goldset/**
+!docs/antipatterns/
+!docs/antipatterns/**

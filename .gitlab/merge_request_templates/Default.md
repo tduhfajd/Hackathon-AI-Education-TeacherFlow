@@ -29,7 +29,7 @@ Before requesting review, walk through this list. Tick what applies; strike thro
 what genuinely does not apply with a one-line reason. AI agents: do not skip this —
 the orchestrator depends on a truthful tick, not a polished MR.
 
-### Methodology & contracts (see `CLAUDE.md`)
+### Methodology & contracts (see `README.md`, `docs/difficulty-methodology.md`)
 
 - [ ] All new LLM calls go through `apps.api.llm.LLMClient.call(schema=...)` — no raw
       `httpx` to GigaChat outside `apps/api/llm/`.
@@ -56,16 +56,16 @@ the orchestrator depends on a truthful tick, not a polished MR.
 
 ### Plan alignment
 
-- [ ] Change matches the day-level goal in `instructions-and-cases/plan.md` §2 OR is a
-      bug fix to already-shipped scope.
-- [ ] Change is NOT on the explicit-cut list (`instructions-and-cases/plan.md` §9).
+- [ ] Change matches the product scope described in `README.md` OR is a bug fix to
+      already-shipped behaviour.
+- [ ] Change does not break the goldset / antipattern CI gate without justification.
 - [ ] If this is scope creep, I have a one-line justification in **What & why** above.
 
 ### Documentation
 
-- [ ] Updated `CLAUDE.md` if I added a new directory or contract.
-- [ ] Updated `README.md` if I changed a `make` target or a required env var.
-- [ ] Updated `docs/` if I changed methodology or testing approach.
+- [ ] Updated `README.md` if I changed deploy, `make` targets, or required env vars.
+- [ ] Updated tracked docs (`docs/difficulty-methodology.md`, `docs/research.md`,
+      `docs/goldset/`, `docs/antipatterns/`) if methodology or testing changed.
 
 ## Risk & rollback
 
