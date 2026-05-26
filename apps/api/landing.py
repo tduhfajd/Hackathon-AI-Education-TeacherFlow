@@ -14,6 +14,7 @@ def render_api_landing_html(settings: Settings) -> str:
     web_url = settings.public_web_url.rstrip("/")
     share_base = settings.public_share_url.rstrip("/").removesuffix("/share")
     help_url = f"{web_url}/help"
+    zakazchik_pipeline_url = f"{web_url}/zakazchik/pipeline"
     env_label = {
         "development": "Development",
         "staging": "Staging",
@@ -23,9 +24,10 @@ def render_api_landing_html(settings: Settings) -> str:
     title = "TeacherFlow API"
     tagline = "ИИ-генератор вариантов учебных заданий для учителей"
     description = (
-        "REST API сервиса TeacherFlow: загрузка эталона, генерация 2–10 вариантов "
-        "с контролем сложности, экспорт PDF/DOCX, назначение класса и публичные "
-        "ссылки для учеников."
+        "REST API: эталон → анализ профиля сложности → генерация 2–10 вариантов "
+        "(шаблон или GigaChat Pro) → проверки и голосование по YAML-политикам → "
+        "экспорт PDF/DOCX, классы и публичные ссылки для учеников. "
+        "Качество фиксируется эталонным набором (goldset) на каждом релизе."
     )
 
     cards = [
@@ -46,6 +48,12 @@ def render_api_landing_html(settings: Settings) -> str:
             "Рабочий стол учителя — задания, варианты, классы",
             web_url,
             "Перейти на сайт",
+        ),
+        (
+            "Цепочка генерации",
+            "Схема пайплайна и роль goldset — для заказчика и жюри",
+            zakazchik_pipeline_url,
+            "О проекте",
         ),
         (
             "Справка",
@@ -69,21 +77,43 @@ def render_api_landing_html(settings: Settings) -> str:
 
     features = [
         (
+            "Цепочка генерации",
+            "Анализатор → генератор (шаблон или GigaChat) → дешёвые проверки → "
+            "3 судьи → голосование YAML → починка брака → сохранение в БД.",
+        ),
+        (
+            "Эталонный набор (goldset)",
+            "Около 50 сцен по каталогу предметов и 9 антипримеров; на PR — "
+            "≥80% успеха на хороших парах и ≥80% отказов на плохих (живая GigaChat).",
+        ),
+        (
             "Контроль сложности",
-            "Профиль из 5 метрик и голосование LLM-судей — вариант не «проще» и не «сложнее» эталона.",
+            "Профиль из 5 метрик и согласование с LLM-судьями — вариант не "
+            "«проще» и не «сложнее» эталона без пометки.",
         ),
         (
             "Экспорт и раздача",
-            "PDF, DOCX, ZIP по вариантам; публичные ссылки на share.teacherflow.ru без ответов.",
+            "PDF, DOCX, ZIP по вариантам; публичные ссылки на share.teacherflow.ru "
+            "без ответов.",
         ),
         (
             "Классы и назначения",
             "Распределение вариантов по ученикам, перемешивание, ключ для учителя.",
         ),
         (
-            "Предметы демо",
-            "Математика 5–9 класс и английский A2–B1; ядро рассчитано на расширение.",
+            "Предметы",
+            "Ядро: математика 5–9 и английский A2–B1; каталог предметов расширяется "
+            "с отдельными политиками и goldset-сценами.",
         ),
+    ]
+
+    pipeline_steps = [
+        ("1", "Анализатор", "профиль сложности, инварианты, предмет"),
+        ("2", "Генератор", "шаблон без LLM или GigaChat Pro → черновик N вариантов"),
+        ("3", "Дешёвые проверки", "ответы, похожесть, явные нарушения"),
+        ("4–5", "Судьи + голосование", "структура, сложность, смысл; пороги YAML"),
+        ("6", "Починка", "только бракованные варианты, до 4 попыток на комплект"),
+        ("✓", "Сохранение", "библиотека, вердикты, экспорт"),
     ]
 
     card_html = "\n".join(
@@ -103,6 +133,17 @@ def render_api_landing_html(settings: Settings) -> str:
         for name, text in features
     )
 
+    pipeline_html = "\n".join(
+        f"""<li class="pipe-step">
+  <span class="pipe-num">{escape(num)}</span>
+  <div>
+    <strong>{escape(title_s)}</strong>
+    <span>{escape(detail)}</span>
+  </div>
+</li>"""
+        for num, title_s, detail in pipeline_steps
+    )
+
     return f"""<!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -114,17 +155,16 @@ def render_api_landing_html(settings: Settings) -> str:
   <link rel="icon" href="{escape(web_url)}/favicon.ico" />
   <style>
     :root {{
-      --bg: #f4f7fc;
-      --bg-accent: #e8eefb;
+      --bg: #f8fafc;
       --surface: #ffffff;
       --text: #0f172a;
       --muted: #64748b;
-      --primary: #4f5fd6;
-      --primary-dark: #3d4bb8;
+      --primary: #3d52d5;
+      --primary-dark: #3347c4;
       --border: #e2e8f0;
-      --shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 12px 40px rgba(79, 95, 214, 0.08);
-      --radius: 14px;
-      --font: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(61, 82, 213, 0.08);
+      --radius: 12px;
+      --font: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
       --mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, monospace;
     }}
     * {{ box-sizing: border-box; margin: 0; padding: 0; }}
@@ -140,8 +180,7 @@ def render_api_landing_html(settings: Settings) -> str:
       inset: 0;
       z-index: -1;
       background:
-        radial-gradient(ellipse 80% 50% at 10% -10%, rgba(79, 95, 214, 0.18), transparent),
-        radial-gradient(ellipse 60% 40% at 90% 0%, rgba(56, 189, 248, 0.12), transparent),
+        radial-gradient(ellipse 80% 50% at 10% -10%, rgba(61, 82, 213, 0.12), transparent),
         var(--bg);
     }}
     .wrap {{
@@ -183,9 +222,9 @@ def render_api_landing_html(settings: Settings) -> str:
       color: var(--muted);
     }}
     .badge--env {{
-      border-color: rgba(79, 95, 214, 0.35);
+      border-color: rgba(61, 82, 213, 0.35);
       color: var(--primary-dark);
-      background: rgba(79, 95, 214, 0.08);
+      background: rgba(61, 82, 213, 0.08);
     }}
     .hero {{
       margin-bottom: 2.5rem;
@@ -204,7 +243,7 @@ def render_api_landing_html(settings: Settings) -> str:
       margin-bottom: 1.25rem;
     }}
     .hero .lead {{
-      max-width: 40rem;
+      max-width: 44rem;
       font-size: 1rem;
       color: #334155;
     }}
@@ -219,16 +258,15 @@ def render_api_landing_html(settings: Settings) -> str:
       align-items: center;
       justify-content: center;
       padding: 0.65rem 1.25rem;
-      border-radius: 10px;
+      border-radius: 8px;
       font-size: 0.9375rem;
       font-weight: 600;
       text-decoration: none;
-      transition: background 0.15s, transform 0.15s, box-shadow 0.15s;
+      transition: background 0.15s, transform 0.15s;
     }}
     .btn-primary {{
       background: var(--primary);
       color: #fff;
-      box-shadow: 0 4px 14px rgba(79, 95, 214, 0.35);
     }}
     .btn-primary:hover {{
       background: var(--primary-dark);
@@ -245,7 +283,7 @@ def render_api_landing_html(settings: Settings) -> str:
     }}
     .grid {{
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
       gap: 1rem;
       margin-bottom: 2.5rem;
     }}
@@ -260,12 +298,11 @@ def render_api_landing_html(settings: Settings) -> str:
       box-shadow: var(--shadow);
       text-decoration: none;
       color: inherit;
-      transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+      transition: border-color 0.15s, transform 0.15s;
     }}
     .card:hover {{
-      border-color: rgba(79, 95, 214, 0.45);
+      border-color: rgba(61, 82, 213, 0.45);
       transform: translateY(-2px);
-      box-shadow: 0 8px 28px rgba(79, 95, 214, 0.12);
     }}
     .card h3 {{
       font-size: 1.05rem;
@@ -291,8 +328,21 @@ def render_api_landing_html(settings: Settings) -> str:
     }}
     .panel h2 {{
       font-size: 1.125rem;
-      margin-bottom: 1rem;
+      margin-bottom: 0.35rem;
     }}
+    .panel-intro {{
+      font-size: 0.875rem;
+      color: var(--muted);
+      margin-bottom: 1.25rem;
+      max-width: 40rem;
+    }}
+    .panel-link {{
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--primary);
+      text-decoration: none;
+    }}
+    .panel-link:hover {{ text-decoration: underline; }}
     .features {{
       list-style: none;
       display: grid;
@@ -311,6 +361,52 @@ def render_api_landing_html(settings: Settings) -> str:
     }}
     .features span {{
       font-size: 0.875rem;
+      color: var(--muted);
+    }}
+    .pipeline {{
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      margin-top: 0.5rem;
+    }}
+    .pipe-step {{
+      display: flex;
+      gap: 0.85rem;
+      align-items: flex-start;
+      padding: 0.65rem 0;
+      border-left: 2px solid var(--border);
+      margin-left: 0.65rem;
+      padding-left: 1.1rem;
+      position: relative;
+    }}
+    .pipe-step:last-child {{
+      border-left-color: transparent;
+    }}
+    .pipe-num {{
+      flex-shrink: 0;
+      width: 1.75rem;
+      height: 1.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      font-weight: 700;
+      border-radius: 8px;
+      background: rgba(61, 82, 213, 0.1);
+      color: var(--primary-dark);
+      margin-left: -1.85rem;
+      position: relative;
+      z-index: 1;
+      border: 2px solid var(--surface);
+    }}
+    .pipe-step strong {{
+      display: block;
+      font-size: 0.9rem;
+      margin-bottom: 0.15rem;
+    }}
+    .pipe-step span {{
+      font-size: 0.8125rem;
       color: var(--muted);
     }}
     .endpoints {{
@@ -368,7 +464,7 @@ def render_api_landing_html(settings: Settings) -> str:
       </div>
       <p class="endpoints">
         <a href="{escape(api_base)}/openapi.json">openapi.json</a>
-        <a href="{escape(share_base)}/share">share.*</a>
+        <a href="{escape(share_base)}">share.teacherflow.ru</a>
         <span>Auth: Bearer JWT</span>
       </p>
     </section>
@@ -376,6 +472,22 @@ def render_api_landing_html(settings: Settings) -> str:
     <div class="grid">
       {card_html}
     </div>
+
+    <section class="panel">
+      <h2>Цепочка генерации</h2>
+      <p class="panel-intro">
+        От эталона до готового комплекта — шесть этапов с гибридом шаблона и GigaChat.
+        Подробная схема и роль goldset — на странице для заказчика.
+      </p>
+      <ol class="pipeline">
+        {pipeline_html}
+      </ol>
+      <p style="margin-top: 1rem">
+        <a class="panel-link" href="{escape(zakazchik_pipeline_url)}">
+          Полная схема и goldset →
+        </a>
+      </p>
+    </section>
 
     <section class="panel">
       <h2>Возможности платформы</h2>

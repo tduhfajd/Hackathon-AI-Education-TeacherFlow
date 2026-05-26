@@ -20,3 +20,6 @@ def test_api_root_returns_html_landing(client: TestClient) -> None:
     assert "/docs" in resp.text
     assert "/healthz" in resp.text
     assert "Контроль сложности" in resp.text
+    assert "goldset" in resp.text
+    assert "Цепочка генерации" in resp.text
+    assert "/zakazchik/pipeline" in resp.text
