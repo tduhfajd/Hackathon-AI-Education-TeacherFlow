@@ -1,19 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { LogoutButton, useAuthGuard } from "@/components/auth/use-auth-guard";
+import { useAuthGuard } from "@/components/auth/use-auth-guard";
 import { AppPage, AppPageContainer } from "@/components/layout/app-page";
-import {
-  AppShellHeader,
-  HelpNavLinkButton,
-  NavLinkButton,
-} from "@/components/layout/app-shell-header";
+import { AppShellHeader } from "@/components/layout/app-shell-header";
+import { AppShellNav } from "@/components/layout/app-shell-nav";
 import { TaskCreateForm } from "@/components/tasks/task-create-form";
 import { TaskList } from "@/components/tasks/task-list";
 import { ProductIcon } from "@/components/icons/product-icon";
 import { Button } from "@/components/ui/button";
 import { ApiError, tasks as tasksApi, type Task } from "@/lib/api-client";
-import { BeginnerModeToggle } from "@/components/beginner-mode/beginner-mode-toggle";
 import { BeginnerHint } from "@/components/beginner-mode/beginner-hint";
 import { useSubjectCatalog } from "@/lib/use-subject-catalog";
 
@@ -36,12 +32,7 @@ export default function DashboardPage() {
           title="Рабочий стол"
           subtitle={state.user.email}
         >
-          <BeginnerModeToggle compact />
-          <HelpNavLinkButton />
-          <NavLinkButton href="/classes" label="Классы" icon="users" />
-          <NavLinkButton href="/library" label="Библиотека" icon="library" />
-          <NavLinkButton href="/stats" label="Статистика" icon="sigma" />
-          <LogoutButton />
+          <AppShellNav />
         </AppShellHeader>
 
         <DashboardBody />

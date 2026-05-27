@@ -3,13 +3,10 @@
 import * as React from "react";
 import Link from "next/link";
 
-import { LogoutButton, useAuthGuard } from "@/components/auth/use-auth-guard";
+import { useAuthGuard } from "@/components/auth/use-auth-guard";
 import { AppPage, AppPageContainer } from "@/components/layout/app-page";
-import {
-  AppShellHeader,
-  HelpNavLinkButton,
-  NavLinkButton,
-} from "@/components/layout/app-shell-header";
+import { AppShellHeader } from "@/components/layout/app-shell-header";
+import { AppShellNav } from "@/components/layout/app-shell-nav";
 import { DeleteTaskButton } from "@/components/tasks/delete-task-button";
 import { EditableTaskTitle } from "@/components/tasks/editable-task-title";
 import { Input } from "@/components/ui/input";
@@ -17,7 +14,6 @@ import { Select } from "@/components/ui/select";
 import { ApiError, library as libraryApi, type Task } from "@/lib/api-client";
 import { resolveSubjectLabel } from "@/lib/subject-catalog-ui";
 import { BeginnerHint } from "@/components/beginner-mode/beginner-hint";
-import { BeginnerModeToggle } from "@/components/beginner-mode/beginner-mode-toggle";
 import { useSubjectCatalog } from "@/lib/use-subject-catalog";
 
 export default function LibraryPage() {
@@ -39,15 +35,7 @@ export default function LibraryPage() {
           title="Библиотека"
           subtitle="Поиск · предмет · тема · закреплённые сверху"
         >
-          <BeginnerModeToggle compact />
-          <HelpNavLinkButton />
-          <NavLinkButton
-            href="/dashboard"
-            label="Рабочий стол"
-            icon="clipboard-list"
-          />
-          <NavLinkButton href="/classes" label="Классы" icon="users" />
-          <LogoutButton />
+          <AppShellNav />
         </AppShellHeader>
 
         <LibraryBody />
