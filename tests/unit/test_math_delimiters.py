@@ -91,3 +91,24 @@ def test_wrap_bare_latex_expressions_skips_already_wrapped() -> None:
     out = wrap_bare_latex_expressions(raw)
     assert out.count("$") == 4
     assert "$\\frac{2}{3}$" in out
+
+
+@pytest.mark.fast
+def test_normalize_does_not_nest_dollars_inside_ocr_equation() -> None:
+    """OCR often wraps a full proportion in one $…$; inner \\frac must not get extra $."""
+    raw = (
+        "1) Решите уравнение: $a : 1\\frac{5}{8} = 2\\frac{7}{9} : 1\\frac{29}{36}$."
+    )
+    out = normalize_caret_math_delimiters(raw)
+    assert out.count("$") == 2
+    assert "$\\frac{5}{8}$" not in out
+    assert "1\\frac{5}{8}" in out
+
+
+@pytest.mark.fast
+def test_normalize_repairs_form_feed_inside_dollar_wrapped_equation() -> None:
+    broken = "1) $a : 1\x0crac{5}{8} = 2\x0crac{7}{9} : 1\x0crac{29}{36}$."
+    out = normalize_caret_math_delimiters(broken)
+    assert "\x0c" not in out
+    assert "1\\frac{5}{8}" in out
+    assert out.count("$") == 2
