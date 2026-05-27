@@ -54,9 +54,10 @@ export function NavLinkButton({
   return (
     <Link href={href} aria-current={active ? "page" : undefined}>
       <Button
-        variant={active ? "secondary" : "ghost"}
+        variant={active ? "outline" : "ghost"}
         size="sm"
         className="gap-2"
+        aria-pressed={active}
       >
         {icon ? <ProductIcon name={icon} size="sm" /> : null}
         {label}
