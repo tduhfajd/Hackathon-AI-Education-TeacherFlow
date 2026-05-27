@@ -4,6 +4,7 @@ import * as React from "react";
 
 import ReactDiffViewer, { DiffMethod } from "react-diff-viewer-continued";
 
+import { BeginnerHint } from "@/components/beginner-mode/beginner-hint";
 import { ProductIcon } from "@/components/icons/product-icon";
 import { HtmlContentView } from "@/components/tasks/html-content-view";
 import { JudgeBadges } from "@/components/variants/judge-badges";
@@ -20,12 +21,14 @@ interface Props {
   /** Teacher's reference worksheet — left side of the diff. */
   referenceText: string;
   referenceTextHtml?: string | null;
+  fastMode?: boolean;
 }
 
 export function VariantDiffView({
   variantSet,
   referenceText,
   referenceTextHtml,
+  fastMode = false,
 }: Props) {
   const [mode, setMode] = React.useState<"parallel" | "detail">("parallel");
   const [compareIdx, setCompareIdx] = React.useState(0);
@@ -71,6 +74,7 @@ export function VariantDiffView({
           variantSet={variantSet}
           referenceText={referenceText}
           referenceTextHtml={referenceTextHtml}
+          fastMode={fastMode}
         />
       ) : (
         <DetailedDiff
@@ -78,6 +82,7 @@ export function VariantDiffView({
           referenceText={referenceText}
           compareIdx={compareIdx}
           onCompareIdxChange={setCompareIdx}
+          fastMode={fastMode}
         />
       )}
     </div>
@@ -88,6 +93,7 @@ function ParallelOverview({
   variantSet,
   referenceText,
   referenceTextHtml,
+  fastMode = false,
 }: Props) {
   const referenceHtml = referenceBodyDisplayHtml(
     referenceText,
@@ -96,10 +102,12 @@ function ParallelOverview({
 
   return (
     <div className="space-y-3">
-      <p className="text-xs text-muted-foreground">
-        На экране сразу видны эталон и все варианты. Метка показывает, сколько
-        строк отличается от эталона.
-      </p>
+      <BeginnerHint hintId="parallel-overview">
+        <p className="text-xs text-muted-foreground">
+          На экране сразу видны эталон и все варианты. Метка показывает, сколько
+          строк отличается от эталона.
+        </p>
+      </BeginnerHint>
       <div className="grid gap-3 lg:grid-cols-[1.1fr,2fr]">
         <section className="rounded-lg border bg-card p-3">
           <p className="mb-2 text-xs font-medium text-muted-foreground">Эталон</p>
@@ -116,14 +124,19 @@ function ParallelOverview({
                   <p className="text-xs font-medium text-muted-foreground">
                     Вариант #{variant.idx + 1}
                   </p>
-                  <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px]">
-                    {changedLines} изм.
-                  </span>
+                  <BeginnerHint hintId="diff-changed-lines" layout="inline">
+                    <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px]">
+                      {changedLines} изм.
+                    </span>
+                  </BeginnerHint>
                 </div>
                 {variant.judge_results_json ? (
-                  <div className="mb-2">
-                    <JudgeBadges judges={variant.judge_results_json} />
-                  </div>
+                  <BeginnerHint hintId="variant-badges" className="mb-2 block">
+                    <JudgeBadges
+                      judges={variant.judge_results_json}
+                      fastMode={fastMode}
+                    />
+                  </BeginnerHint>
                 ) : null}
                 <div className="max-h-72 overflow-auto text-xs">
                   <HtmlContentView
@@ -147,11 +160,13 @@ function DetailedDiff({
   referenceText,
   compareIdx,
   onCompareIdxChange,
+  fastMode = false,
 }: {
   variantSet: VariantSet;
   referenceText: string;
   compareIdx: number;
   onCompareIdxChange: (idx: number) => void;
+  fastMode?: boolean;
 }) {
   const compare = variantSet.variants[compareIdx];
 
@@ -206,9 +221,11 @@ function DetailedDiff({
             )}
           </div>
         )}
-        {compare.judge_results_json && (
-          <JudgeBadges judges={compare.judge_results_json} />
-        )}
+        {compare.judge_results_json ? (
+          <BeginnerHint hintId="variant-badges">
+            <JudgeBadges judges={compare.judge_results_json} fastMode={fastMode} />
+          </BeginnerHint>
+        ) : null}
       </div>
 
       <p className="text-xs text-muted-foreground">
