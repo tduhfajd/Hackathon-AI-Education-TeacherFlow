@@ -207,13 +207,17 @@ def strip_worksheet_boilerplate(text: str) -> str:
 
 
 def variant_body_html(text: str, content_html: str | None = None) -> str:
-    """Display/export HTML: strip worksheet headers, then format plain text."""
+    """HTML for public share and other read-only web views."""
     from apps.api.exports.html_sanitize import html_to_plain_text, sanitize_html
     from apps.api.exports.text_format import format_plain_text_to_html
 
     plain = html_to_plain_text(content_html) if content_html else text
     stripped = strip_worksheet_boilerplate(plain)
-    return sanitize_html(format_plain_text_to_html(stripped))
+    # No <ol> markers — only <strong>1)</strong> labels. Tailwind Typography
+    # would otherwise show browser list numbers on top (double numbering).
+    return sanitize_html(
+        format_plain_text_to_html(stripped, render_task_list=False)
+    )
 
 
 def variant_body_html_for_export(text: str, content_html: str | None = None) -> str:
