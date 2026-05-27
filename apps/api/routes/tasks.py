@@ -24,6 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.auth.dependencies import get_current_user
+from apps.api.db.events import record_modification_event
 from apps.api.db.models import ModificationEvent, Task, User
 from apps.api.db.session import get_session
 from apps.api.exports.html_sanitize import html_to_plain_text, sanitize_html
@@ -236,13 +237,22 @@ async def patch_task(
     task = await load_owned_task(session, task_id, user.id)
     if body.title is not None:
         task.title = body.title
+    before_snapshot: dict[str, str | None] | None = None
     text_changed = False
     if body.original_text_html is not None:
+        before_snapshot = {
+            "original_text": task.original_text,
+            "original_text_html": task.original_text_html,
+        }
         clean = sanitize_html(body.original_text_html)
         task.original_text_html = clean
         task.original_text = html_to_plain_text(clean)
         text_changed = True
     elif body.original_text is not None:
+        before_snapshot = {
+            "original_text": task.original_text,
+            "original_text_html": task.original_text_html,
+        }
         task.original_text = body.original_text
         task.original_text_html = None
         text_changed = True
@@ -268,6 +278,65 @@ async def patch_task(
             ),
             event_type="task_reference_edit",
         )
+        if before_snapshot is not None and (
+            before_snapshot["original_text"] != task.original_text
+            or before_snapshot.get("original_text_html") != task.original_text_html
+        ):
+            await record_modification_event(
+                session,
+                user_id=user.id,
+                event_type="task_edited",
+                task_id=task.id,
+                detail={"before": before_snapshot},
+            )
+    await session.commit()
+    await session.refresh(task)
+    return TaskResponse.from_task(task)
+
+
+class RollbackTaskRequest(BaseModel):
+    event_id: int
+
+
+@router.post("/{task_id}/rollback", response_model=TaskResponse)
+async def rollback_task(
+    task_id: int,
+    body: RollbackTaskRequest,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> TaskResponse:
+    """Restore reference text from a prior ``task_edited`` event snapshot."""
+    task = await load_owned_task(session, task_id, user.id)
+
+    event = await session.get(ModificationEvent, body.event_id)
+    if (
+        event is None
+        or event.user_id != user.id
+        or event.task_id != task_id
+        or event.event_type != "task_edited"
+    ):
+        raise HTTPException(status_code=404, detail="rollback event not found")
+
+    detail = event.detail_json or {}
+    before = detail.get("before")
+    if not isinstance(before, dict):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="event has no restorable snapshot",
+        )
+
+    task.original_text = str(before.get("original_text", task.original_text))
+    html_val = before.get("original_text_html")
+    task.original_text_html = str(html_val) if html_val is not None else None
+    task.analyzed_json = None
+
+    await record_modification_event(
+        session,
+        user_id=user.id,
+        event_type="task_edited",
+        task_id=task.id,
+        detail={"rollback_from_event_id": body.event_id},
+    )
     await session.commit()
     await session.refresh(task)
     return TaskResponse.from_task(task)
