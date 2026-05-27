@@ -20,32 +20,37 @@ export function BeginnerModeToggle({
 }: BeginnerModeToggleProps) {
   const { enabled, setEnabled, hydrated } = useBeginnerMode();
 
-  if (!hydrated) {
-    return null;
-  }
-
   if (navbar) {
     const navbarControl = (
       <label
         className={cn(
-          "flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted/50",
+          "flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/50",
+          !hydrated && "opacity-70",
           className
         )}
       >
         <input
           type="checkbox"
           className="size-3.5 shrink-0 accent-primary"
-          checked={enabled}
+          checked={hydrated ? enabled : false}
+          disabled={!hydrated}
           onChange={(e) => setEnabled(e.target.checked)}
         />
-        <span className="whitespace-nowrap">Новичок</span>
+        <span className="whitespace-nowrap">Режим новичка</span>
       </label>
     );
+    if (!hydrated) {
+      return navbarControl;
+    }
     return (
       <BeginnerHint hintId="mode-toggle" layout="inline">
         {navbarControl}
       </BeginnerHint>
     );
+  }
+
+  if (!hydrated) {
+    return null;
   }
 
   const control = (
