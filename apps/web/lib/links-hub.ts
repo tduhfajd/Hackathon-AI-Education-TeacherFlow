@@ -74,6 +74,12 @@ export function getLinksHubGroups(): LinksHubGroup[] {
           href: web("/zakazchik"),
         },
         {
+          id: "jury-faq",
+          title: "FAQ для жюри",
+          description: "Шпаргалка Q&A на защиту — поиск по вопросам",
+          href: web("/jury-faq.html"),
+        },
+        {
           id: "help",
           title: "Справка для учителя",
           description: "Пошаговые инструкции с примерами экранов",
