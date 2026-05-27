@@ -544,6 +544,22 @@
 </details>
 
 <details>
+<summary>Где живут промпты и политики?</summary>
+<div class="a">
+<p class="tldr">Промпты — в <code>apps/api/prompts/*.md</code>, политики сложности — в <code>apps/api/policies/*.yaml</code>.</p>
+<p class="extra">И промпты, и политики версионируются: при изменениях обновляем версии, а в <code>variant_sets</code> сохраняется, чем именно был сгенерирован набор (для отладки и воспроизводимости).</p>
+</div>
+</details>
+
+<details>
+<summary>Как версионирование промптов и политик видно в продукте?</summary>
+<div class="a">
+<p class="tldr">В каждом наборе вариантов сохраняются версии промптов и policy-версия — можно понять, «какой конфигурацией» получен результат.</p>
+<p class="extra">Технически: <code>variant_sets.prompt_versions_json</code> + <code>policy_name/policy_version</code>. Это помогает разбирать регрессии после изменений и связывать поведение с конкретным MR.</p>
+</div>
+</details>
+
+<details>
 <summary>Как устроен пайплайн?</summary>
 <div class="a">
 <p class="tldr"><strong>Analyzer</strong> → <strong>Generator</strong> → профиль/политики → <strong>Judges</strong> → <strong>Voting</strong> → <strong>Repair</strong> (при fail).</p>
