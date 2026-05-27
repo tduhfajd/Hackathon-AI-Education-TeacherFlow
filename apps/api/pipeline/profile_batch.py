@@ -12,7 +12,6 @@ from apps.api.llm.recorded_client import RecordedLLMClient
 from apps.api.pipeline.schemas import (
     AnalyzerOutput,
     GeneratedVariant,
-    GeneratorOutput,
     ProfileBatchLiteOutput,
     VariantProfileSnapshot,
 )

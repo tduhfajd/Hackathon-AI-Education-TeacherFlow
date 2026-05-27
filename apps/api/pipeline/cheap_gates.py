@@ -8,7 +8,6 @@ from dataclasses import dataclass
 
 from apps.api.pipeline.schemas import (
     AnalyzerOutput,
-    GeneratedVariant,
     GeneratorOutput,
     StructuralJudgeOutput,
 )

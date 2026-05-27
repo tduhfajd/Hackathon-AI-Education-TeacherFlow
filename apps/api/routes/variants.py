@@ -36,7 +36,6 @@ from apps.api.pipeline.generation_params import (
     normalize_number_range,
 )
 from apps.api.pipeline.variation_types import (
-    DEFAULT_VARIATION_TYPES,
     VALID_VARIATION_TYPES,
     VariationType,
     normalize_variation_types,

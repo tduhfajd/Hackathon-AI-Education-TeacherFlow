@@ -22,7 +22,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.auth.dependencies import get_current_user
 from apps.api.db.models import GenerationJob, User, VariantSet
 from apps.api.db.session import _async_session_factory, get_session
-from apps.api.pipeline.progress import step_label
 from apps.api.routes.tasks import load_owned_task
 
 router = APIRouter(prefix="/generation_jobs", tags=["jobs"])

@@ -22,7 +22,6 @@ from apps.api.llm.base import LLMError
 from apps.api.policies.loader import (
     PolicyDocument,
     load_policy_document,
-    resolve_policy_for_subject,
     resolve_policy_stem,
     strict_axes_for_policy,
 )

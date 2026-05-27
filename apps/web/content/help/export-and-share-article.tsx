@@ -39,7 +39,8 @@ export function HelpExportAndShareArticle() {
         <p className="mt-2 text-muted-foreground">
           На карточке варианта — «Поделиться». Ссылка открывается без входа;
           <strong className="text-foreground"> ответа ученик не видит</strong>.
-          Удобно для домашки или чата с классом.
+          Удобно для домашки или чата с классом. В URL есть уникальный `slug` —
+          это идентификатор раздачи (session ID этой публичной ссылки).
         </p>
       </section>
 

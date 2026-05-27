@@ -85,7 +85,7 @@ async def test_library_pin_orders_pinned_first(client: AsyncClient) -> None:
     token = await _signup(client, "pin@example.com")
     headers = await _auth(token)
 
-    r1 = await client.post(
+    await client.post(
         "/tasks",
         headers=headers,
         json={"title": "A", "subject": "math", "original_text": "a"},
