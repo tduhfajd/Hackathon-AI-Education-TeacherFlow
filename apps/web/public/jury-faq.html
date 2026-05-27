@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#3D52D5">
+<title>TeacherFlow · FAQ для жюри</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --accent: #3D52D5;
+    --accent-hover: #3347C4;
+    --accent-soft: #EEF0FF;
+    --bg: #F8FAFC;
+    --card: #ffffff;
+    --text: #0F172A;
+    --muted: #64748B;
+    --border: #E2E8F0;
+    --code-bg: #F1F5F9;
+    --tldr-bg: #EEF0FF;
+    --tldr-border: #3D52D5;
+    --pass: #15803D;
+    --warn: #B45309;
+    --shadow: 0 1px 2px rgba(15,23,42,.05), 0 2px 8px rgba(15,23,42,.04);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    font-size: 17px;
+    line-height: 1.5;
+    color: var(--text);
+    background: var(--bg);
+    padding: 0 0 96px;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: rgba(248,250,252,.92);
+    backdrop-filter: saturate(1.5) blur(12px);
+    -webkit-backdrop-filter: saturate(1.5) blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: env(safe-area-inset-top) 0 10px;
+  }
+  .wrap {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 0 16px;
+  }
+  h1 {
+    font-size: 22px;
+    margin: 14px 0 4px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  h1 .accent { color: var(--accent); }
+  .sub {
+    margin: 0 0 12px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .sub a { color: var(--accent); text-decoration: none; }
+  .sub a:hover { text-decoration: underline; }
+  input[type="search"] {
+    width: 100%;
+    font-size: 17px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--text);
+    font-family: inherit;
+    -webkit-appearance: none;
+    appearance: none;
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  input[type="search"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  .chips {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    margin: 10px -16px 0;
+    padding: 0 16px 4px;
+    scrollbar-width: none;
+  }
+  .chips::-webkit-scrollbar { display: none; }
+  .chips a {
+    flex-shrink: 0;
+    font-size: 14px;
+    padding: 7px 12px;
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background .15s, border-color .15s;
+  }
+  .chips a:active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+  main { padding-top: 14px; }
+  section {
+    margin: 20px 0;
+    scroll-margin-top: 180px;
+  }
+  section h2 {
+    font-size: 15px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    margin: 0 0 10px;
+    padding: 0 4px;
+  }
+  details {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin: 8px 0;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+  details[open] { border-color: #CBD5E1; }
+  summary {
+    list-style: none;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.35;
+    padding: 14px 16px 14px 42px;
+    cursor: pointer;
+    position: relative;
+    min-height: 52px;
+    display: flex;
+    align-items: center;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::before {
+    content: '';
+    position: absolute;
+    left: 16px;
+    top: 50%;
+    width: 14px;
+    height: 14px;
+    margin-top: -7px;
+    border-right: 2px solid var(--accent);
+    border-bottom: 2px solid var(--accent);
+    transform: rotate(-45deg);
+    transition: transform .2s ease;
+  }
+  details[open] summary::before {
+    transform: rotate(45deg);
+    margin-top: -11px;
+  }
+  summary:active { background: rgba(61,82,213,.04); }
+  .a { padding: 2px 16px 16px; }
+  .tldr {
+    background: var(--tldr-bg);
+    border-left: 4px solid var(--tldr-border);
+    padding: 12px 14px;
+    margin: 0 0 10px;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.45;
+    border-radius: 6px;
+  }
+  .tldr strong { font-weight: 700; }
+  .extra {
+    font-size: 15px;
+    color: #334155;
+    line-height: 1.5;
+    margin: 0;
+  }
+  .extra + .extra { margin-top: 6px; }
+  .links {
+    font-size: 14px;
+    margin-top: 8px;
+  }
+  .links a { color: var(--accent); }
+  code {
+    background: var(--code-bg);
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-family: ui-monospace, "SF Mono", Menlo, Monaco, monospace;
+    font-size: 14px;
+    color: #4338CA;
+  }
+  .empty {
+    text-align: center;
+    color: var(--muted);
+    padding: 40px 20px;
+    font-size: 15px;
+  }
+  .hint {
+    text-align: center;
+    color: var(--muted);
+    font-size: 12px;
+    padding: 20px 16px;
+    line-height: 1.5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0F172A;
+      --card: #1E293B;
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --border: #334155;
+      --code-bg: #334155;
+      --tldr-bg: #1E2A5E;
+      --accent-soft: #1E2A5E;
+    }
+    header { background: rgba(15,23,42,.92); }
+    code { color: #A5B4FC; }
+    .extra { color: #CBD5E1; }
+    details[open] { border-color: #475569; }
+    input[type="search"] { background: var(--card); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1><span class="accent">Teacher</span>Flow · FAQ для жюри</h1>
+    <p class="sub">
+      Кейс 4 · «ИИ для образования» (СберОбразование × Школа 21).
+      Тап по вопросу — короткий ответ. Поиск по всему тексту.
+      <a href="https://teacherflow.ru/links">teacherflow.ru/links</a>
+    </p>
+    <input type="search" id="q" placeholder="Поиск: «goldset», «судьи», «OCR», «GigaChat»…" autocomplete="off">
+    <nav class="chips" id="chips">
+      <a href="#core">Кейс 4</a>
+      <a href="#quality">Качество</a>
+      <a href="#research">Исследование</a>
+      <a href="#ux">UX / демо</a>
+      <a href="#tech">Техника</a>
+      <a href="#none">Чего нет</a>
+      <a href="#deploy">Деплой</a>
+      <a href="#tricky">Каверзные</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<section id="core">
+<h2>Кейс 4 — обязательный функционал</h2>
+
+<details>
+<summary>Что делает сервис одной фразой?</summary>
+<div class="a">
+<p class="tldr">Учитель загружает <strong>эталон</strong> → система генерирует <strong>2–10 вариантов</strong> той же сложности → учитель проверяет, правит, выгружает раздатку.</p>
+<p class="extra">TeacherFlow — веб-сервис для школьных учителей: мультипликация заданий с контролем методики, а не «ещё один чат с GPT».</p>
+</div>
+</details>
+
+<details>
+<summary>Покажите полный сценарий от загрузки до PDF</summary>
+<div class="a">
+<p class="tldr">Эталон (текст / PDF / DOCX / фото) → анализ → параметры (N, типы вариации) → генерация → карточки вариантов → экспорт PDF/DOCX/ZIP.</p>
+<p class="extra">Прогресс — асинхронная job + polling/SSE. Учитель не ждёт в одном HTTP-запросе. Демо: <a href="https://teacherflow.ru">teacherflow.ru</a>, материалы: <a href="https://teacherflow.ru/zakazchik">/zakazchik</a>.</p>
+</div>
+</details>
+
+<details>
+<summary>Какие способы ввода эталона поддержаны?</summary>
+<div class="a">
+<p class="tldr"><strong>Текст</strong>, <strong>PDF</strong>, <strong>DOCX</strong>, <strong>изображение с OCR</strong>, повтор из <strong>библиотеки</strong> заданий.</p>
+<p class="extra">OCR — vision-вызов GigaChat по промпту <code>ocr.md</code> (дроби, степени, разбиение на пункты). После распознавания — нормализация переносов строк.</p>
+</div>
+</details>
+
+<details>
+<summary>Сколько вариантов можно сгенерировать?</summary>
+<div class="a">
+<p class="tldr">От <strong>2 до 10</strong> за один запуск — по требованию кейса.</p>
+<p class="extra">Каждый вариант проходит тот же контур проверки; при провале — repair/retry в рамках бюджета (до 4 попыток на весь <code>variant_set</code>, не на каждый вариант отдельно).</p>
+</div>
+</details>
+
+<details>
+<summary>Какие типы вариации реализованы?</summary>
+<div class="a">
+<p class="tldr">Числа, порядок условий, синонимы, контекст (с сохранением логики), имена/единицы — через анализатор + генератор.</p>
+<p class="extra">Учитель может зафиксировать части условия. Пресеты в UI упрощают выбор («стандартная вариация чисел» и т.п.). Детали — <code>docs/research.md</code>, §2.</p>
+</div>
+</details>
+
+<details>
+<summary>Есть ли параллельное сравнение вариантов?</summary>
+<div class="a">
+<p class="tldr">Да — <strong>сетка карточек</strong> с diff-подсветкой относительно эталона и вердиктами качества.</p>
+<p class="extra">Можно открыть вариант, отредактировать вручную, перегенерировать один вариант, не трогая остальные.</p>
+</div>
+</details>
+
+<details>
+<summary>Экспорт — что именно выдаётся?</summary>
+<div class="a">
+<p class="tldr"><strong>PDF</strong>, <strong>DOCX</strong>, <strong>ZIP</strong>; маркировка «Вариант 1…N»; ответы для учителя — отдельно от ученической раздатки.</p>
+<p class="extra">В PDF/DOCX дроби для печати упрощаются (<code>a/b</code>), чтобы WeasyPrint не ломал вёрстку. Нумерация пунктов — без двойных «1. 1.».</p>
+</div>
+</details>
+
+<details>
+<summary>Библиотека заданий — это что?</summary>
+<div class="a">
+<p class="tldr">Личное хранилище эталонов и прошлых <code>variant_set</code> с поиском и повторным запуском генерации.</p>
+<p class="extra">Не публичный каталог чужих заданий — только данные учителя после регистрации.</p>
+</div>
+</details>
+
+<details>
+<summary>Классы и назначение вариантов ученикам?</summary>
+<div class="a">
+<p class="tldr">Да — сущности <strong>класс</strong>, <strong>ученики</strong>, назначение «вариант №» каждому.</p>
+<p class="extra">Дополнение к кейсу: помогает на уроке раздать разные листы без ручной таблицы. Не полноценная LMS.</p>
+</div>
+</details>
+
+<details>
+<summary>Публичные ссылки для учеников — без ответов?</summary>
+<div class="a">
+<p class="tldr">Да — <code>/share/[slug]</code> на <strong>share.teacherflow.ru</strong>: только условие, без эталона и без ключей.</p>
+<p class="extra">Отдельный хост для раздачи; учитель копирует ссылку из UI. Это не «второй продукт», а read-only представление варианта.</p>
+</div>
+</details>
+
+</section>
+
+<section id="quality">
+<h2>Методика и качество (приоритет кейса)</h2>
+
+<details>
+<summary>Как вы доказываете «одинаковую сложность»?</summary>
+<div class="a">
+<p class="tldr"><strong>5-осевой профиль сложности</strong> + YAML-пороги + (в полном режиме) <strong>3 LLM-судьи</strong> с голосованием.</p>
+<p class="extra">Не IRT по реальным ответам учеников — честно заявляем: <strong>относительная</strong> сопоставимость с эталоном. Подробно: <code>docs/difficulty-methodology.md</code>.</p>
+</div>
+</details>
+
+<details>
+<summary>Какие 5 осей в профиле сложности?</summary>
+<div class="a">
+<p class="tldr"><code>steps</code>, <code>operations</code>, <code>bloom_level</code>, <code>lexical_complexity</code>, <code>answer_form</code>.</p>
+<p class="extra">Для математики — расширение (диапазон чисел, уникальность решения). Для английского — CEFR, grammar targets. Пороги в <code>apps/api/policies/</code>, версионируются.</p>
+</div>
+</details>
+
+<details>
+<summary>Кто такие три судьи?</summary>
+<div class="a">
+<p class="tldr"><strong>StructuralJudge</strong> (инварианты), <strong>DifficultyJudge</strong> (когнитивная нагрузка), <strong>AnswerUniquenessJudge</strong> (ответы не совпали).</p>
+<p class="extra">Голосование: 2 из 3 → pass; иначе repair или reject. Модель судей — GigaChat-2 Lite (дешевле и быстрее Pro).</p>
+</div>
+</details>
+
+<details>
+<summary>Быстрый и полный режим — в чём разница?</summary>
+<div class="a">
+<p class="tldr"><strong>Быстрый</strong> — для демо: меньше судей, быстрее wall-clock. <strong>Полный</strong> — три судьи + голосование, как в методологии.</p>
+<p class="extra">На скринкасте для жюри лучше показывать полный режим на 2–3 вариантах; для массовой генерации учитель может выбрать быстрый.</p>
+</div>
+</details>
+
+<details>
+<summary>Что такое goldset и зачем он в CI?</summary>
+<div class="a">
+<p class="tldr"><strong>Эталонный набор</strong> пар «задание → хороший вариант»; CI на живом GigaChat: pass-rate <strong>≥80%</strong> — иначе PR не мержится.</p>
+<p class="extra">Ядро — 15 ручных пар (10 math 5–6 + 5 english A2). Расширение каталога — до <strong>47 фикстур / 26 предметов</strong> в blocking matrix. См. <code>docs/goldset/</code>.</p>
+</div>
+</details>
+
+<details>
+<summary>Antipatterns — что это?</summary>
+<div class="a">
+<p class="tldr"><strong>9 заведомо плохих</strong> вариантов; CI требует reject-rate <strong>≥80%</strong>.</p>
+<p class="extra">Примеры: сдвиг Bloom, скачок лексики, коллизия ответов, дубликат формулировок. <code>docs/antipatterns/</code>.</p>
+</div>
+</details>
+
+<details>
+<summary>Учитель всё равно может выпустить плохой вариант?</summary>
+<div class="a">
+<p class="tldr">Да — <strong>финальное решение за учителем</strong>. Система предупреждает (warn/fail), не блокирует экспорт жёстко.</p>
+<p class="extra">Продуктовая позиция: ИИ — ассистент, не замена педагога. Журнал правок и вердикты сохраняются для разбора.</p>
+</div>
+</details>
+
+<details>
+<summary>Как проверяете, что вариант не копирует эталон?</summary>
+<div class="a">
+<p class="tldr">Генератор + судьи + политики на <strong>уникальность ответа</strong> и лексическое расстояние.</p>
+<p class="extra">Antipattern <code>a01-answer-collision</code> и дубликаты формулировок — отдельные кейсы в bench.</p>
+</div>
+</details>
+
+<details>
+<summary>Математика «на уровне 7–9» в демо — это обман?</summary>
+<div class="a">
+<p class="tldr">MVP <strong>откалиброван</strong> на math 5–6 и english A2; старшие классы — через каталог предметов с флагами rollout.</p>
+<p class="extra">В проде <code>SUBJECTS_REPORT_ONLY_GOLDSET</code> может ограничивать UI. Честно: без goldset на предмет — «best effort», не гарантия CI.</p>
+</div>
+</details>
+
+</section>
+
+<section id="research">
+<h2>Исследование и продукт</h2>
+
+<details>
+<summary>Где отчёт по продуктовому исследованию?</summary>
+<div class="a">
+<p class="tldr"><code>docs/research.md</code> — desk research: AIG, parallel forms, Bloom, CLT, барьеры учителей.</p>
+<p class="extra">Ограничение: без живых интервью (соло-участник). После MVP — 5+ интервью для калибровки порогов. Ссылка на диске и в <a href="https://teacherflow.ru/links">/links</a>.</p>
+</div>
+</details>
+
+<details>
+<summary>Сколько времени экономите учителю?</summary>
+<div class="a">
+<p class="tldr">Гипотеза: с <strong>30–60 мин</strong> ручной работы до <strong>нескольких минут</strong> (генерация + просмотр).</p>
+<p class="extra">Цифра из PDD, не подтверждена полевым A/B — готовы уточнить на пилоте в школе (roadmap).</p>
+</div>
+</details>
+
+<details>
+<summary>Почему не ChatGPT / Copilot «в лоб»?</summary>
+<div class="a">
+<p class="tldr">Нужен <strong>контур</strong>: анализ структуры, инварианты, метрики, судьи, регрессионный gate, экспорт, библиотека, классы.</p>
+<p class="extra">Сырой промпт «сделай 5 вариантов» не даёт воспроизводимости и не проходит ваш критерий методического качества.</p>
+</div>
+</details>
+
+<details>
+<summary>Карточка прототипа — где?</summary>
+<div class="a">
+<p class="tldr">PDF на <a href="https://disk.yandex.ru/d/9jmZrsxHyS-Evw">Яндекс Диске</a> + веб-страница <a href="https://teacherflow.ru/zakazchik/mat-prototype">/zakazchik/mat-prototype</a>.</p>
+<p class="extra">В репозитории: <code>docs/Карточка_прототипа.md</code>.</p>
+</div>
+</details>
+
+<details>
+<summary>Кто в команде?</summary>
+<div class="a">
+<p class="tldr"><strong>Соло-участник</strong> + оркестрация ИИ-агентов (Claude, Codex, Cursor) под единым планом и goldset gate.</p>
+<p class="extra">Школьный учитель-предметник в команде не привлекался — методику валидируем через goldset и документацию.</p>
+</div>
+</details>
+
+</section>
+
+<section id="ux">
+<h2>UX и демо</h2>
+
+<details>
+<summary>Дизайн — откуда система?</summary>
+<div class="a">
+<p class="tldr"><code>DESIGN.md</code> — Inter, нейтральный canvas, акцент <strong>#3D52D5</strong>, без «AI slop» градиентов.</p>
+<p class="extra">Вердикты: зелёный pass / янтарный warn / красный fail. Иконки SVG, не emoji в статусах.</p>
+</div>
+</details>
+
+<details>
+<summary>Что показать жюри за 3 минуты?</summary>
+<div class="a">
+<p class="tldr">1) Фото/текст эталона → 2) анализ + 3 варианта (полный режим) → 3) вердикт на карточке → 4) PDF.</p>
+<p class="extra">Скринкаст на диске. Запасной путь: страница <a href="https://teacherflow.ru/zakazchik">заказчика</a> с живым пайплайном.</p>
+</div>
+</details>
+
+<details>
+<summary>Справка для учителя?</summary>
+<div class="a">
+<p class="tldr"><a href="https://teacherflow.ru/help">/help</a> — пошаговые статьи с примерами экранов + PDF.</p>
+<p class="extra">Двойной источник: TSX + <code>scripts/help_pdf_bodies.py</code> — синхронизация перед релизом.</p>
+</div>
+</details>
+
+<details>
+<summary>Страница для жюри / заказчика?</summary>
+<div class="a">
+<p class="tldr"><a href="https://teacherflow.ru/zakazchik">/zakazchik</a> — ценность, пайплайн, goldset, границы MVP, roadmap.</p>
+<p class="extra">Все ссылки собраны на <a href="https://teacherflow.ru/links">/links</a> (QR в презентации).</p>
+</div>
+</details>
+
+<details>
+<summary>Регистрация обязательна?</summary>
+<div class="a">
+<p class="tldr">Да для генерации — <strong>JWT</strong>, личная библиотека и классы привязаны к аккаунту.</p>
+<p class="extra">Публичный share — без логина для ученика. Отдельного SSO МТС/Сбер в MVP нет.</p>
+</div>
+</details>
+
+</section>
+
+<section id="tech">
+<h2>Технические решения</h2>
+
+<details>
+<summary>Стек?</summary>
+<div class="a">
+<p class="tldr"><strong>FastAPI</strong> + PostgreSQL + <strong>Next.js 14</strong> + <strong>GigaChat</strong> (Pro/Lite) + WeasyPrint (PDF).</p>
+<p class="extra">Python 3.12, Pydantic v2, Alembic, asyncio jobs. Фронт: Tailwind, shadcn/ui.</p>
+</div>
+</details>
+
+<details>
+<summary>Почему GigaChat?</summary>
+<div class="a">
+<p class="tldr">Требование/контур хакатона СберОбразования; Pro для анализа/генерации/OCR, Lite для судей.</p>
+<p class="extra">Единый <code>LLMClient</code> с режимами <code>fake</code> / <code>recorded</code> / <code>gigachat</code> — тесты без сети, CI с живым API.</p>
+</div>
+</details>
+
+<details>
+<summary>Почему не Celery / RQ?</summary>
+<div class="a">
+<p class="tldr">Генерация — <strong>asyncio.Task</strong> + строка в <code>generation_jobs</code>; UI polling раз в 2 с.</p>
+<p class="extra">Сознательный cut: pet-server, один воркер, без Redis. Масштабирование — roadmap (отдельные воркеры).</p>
+</div>
+</details>
+
+<details>
+<summary>Лимиты и бюджеты?</summary>
+<div class="a">
+<p class="tldr">Семафор <strong>8</strong> параллельных LLM-вызовов; <strong>60 с</strong> wall-clock на запрос; <strong>4</strong> retry на <code>variant_set</code>.</p>
+<p class="extra">Idempotency key — повторный клик не плодит дубли pipeline. Correlation ID в логах.</p>
+</div>
+</details>
+
+<details>
+<summary>Все LLM-вызовы через один слой?</summary>
+<div class="a">
+<p class="tldr">Да — <code>apps.api.llm.LLMClient.call(schema=…)</code>. Прямой httpx к GigaChat вне слоя <strong>запрещён</strong>.</p>
+<p class="extra">Промпты в <code>apps/api/prompts/*.md</code> с версиями; что ушло в прод — в <code>variant_sets.prompt_versions_json</code>.</p>
+</div>
+</details>
+
+<details>
+<summary>Как устроен пайплайн?</summary>
+<div class="a">
+<p class="tldr"><strong>Analyzer</strong> → <strong>Generator</strong> → профиль/политики → <strong>Judges</strong> → <strong>Voting</strong> → <strong>Repair</strong> (при fail).</p>
+<p class="extra">Схема: <a href="https://teacherflow.ru/zakazchik/pipeline">/zakazchik/pipeline</a>, код: <code>apps/api/pipeline/</code>.</p>
+</div>
+</details>
+
+<details>
+<summary>Тесты — что гоняется в CI?</summary>
+<div class="a">
+<p class="tldr"><code>pytest -m fast</code> (&lt;5 с) + на MR <strong>goldset + antipatterns</strong> на GigaChat.</p>
+<p class="extra">Кассеты <code>tests/cassettes/</code> для детерминизма без ключа. Self-hosted runner (Docker).</p>
+</div>
+</details>
+
+<details>
+<summary>Открытый API?</summary>
+<div class="a">
+<p class="tldr"><a href="https://api.teacherflow.ru/docs">Swagger</a>, OpenAPI JSON, healthz/readyz.</p>
+<p class="extra">Основной потребитель — наш фронт; партнёрская интеграция — в roadmap (<code>mat-production</code>).</p>
+</div>
+</details>
+
+</section>
+
+<section id="none">
+<h2>Чего нет в MVP (честно)</h2>
+
+<details>
+<summary>LMS, журнал, оценки?</summary>
+<div class="a">
+<p class="tldr"><strong>Нет.</strong> Только подготовка и раздача вариантов, не ведение успеваемости.</p>
+</div>
+</details>
+
+<details>
+<summary>SSO / роли администратора?</summary>
+<div class="a">
+<p class="tldr"><strong>Нет.</strong> Один тип пользователя — учитель. Школьный админ — post-MVP.</p>
+</div>
+</details>
+
+<details>
+<summary>Горизонтальное масштабирование / Kubernetes?</summary>
+<div class="a">
+<p class="tldr"><strong>Нет.</strong> Один pet-server, Docker Compose, nginx-proxy + Let's Encrypt.</p>
+<p class="extra">Достаточно для демо и пилота; при росте — вынести workers и Redis (план в PDD).</p>
+</div>
+</details>
+
+<details>
+<summary>Мобильное приложение?</summary>
+<div class="a">
+<p class="tldr"><strong>Нет.</strong> Адаптивный веб; touch targets ≥44px.</p>
+</div>
+</details>
+
+<details>
+<summary>Автоматическая проверка решений ученика?</summary>
+<div class="a">
+<p class="tldr"><strong>Нет универсального солвера.</strong> Только контроль структуры и сложности варианта, не проверка ответов класса.</p>
+</div>
+</details>
+
+<details>
+<summary>Гарантия 100% корректности задач?</summary>
+<div class="a">
+<p class="tldr"><strong>Нет.</strong> LLM может ошибиться; goldset снижает регрессии, учитель — финальный фильтр.</p>
+</div>
+</details>
+
+</section>
+
+<section id="deploy">
+<h2>Деплой и ссылки</h2>
+
+<details>
+<summary>Где крутится прод?</summary>
+<div class="a">
+<p class="tldr">VPS <strong>pet-server</strong>, <code>docker compose -f infra/docker-compose.prod.yml</code>.</p>
+<p class="extra">Домены: <code>teacherflow.ru</code> (web), <code>api.teacherflow.ru</code> (API), <code>share.teacherflow.ru</code> (раздачи). Инструкция: <code>docs/deploy.md</code>.</p>
+</div>
+</details>
+
+<details>
+<summary>Где исходники и документация?</summary>
+<div class="a">
+<p class="tldr"><a href="https://gitlab.vadimevgrafov.ru/learning/teacherflow">GitLab</a> · проектный пакет <code>docs/project/</code> · разработчик <code>docs/developer/</code>.</p>
+<p class="extra">Сводка ссылок: <a href="https://teacherflow.ru/links">teacherflow.ru/links</a>.</p>
+</div>
+</details>
+
+<details>
+<summary>Материалы для сдачи (видео, PDF, презентация)?</summary>
+<div class="a">
+<p class="tldr"><a href="https://disk.yandex.ru/d/9jmZrsxHyS-Evw">Яндекс Диск «Macadamm»</a> — скринкаст, карточка прототипа, слайды.</p>
+</div>
+</details>
+
+<details>
+<summary>Как проверить, что API жив?</summary>
+<div class="a">
+<p class="tldr"><code>curl https://api.teacherflow.ru/healthz</code> и <code>/readyz</code> (database: ok).</p>
+<p class="extra">Локально: <code>make smoke</code> с <code>API_URL</code> / <code>WEB_URL</code>.</p>
+</div>
+</details>
+
+</section>
+
+<section id="tricky">
+<h2>Каверзные вопросы</h2>
+
+<details>
+<summary>Вы просто обёртка над промптом?</summary>
+<div class="a">
+<p class="tldr">Промпт — один слой. Ещё: <strong>структурированный анализ</strong>, политики, метрики, ансамбль судей, goldset gate, продуктовый UX.</p>
+<p class="extra">Без gate любое изменение промпта ломало бы демо — у нас CI ловит регрессии.</p>
+</div>
+</details>
+
+<details>
+<summary>IRT / ФИПИ / ЕГЭ — почему не сделали?</summary>
+<div class="a">
+<p class="tldr">Нужны <strong>большие выборки ответов</strong> и предметные банки; scope MVP — классный учитель, 2–10 вариантов за урок.</p>
+<p class="extra">Методически опираемся на content-parallel forms (см. research), не на калибровку по статистике экзамена.</p>
+</div>
+</details>
+
+<details>
+<summary>LLM галлюцинирует условие — что делаете?</summary>
+<div class="a">
+<p class="tldr">StructuralJudge + инварианты + warn/fail на карточке + ручная правка + перегенерация одного варианта.</p>
+<p class="extra">Antipatterns ловят типовые срывы (Bloom, шаги, ответы). 100% автоматом — нереалистично обещать.</p>
+</div>
+</details>
+
+<details>
+<summary>Почему OCR на фото иногда кривой?</summary>
+<div class="a">
+<p class="tldr">Vision LLM + промпт v1.2 (дроби, пункты). После смены промпта нужен <strong>повторный upload</strong> фото.</p>
+<p class="extra">Учитель всегда может поправить текст эталона перед генерацией — это ожидаемый путь.</p>
+</div>
+</details>
+
+<details>
+<summary>Данные учеников — 152-ФЗ?</summary>
+<div class="a">
+<p class="tldr">MVP: минимум PII (имя в классе), без паспортов; хостинг на своём VPS; политика и DPA — перед пилотом в школе.</p>
+<p class="extra">Тексты заданий уходят в GigaChat — как у любого LLM-сервиса; для прода нужен договор с провайдером.</p>
+</div>
+</details>
+
+<details>
+<summary>Стоимость одной генерации?</summary>
+<div class="a">
+<p class="tldr">Зависит от N, режима (быстрый/полный), числа repair. Ограничиваем семафором и retry budget.</p>
+<p class="extra">Точные рубли за запрос не обещаем на защите — есть лимиты в коде; биллинга для учителя в MVP нет.</p>
+</div>
+</details>
+
+<details>
+<summary>Что если GigaChat упал?</summary>
+<div class="a">
+<p class="tldr">Job переходит в failed, учитель видит ошибку; retry по кнопке. API остального сайта жив.</p>
+<p class="extra">Recorded mode для тестов; в проде — зависимость от внешнего SLA провайдера.</p>
+</div>
+</details>
+
+<details>
+<summary>Чем вы лучше конкурентов (Worksheet Crafter, etc.)?</summary>
+<div class="a">
+<p class="tldr">Фокус на <strong>сопоставимой сложности</strong> с измеримым профилем и CI gate, не только на «красивый лист».</p>
+<p class="extra">Конкурентный обзор — в research; честно: у крупных игроков больше контента, у нас — прозрачная методика для жюри кейса 4.</p>
+</div>
+</details>
+
+<details>
+<summary>Дальнейший roadmap?</summary>
+<div class="a">
+<p class="tldr"><a href="https://teacherflow.ru/zakazchik/mat-roadmap">/zakazchik/mat-roadmap</a> — пилот в школе, больше предметов, SSO, API партнёров.</p>
+<p class="extra">Execution plan: <code>docs/project/09-execution-plan.md</code>.</p>
+</div>
+</details>
+
+</section>
+
+<p class="hint">~55 вопросов в 8 блоках. Поиск по вопросам и ответам. Esc — очистить поиск. Тап по заголовку — наверх.</p>
+
+</main>
+
+<script>
+(function() {
+  const input = document.getElementById('q');
+  const allDetails = Array.from(document.querySelectorAll('details'));
+  const allSections = Array.from(document.querySelectorAll('section'));
+  const chips = document.getElementById('chips');
+
+  function normalize(s) {
+    return s.toLowerCase().replace(/ё/g, 'е');
+  }
+
+  function filter() {
+    const q = normalize(input.value.trim());
+    allDetails.forEach(d => {
+      if (!q) {
+        d.hidden = false;
+        d.open = false;
+        return;
+      }
+      const text = normalize(d.textContent);
+      const match = text.includes(q);
+      d.hidden = !match;
+      d.open = match;
+    });
+    allSections.forEach(s => {
+      const visible = s.querySelectorAll('details:not([hidden])').length > 0;
+      s.hidden = !visible;
+    });
+    const anyVisible = allDetails.some(d => !d.hidden);
+    let empty = document.getElementById('empty');
+    if (!anyVisible && q) {
+      if (!empty) {
+        empty = document.createElement('p');
+        empty.id = 'empty';
+        empty.className = 'empty';
+        empty.textContent = 'Ничего не найдено — попробуйте другое слово';
+        document.querySelector('main').appendChild(empty);
+      }
+      empty.hidden = false;
+    } else if (empty) {
+      empty.hidden = true;
+    }
+  }
+
+  input.addEventListener('input', filter);
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { input.value = ''; filter(); input.blur(); }
+  });
+
+  chips.addEventListener('click', e => {
+    const a = e.target.closest('a');
+    if (!a) return;
+    e.preventDefault();
+    const id = a.getAttribute('href').slice(1);
+    const target = document.getElementById(id);
+    if (!target) return;
+    const headerHeight = document.querySelector('header').offsetHeight;
+    const top = target.getBoundingClientRect().top + window.pageYOffset - headerHeight - 8;
+    window.scrollTo({ top, behavior: 'smooth' });
+  });
+
+  document.querySelector('h1').addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+})();
+</script>
+</body>
+</html>
