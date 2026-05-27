@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 
 # Quadratic / power equations without $ (GigaChat often omits delimiters).
 # Covers …= 0 and simple x^2 = 49 style roots tasks.
@@ -68,6 +69,34 @@ def wrap_bare_latex_expressions(text: str) -> str:
     return _BARE_LATEX_INLINE.sub(lambda m: f"${m.group(1)}$", text)
 
 
+_BLOCK_MATH_RE = re.compile(r"\$\$([\s\S]+?)\$\$")
+_INLINE_MATH_RE = re.compile(r"(?<!\$)\$(?!\$)([^$\n]+?)(?<!\$)\$(?!\$)")
+
+
+def _map_outside_math_delimiters(
+    text: str, transform: Callable[[str], str]
+) -> str:
+    """Apply *transform* only outside existing $…$ / $$…$$ (OCR often wraps whole equations)."""
+    if "$" not in text:
+        return transform(text)
+
+    out: list[str] = []
+    pos = 0
+    for block in _BLOCK_MATH_RE.finditer(text):
+        out.append(transform(text[pos : block.start()]))
+        out.append(block.group(0))
+        pos = block.end()
+
+    tail = text[pos:]
+    inline_pos = 0
+    for inline in _INLINE_MATH_RE.finditer(tail):
+        out.append(transform(tail[inline_pos : inline.start()]))
+        out.append(inline.group(0))
+        inline_pos = inline.end()
+    out.append(transform(tail[inline_pos:]))
+    return "".join(out)
+
+
 _SPACE_BEFORE_INLINE_MATH = re.compile(r"([:;,])(\$)")
 
 # LLM answers often omit $…$ around «x = \pm 5».
@@ -112,14 +141,18 @@ def simplify_fractions_for_print(text: str) -> str:
     return out
 
 
+def _normalize_math_outside_delimiters(segment: str) -> str:
+    out = _POLY_EQ_RE.sub(_wrap_inline, segment)
+    out = _DISCRIMINANT_RE.sub(_wrap_inline, out)
+    return wrap_bare_latex_expressions(out)
+
+
 def normalize_caret_math_delimiters(text: str) -> str:
     """Turn bare x^2 … = 0 into $...$ so UI/PDF KaTeX can render."""
     if not text.strip():
         return text
     out = repair_json_latex_escapes(text)
-    out = _POLY_EQ_RE.sub(_wrap_inline, out)
-    out = _DISCRIMINANT_RE.sub(_wrap_inline, out)
-    out = wrap_bare_latex_expressions(out)
+    out = _map_outside_math_delimiters(out, _normalize_math_outside_delimiters)
     return ensure_space_before_inline_math(out)
 
 

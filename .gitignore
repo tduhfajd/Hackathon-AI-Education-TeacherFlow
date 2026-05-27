@@ -63,3 +63,4 @@ docs/*
 !docs/project/
 !docs/project/**
 scripts/build_prototype_card_pdf.py
+preza

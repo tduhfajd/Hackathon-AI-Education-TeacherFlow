@@ -42,6 +42,45 @@ function wrapBareLatexExpressions(text: string): string {
   return text.replace(BARE_LATEX_INLINE, (cmd) => `$${cmd}$`);
 }
 
+const BLOCK_MATH_RE = /\$\$([\s\S]+?)\$\$/g;
+const INLINE_MATH_RE = /(?<!\$)\$(?!\$)([^$\n]+?)(?<!\$)\$(?!\$)/g;
+
+/** Apply transform only outside existing $…$ / $$…$$ (avoids nested $ around \\frac). */
+function mapOutsideMathDelimiters(
+  text: string,
+  transform: (segment: string) => string
+): string {
+  if (!text.includes("$")) return transform(text);
+
+  const out: string[] = [];
+  let pos = 0;
+  let blockMatch: RegExpExecArray | null;
+  BLOCK_MATH_RE.lastIndex = 0;
+  while ((blockMatch = BLOCK_MATH_RE.exec(text)) !== null) {
+    out.push(transform(text.slice(pos, blockMatch.index)));
+    out.push(blockMatch[0]);
+    pos = blockMatch.index + blockMatch[0].length;
+  }
+
+  const tail = text.slice(pos);
+  let inlinePos = 0;
+  let inlineMatch: RegExpExecArray | null;
+  INLINE_MATH_RE.lastIndex = 0;
+  while ((inlineMatch = INLINE_MATH_RE.exec(tail)) !== null) {
+    out.push(transform(tail.slice(inlinePos, inlineMatch.index)));
+    out.push(inlineMatch[0]);
+    inlinePos = inlineMatch.index + inlineMatch[0].length;
+  }
+  out.push(transform(tail.slice(inlinePos)));
+  return out.join("");
+}
+
+function normalizeMathOutsideDelimiters(segment: string): string {
+  let out = segment.replace(POLY_EQ, (_, eq: string) => wrapInline(eq));
+  out = out.replace(DISCRIMINANT, (_, eq: string) => wrapInline(eq));
+  return wrapBareLatexExpressions(out);
+}
+
 /** Colon/semicolon glued to $…$ → insert space (LLM / PDF parity with API). */
 function ensureSpaceBeforeInlineMath(text: string): string {
   return text.replace(/([:;,])(\$)/g, "$1 $2");
@@ -50,10 +89,8 @@ function ensureSpaceBeforeInlineMath(text: string): string {
 /** Bare x^2 … = 0 and bare \\frac → $...$ for KaTeX in HtmlContentView. */
 export function normalizeCaretMathDelimiters(text: string): string {
   if (!text.trim()) return text;
-  let out = repairJsonLatexEscapes(text);
-  out = out.replace(POLY_EQ, (_, eq) => wrapInline(eq));
-  out = out.replace(DISCRIMINANT, (_, eq) => wrapInline(eq));
-  out = wrapBareLatexExpressions(out);
+  const repaired = repairJsonLatexEscapes(text);
+  const out = mapOutsideMathDelimiters(repaired, normalizeMathOutsideDelimiters);
   return ensureSpaceBeforeInlineMath(out);
 }
 
