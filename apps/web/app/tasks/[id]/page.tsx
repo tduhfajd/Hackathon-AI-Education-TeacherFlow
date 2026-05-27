@@ -6,8 +6,8 @@ import Link from "next/link";
 
 import { useAuthGuard } from "@/components/auth/use-auth-guard";
 import { AppPage, AppPageContainer } from "@/components/layout/app-page";
-import { SiteLogo } from "@/components/brand/site-logo";
 import { AppShellNav } from "@/components/layout/app-shell-nav";
+import { AppShellTopBar } from "@/components/layout/app-shell-header";
 import { ProductIcon } from "@/components/icons/product-icon";
 import { Button } from "@/components/ui/button";
 import { QualityModePicker, type QualityMode } from "@/components/variants/quality-mode-picker";
@@ -77,18 +77,15 @@ export default function TaskDetailPage() {
   return (
     <AppPage>
       <AppPageContainer wide>
-        <header className="mb-6 flex flex-col gap-4 border-b border-border pb-6">
-          <SiteLogo href="/dashboard" className="inline-flex shrink-0 self-start" />
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <Link href="/dashboard" className="shrink-0 self-start">
-              <Button variant="ghost" size="sm" className="-ml-3 gap-2">
-                <ProductIcon name="arrow-left" size="sm" />
-                Назад к списку
-              </Button>
-            </Link>
-            <AppShellNav />
-          </div>
-        </header>
+        <AppShellTopBar>
+          <AppShellNav />
+        </AppShellTopBar>
+        <Link href="/dashboard" className="mb-6 inline-flex shrink-0">
+          <Button variant="ghost" size="sm" className="-ml-3 gap-2">
+            <ProductIcon name="arrow-left" size="sm" />
+            Назад к списку
+          </Button>
+        </Link>
         <TaskDetailBody taskId={taskId} />
       </AppPageContainer>
     </AppPage>

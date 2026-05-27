@@ -9,6 +9,7 @@ import type { ProductIconName } from "@/lib/product-icons";
 type AppShellHeaderProps = {
   title: string;
   subtitle?: string;
+  /** Top-bar navigation (use `<AppShellNav />`). */
   children?: ReactNode;
 };
 
@@ -19,24 +20,42 @@ export function AppShellHeader({
   children,
 }: AppShellHeaderProps) {
   return (
-    <header className="flex flex-col gap-6 border-b border-border pb-8">
-      <SiteLogo href="/dashboard" priority className="inline-flex shrink-0 self-start" />
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div className="min-w-0 shrink-0">
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">
-            {title}
-          </h1>
-          {subtitle ? (
-            <p className="mt-1.5 text-sm text-muted-foreground">{subtitle}</p>
-          ) : null}
-        </div>
+    <header className="mb-8 border-b border-border pb-8">
+      <div className="flex items-center justify-between gap-4 pb-6">
+        <SiteLogo
+          href="/dashboard"
+          priority
+          className="inline-flex shrink-0"
+        />
         {children ? (
-          <div className="w-full min-w-0 lg:max-w-[min(100%,42rem)] lg:flex-1 lg:justify-end">
+          <div className="min-w-0 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {children}
           </div>
         ) : null}
       </div>
+      <div className="min-w-0">
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">
+          {title}
+        </h1>
+        {subtitle ? (
+          <p className="mt-1.5 text-sm text-muted-foreground">{subtitle}</p>
+        ) : null}
+      </div>
     </header>
+  );
+}
+
+/** Logo row + nav only (task detail and similar). */
+export function AppShellTopBar({ children }: { children?: ReactNode }) {
+  return (
+    <div className="mb-6 flex items-center justify-between gap-4 border-b border-border pb-4">
+      <SiteLogo href="/dashboard" className="inline-flex shrink-0" />
+      {children ? (
+        <div className="min-w-0 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {children}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -52,15 +71,19 @@ export function NavLinkButton({
   active?: boolean;
 }) {
   return (
-    <Link href={href} aria-current={active ? "page" : undefined}>
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className="shrink-0"
+    >
       <Button
         variant={active ? "outline" : "ghost"}
         size="sm"
-        className="gap-2"
+        className="h-8 gap-1.5 px-2.5"
         aria-pressed={active}
       >
         {icon ? <ProductIcon name={icon} size="sm" /> : null}
-        {label}
+        <span className="whitespace-nowrap">{label}</span>
       </Button>
     </Link>
   );

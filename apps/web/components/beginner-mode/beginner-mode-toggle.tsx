@@ -8,17 +8,44 @@ import { cn } from "@/lib/utils";
 type BeginnerModeToggleProps = {
   className?: string;
   compact?: boolean;
+  /** Inline checkbox for the app top bar (no card chrome). */
+  navbar?: boolean;
 };
 
 /** Global switch — persisted in localStorage. */
 export function BeginnerModeToggle({
   className,
   compact = false,
+  navbar = false,
 }: BeginnerModeToggleProps) {
   const { enabled, setEnabled, hydrated } = useBeginnerMode();
 
   if (!hydrated) {
     return null;
+  }
+
+  if (navbar) {
+    const navbarControl = (
+      <label
+        className={cn(
+          "flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted/50",
+          className
+        )}
+      >
+        <input
+          type="checkbox"
+          className="size-3.5 shrink-0 accent-primary"
+          checked={enabled}
+          onChange={(e) => setEnabled(e.target.checked)}
+        />
+        <span className="whitespace-nowrap">Новичок</span>
+      </label>
+    );
+    return (
+      <BeginnerHint hintId="mode-toggle" layout="inline">
+        {navbarControl}
+      </BeginnerHint>
+    );
   }
 
   const control = (

@@ -40,7 +40,7 @@ type AppShellNavProps = {
   trailing?: ReactNode;
 };
 
-/** Shared top navigation for authenticated teacher pages. */
+/** Shared top navigation for authenticated teacher pages — single horizontal row. */
 export function AppShellNav({ trailing }: AppShellNavProps) {
   const pathname = usePathname();
   const active = activeNavKey(pathname);
@@ -48,29 +48,21 @@ export function AppShellNav({ trailing }: AppShellNavProps) {
   return (
     <nav
       aria-label="Основное меню"
-      className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end"
+      className="flex shrink-0 items-center justify-end gap-0.5"
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <BeginnerModeToggle compact />
-        <HelpNavLinkButton />
-      </div>
-      <div className="flex flex-wrap items-center gap-1 sm:border-l sm:border-border sm:pl-2">
-        {MAIN_NAV.map((item) => (
-          <NavLinkButton
-            key={item.key}
-            href={item.href}
-            label={item.label}
-            icon={item.icon}
-            active={active === item.key}
-          />
-        ))}
-      </div>
-      {trailing ? (
-        <div className="flex flex-wrap items-center gap-2 sm:border-l sm:border-border sm:pl-2">
-          {trailing}
-        </div>
-      ) : null}
-      <LogoutButton />
+      <BeginnerModeToggle navbar />
+      <HelpNavLinkButton />
+      {MAIN_NAV.map((item) => (
+        <NavLinkButton
+          key={item.key}
+          href={item.href}
+          label={item.label}
+          icon={item.icon}
+          active={active === item.key}
+        />
+      ))}
+      {trailing}
+      <LogoutButton variant="ghost" />
     </nav>
   );
 }
