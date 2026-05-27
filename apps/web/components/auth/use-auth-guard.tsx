@@ -78,12 +78,17 @@ export function useAuthGuard(): AuthState {
   return state;
 }
 
-export function LogoutButton() {
+export function LogoutButton({
+  variant = "outline",
+}: {
+  variant?: "default" | "destructive" | "outline" | "ghost";
+}) {
   const router = useRouter();
   return (
     <Button
-      variant="outline"
+      variant={variant}
       size="sm"
+      className="h-8 shrink-0 whitespace-nowrap px-2.5"
       onClick={() => {
         clearToken();
         router.replace("/login");
