@@ -49,6 +49,8 @@ def test_variant_body_html_strips_before_format() -> None:
     assert "Самостоятельная" not in html
     assert "Name:" not in html
     assert "2,35" in html
+    assert '<ol class="task-items">' not in html
+    assert "<strong>1)</strong>" in html
 
 
 _LEAKED_ANSWERS = """1) Найдите отношение: а) 256 к 4; б) 2,8 к 1 .
