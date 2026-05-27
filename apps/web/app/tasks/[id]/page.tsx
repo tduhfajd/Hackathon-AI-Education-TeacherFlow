@@ -595,6 +595,7 @@ function GenerationResult({
           variantSet={variantSet}
           referenceText={referenceText}
           referenceTextHtml={referenceTextHtml}
+          fastMode={fastMode}
         />
       ) : (
         <div id="variant-cards" className="grid gap-4 md:grid-cols-2">
