@@ -15,8 +15,117 @@ interface Props {
 }
 
 export function VariantDiffView({ variantSet, referenceText }: Props) {
+  const [mode, setMode] = React.useState<"parallel" | "detail">("parallel");
   const [compareIdx, setCompareIdx] = React.useState(0);
+  const compare = variantSet.variants[compareIdx];
 
+  if (!compare) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Нет вариантов для сравнения с эталоном.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          className={
+            mode === "parallel"
+              ? "rounded border border-primary bg-primary/10 px-3 py-1 text-xs font-medium"
+              : "rounded border border-border px-3 py-1 text-xs text-muted-foreground"
+          }
+          onClick={() => setMode("parallel")}
+        >
+          Параллельный обзор
+        </button>
+        <button
+          type="button"
+          className={
+            mode === "detail"
+              ? "rounded border border-primary bg-primary/10 px-3 py-1 text-xs font-medium"
+              : "rounded border border-border px-3 py-1 text-xs text-muted-foreground"
+          }
+          onClick={() => setMode("detail")}
+        >
+          Детальный diff
+        </button>
+      </div>
+
+      {mode === "parallel" ? (
+        <ParallelOverview variantSet={variantSet} referenceText={referenceText} />
+      ) : (
+        <DetailedDiff
+          variantSet={variantSet}
+          referenceText={referenceText}
+          compareIdx={compareIdx}
+          onCompareIdxChange={setCompareIdx}
+        />
+      )}
+    </div>
+  );
+}
+
+function ParallelOverview({
+  variantSet,
+  referenceText,
+}: Props) {
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-muted-foreground">
+        На экране сразу видны эталон и все варианты. Метка показывает, сколько
+        строк отличается от эталона.
+      </p>
+      <div className="grid gap-3 lg:grid-cols-[1.1fr,2fr]">
+        <section className="rounded-lg border bg-card p-3">
+          <p className="mb-2 text-xs font-medium text-muted-foreground">Эталон</p>
+          <pre className="max-h-[36rem] overflow-auto whitespace-pre-wrap text-xs leading-relaxed">
+            {referenceText}
+          </pre>
+        </section>
+        <section className="grid gap-3 sm:grid-cols-2">
+          {variantSet.variants.map((variant) => {
+            const changedLines = diffLineCount(referenceText, variant.content);
+            return (
+              <article key={variant.idx} className="rounded-lg border bg-card p-3">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    Вариант #{variant.idx + 1}
+                  </p>
+                  <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px]">
+                    {changedLines} изм.
+                  </span>
+                </div>
+                {variant.judge_results_json ? (
+                  <div className="mb-2">
+                    <JudgeBadges judges={variant.judge_results_json} />
+                  </div>
+                ) : null}
+                <pre className="max-h-72 overflow-auto whitespace-pre-wrap text-xs leading-relaxed">
+                  {variant.content}
+                </pre>
+              </article>
+            );
+          })}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function DetailedDiff({
+  variantSet,
+  referenceText,
+  compareIdx,
+  onCompareIdxChange,
+}: {
+  variantSet: VariantSet;
+  referenceText: string;
+  compareIdx: number;
+  onCompareIdxChange: (idx: number) => void;
+}) {
   const compare = variantSet.variants[compareIdx];
 
   if (!compare) {
@@ -34,7 +143,7 @@ export function VariantDiffView({ variantSet, referenceText }: Props) {
         <select
           className="rounded border bg-background px-2 py-1 text-sm"
           value={compareIdx}
-          onChange={(e) => setCompareIdx(Number(e.target.value))}
+          onChange={(e) => onCompareIdxChange(Number(e.target.value))}
           aria-label="Вариант для сравнения"
         >
           {variantSet.variants.map((v, i) => (
@@ -112,6 +221,17 @@ export function VariantDiffView({ variantSet, referenceText }: Props) {
       </div>
     </div>
   );
+}
+
+function diffLineCount(reference: string, candidate: string): number {
+  const ref = reference.split("\n");
+  const cand = candidate.split("\n");
+  const maxLen = Math.max(ref.length, cand.length);
+  let changed = 0;
+  for (let i = 0; i < maxLen; i += 1) {
+    if ((ref[i] ?? "") !== (cand[i] ?? "")) changed += 1;
+  }
+  return changed;
 }
 
 function foldLinesLabel(count: number): string {

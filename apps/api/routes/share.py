@@ -3,6 +3,9 @@
 ``POST /variants/{variant_id}/share_links`` (auth) creates a slug.
 ``GET /share/{slug}`` is public — one variant, no answer, no reference task.
 Legacy ``POST /share_links`` (whole variant_set) is deprecated (410).
+
+`slug` is the public session-like identifier of the shared handout: each link
+has a unique opaque token and can be tracked / revoked by record lifecycle.
 """
 
 from __future__ import annotations

@@ -24,7 +24,6 @@ import re
 from pathlib import Path
 
 from apps.api.llm.base import LLMError
-from apps.api.llm.fake_client import FakeLLMClient
 from apps.api.llm.gigachat_client import GigaChatClient
 from apps.api.llm.recorded_client import RecordedLLMClient
 from apps.api.pipeline.profile_context import apply_task_subject_context

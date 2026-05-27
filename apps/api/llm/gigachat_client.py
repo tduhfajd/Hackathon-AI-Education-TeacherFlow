@@ -41,11 +41,6 @@ import uuid
 from pathlib import Path
 from typing import Any, TypeVar
 
-logger = logging.getLogger(__name__)
-
-_REPO_ROOT = Path(__file__).resolve().parents[3]
-_SYSTEM_CA_BUNDLE = Path("/etc/ssl/certs/ca-certificates.crt")
-
 import httpx
 from pydantic import BaseModel, ValidationError
 
@@ -59,6 +54,11 @@ from apps.api.llm.json_utils import (
     salvage_variants_array_json,
     salvage_verdicts_array_json,
 )
+
+logger = logging.getLogger(__name__)
+
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+_SYSTEM_CA_BUNDLE = Path("/etc/ssl/certs/ca-certificates.crt")
 
 T = TypeVar("T", bound=BaseModel)
 

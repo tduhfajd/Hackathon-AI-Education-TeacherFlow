@@ -582,7 +582,7 @@ function GenerationResult({
               onClick={() => onViewModeChange("diff")}
             >
               <ProductIcon name="git-compare" size="sm" />
-              Эталон vs вариант
+              Сравнение
             </Button>
           </BeginnerHint>
         </div>

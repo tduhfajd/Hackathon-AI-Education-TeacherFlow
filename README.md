@@ -103,8 +103,8 @@ flowchart TD
 2. **Новое задание** — класс **6** (15 предметов) или математика; текст эталона или загрузка PDF/DOCX/фото.
 3. **Проанализировать** (профиль сложности) — по желанию.
 4. **Режим:** **Быстрый** для скорости демо; **Полный** — три судьи и голосование.
-5. **Сгенерировать** 3–5 вариантов → карточки, diff, вердикты.
-6. **PDF/DOCX** или **Поделиться** ссылкой для класса.
+5. **Сгенерировать** 3–5 вариантов → карточки, «Параллельный обзор», детальный diff, вердикты.
+6. **PDF/DOCX** или **Поделиться** ссылкой для класса (персональная ссылка со `slug`-токеном).
 
 Развёрнутая презентация продукта: [teacherflow.ru/zakazchik](https://teacherflow.ru/zakazchik).  
 Посадочная для QR в презентации: [teacherflow.ru/links](https://teacherflow.ru/links) (короткий путь: [/qr](https://teacherflow.ru/qr)).
@@ -118,7 +118,7 @@ flowchart TD
 | Генерация | 2–10 вариантов, прогресс SSE + polling |
 | Контроль качества | Профиль 5 осей + судьи (полный режим) |
 | Goldset gate | ~50 сцен + 9 антипаттернов; ≥80% / ≥80% на GigaChat в CI |
-| Экспорт | PDF, DOCX, ZIP; share без ответов |
+| Экспорт | PDF, DOCX, ZIP; share без ответов (`slug` в ссылке — session-like ID раздачи) |
 | Классы | Назначение вариантов ученикам |
 | Справка | [/help](https://teacherflow.ru/help) с живыми демо в UI |
 
@@ -193,6 +193,18 @@ make smoke
 # API_URL=http://localhost:8080/api make smoke
 ```
 
+Проверка полного MVP-сценария (через API, без ручных кликов):
+
+```bash
+# локальный API по умолчанию http://localhost:8000
+make smoke-e2e
+# если API за nginx:
+# API_URL=http://localhost:8080/api make smoke-e2e
+```
+
+`make smoke-e2e` проходит путь: регистрация пользователя → создание эталона →
+генерация вариантов → экспорт PDF.
+
 Для живой генерации — `GIGACHAT_AUTH_KEY` в `.env`, `LLM_BACKEND=gigachat`. На тарифе **1 поток** оставьте `UVICORN_WORKERS=1`, `LLM_CONCURRENCY=1`, `JUDGE_PARALLELISM=1`.
 
 ---
@@ -249,6 +261,7 @@ make smoke-deploy   # с ноутбука
 | [`docs/difficulty-methodology.md`](docs/difficulty-methodology.md) | Профиль сложности, судьи, голосование |
 | [`docs/research.md`](docs/research.md) | Desk research: проблема, AIG, ограничения |
 | [`docs/Карточка_прототипа.md`](docs/Карточка_прототипа.md) | Карточка прототипа для жюри |
+| [`instructions-and-cases/Для-презентации.md`](instructions-and-cases/Для-презентации.md) | Структура слайдов + матрица соответствия требованиям |
 | [`docs/goldset/`](docs/goldset/) | Эталонные сцены и матрица предметов |
 | [`docs/antipatterns/`](docs/antipatterns/) | Антипримеры для CI |
 

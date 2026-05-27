@@ -157,6 +157,10 @@ smoke-classes: ## Integration smoke: classes + assign + share (fake LLM, no netw
 smoke: ## Hit /healthz + /readyz on the running stack. Vars: API_URL=http://localhost:8000
 	$(PYTHON) scripts/smoke.py
 
+.PHONY: smoke-e2e
+smoke-e2e: ## Smoke + MVP flow: signup -> task -> generate -> export PDF
+	$(PYTHON) scripts/smoke.py --e2e
+
 .PHONY: smoke-deploy
 smoke-deploy: ## Smoke against production API. Vars: API_URL=https://api.teacherflow.ru WEB_URL=...
 	API_URL=$${API_URL:-https://api.teacherflow.ru} \
