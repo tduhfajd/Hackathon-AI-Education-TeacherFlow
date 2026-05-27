@@ -2,15 +2,11 @@
 
 import * as React from "react";
 
-import { LogoutButton, useAuthGuard } from "@/components/auth/use-auth-guard";
+import { useAuthGuard } from "@/components/auth/use-auth-guard";
 import { AppPage, AppPageContainer } from "@/components/layout/app-page";
-import {
-  AppShellHeader,
-  HelpNavLinkButton,
-  NavLinkButton,
-} from "@/components/layout/app-shell-header";
+import { AppShellHeader } from "@/components/layout/app-shell-header";
+import { AppShellNav } from "@/components/layout/app-shell-nav";
 import { TeacherStatsDashboard } from "@/components/stats/teacher-stats-dashboard";
-import { BeginnerModeToggle } from "@/components/beginner-mode/beginner-mode-toggle";
 import { stats as statsApi, type StatsSummary } from "@/lib/api-client";
 
 export default function StatsPage() {
@@ -42,16 +38,7 @@ export default function StatsPage() {
           title="Статистика"
           subtitle="Простая сводка: что вы уже подготовили в TeacherFlow"
         >
-          <BeginnerModeToggle compact />
-          <HelpNavLinkButton />
-          <NavLinkButton
-            href="/dashboard"
-            label="Рабочий стол"
-            icon="clipboard-list"
-          />
-          <NavLinkButton href="/library" label="Библиотека" icon="library" />
-          <NavLinkButton href="/classes" label="Классы" icon="users" />
-          <LogoutButton />
+          <AppShellNav />
         </AppShellHeader>
 
         {error ? (

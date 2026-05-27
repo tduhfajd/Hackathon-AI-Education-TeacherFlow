@@ -4,13 +4,10 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { LogoutButton, useAuthGuard } from "@/components/auth/use-auth-guard";
+import { useAuthGuard } from "@/components/auth/use-auth-guard";
 import { AppPage, AppPageContainer } from "@/components/layout/app-page";
-import {
-  AppShellHeader,
-  HelpNavLinkButton,
-  NavLinkButton,
-} from "@/components/layout/app-shell-header";
+import { AppShellHeader } from "@/components/layout/app-shell-header";
+import { AppShellNav } from "@/components/layout/app-shell-nav";
 import { ClassCreateForm } from "@/components/classes/class-create-form";
 import { ProductIcon } from "@/components/icons/product-icon";
 import { ApiError, classes as classesApi, type ClassSummary } from "@/lib/api-client";
@@ -34,10 +31,7 @@ export default function ClassesPage() {
           title="Классы"
           subtitle="Псевдонимы учеников для раздачи вариантов"
         >
-          <HelpNavLinkButton />
-          <NavLinkButton href="/dashboard" label="Рабочий стол" icon="clipboard-list" />
-          <NavLinkButton href="/library" label="Библиотека" icon="library" />
-          <LogoutButton />
+          <AppShellNav />
         </AppShellHeader>
 
         <ClassesBody />

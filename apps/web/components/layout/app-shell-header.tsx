@@ -31,7 +31,7 @@ export function AppShellHeader({
           ) : null}
         </div>
         {children ? (
-          <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+          <div className="w-full min-w-0 lg:max-w-[min(100%,42rem)] lg:flex-1 lg:justify-end">
             {children}
           </div>
         ) : null}
@@ -44,14 +44,20 @@ export function NavLinkButton({
   href,
   label,
   icon,
+  active = false,
 }: {
   href: string;
   label: string;
   icon?: ProductIconName;
+  active?: boolean;
 }) {
   return (
-    <Link href={href}>
-      <Button variant="ghost" size="sm" className="gap-2">
+    <Link href={href} aria-current={active ? "page" : undefined}>
+      <Button
+        variant={active ? "secondary" : "ghost"}
+        size="sm"
+        className="gap-2"
+      >
         {icon ? <ProductIcon name={icon} size="sm" /> : null}
         {label}
       </Button>
