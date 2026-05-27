@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { LogoutButton } from "@/components/auth/use-auth-guard";
 import { SiteLogo } from "@/components/brand/site-logo";
 import { ProductIcon } from "@/components/icons/product-icon";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,7 @@ import type { ProductIconName } from "@/lib/product-icons";
 type AppShellHeaderProps = {
   title: string;
   subtitle?: string;
-  /** Top-bar navigation (use `<AppShellNav />`). */
+  /** Nav row (`<AppShellNav />`). */
   children?: ReactNode;
 };
 
@@ -21,19 +22,8 @@ export function AppShellHeader({
 }: AppShellHeaderProps) {
   return (
     <header className="mb-8 border-b border-border pb-8">
-      <div className="flex items-center justify-between gap-4 pb-6">
-        <SiteLogo
-          href="/dashboard"
-          priority
-          className="inline-flex shrink-0"
-        />
-        {children ? (
-          <div className="min-w-0 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {children}
-          </div>
-        ) : null}
-      </div>
-      <div className="min-w-0">
+      <AppShellToolbar nav={children} />
+      <div className="mt-6 min-w-0">
         <h1 className="text-3xl font-bold tracking-tight text-foreground">
           {title}
         </h1>
@@ -45,16 +35,28 @@ export function AppShellHeader({
   );
 }
 
-/** Logo row + nav only (task detail and similar). */
+/** Logo + logout on one row; full-width nav row below (no horizontal clipping). */
+export function AppShellToolbar({ nav }: { nav?: ReactNode }) {
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-4">
+        <SiteLogo
+          href="/dashboard"
+          priority
+          className="inline-flex shrink-0"
+        />
+        <LogoutButton variant="ghost" />
+      </div>
+      {nav ? <div className="w-full min-w-0">{nav}</div> : null}
+    </div>
+  );
+}
+
+/** Logo row + nav (task detail and similar). */
 export function AppShellTopBar({ children }: { children?: ReactNode }) {
   return (
-    <div className="mb-6 flex items-center justify-between gap-4 border-b border-border pb-4">
-      <SiteLogo href="/dashboard" className="inline-flex shrink-0" />
-      {children ? (
-        <div className="min-w-0 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {children}
-        </div>
-      ) : null}
+    <div className="mb-6 border-b border-border pb-4">
+      <AppShellToolbar nav={children} />
     </div>
   );
 }

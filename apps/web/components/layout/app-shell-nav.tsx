@@ -3,7 +3,6 @@
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
-import { LogoutButton } from "@/components/auth/use-auth-guard";
 import { BeginnerModeToggle } from "@/components/beginner-mode/beginner-mode-toggle";
 import {
   HelpNavLinkButton,
@@ -36,11 +35,11 @@ function activeNavKey(pathname: string): NavKey | null {
 }
 
 type AppShellNavProps = {
-  /** Extra actions before «Выйти» (e.g. «К списку» on class detail). */
+  /** Extra actions at the end of the nav row (e.g. «К списку»). */
   trailing?: ReactNode;
 };
 
-/** Shared top navigation for authenticated teacher pages — single horizontal row. */
+/** Full-width nav row — wraps instead of clipping off-screen items. */
 export function AppShellNav({ trailing }: AppShellNavProps) {
   const pathname = usePathname();
   const active = activeNavKey(pathname);
@@ -48,7 +47,7 @@ export function AppShellNav({ trailing }: AppShellNavProps) {
   return (
     <nav
       aria-label="Основное меню"
-      className="flex shrink-0 items-center justify-end gap-0.5"
+      className="flex w-full flex-wrap items-center gap-1"
     >
       <BeginnerModeToggle navbar />
       <HelpNavLinkButton />
@@ -62,7 +61,6 @@ export function AppShellNav({ trailing }: AppShellNavProps) {
         />
       ))}
       {trailing}
-      <LogoutButton variant="ghost" />
     </nav>
   );
 }
