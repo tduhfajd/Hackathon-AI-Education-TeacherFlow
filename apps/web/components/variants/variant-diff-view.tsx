@@ -5,16 +5,28 @@ import * as React from "react";
 import ReactDiffViewer, { DiffMethod } from "react-diff-viewer-continued";
 
 import { ProductIcon } from "@/components/icons/product-icon";
+import { HtmlContentView } from "@/components/tasks/html-content-view";
 import { JudgeBadges } from "@/components/variants/judge-badges";
 import type { VariantSet } from "@/lib/api-client";
+import {
+  plainLineDisplayHtml,
+  referenceBodyDisplayHtml,
+  variantBodyDisplayHtml,
+} from "@/lib/format-task-content";
+import { sanitizeHtml } from "@/lib/sanitize-html";
 
 interface Props {
   variantSet: VariantSet;
   /** Teacher's reference worksheet — left side of the diff. */
   referenceText: string;
+  referenceTextHtml?: string | null;
 }
 
-export function VariantDiffView({ variantSet, referenceText }: Props) {
+export function VariantDiffView({
+  variantSet,
+  referenceText,
+  referenceTextHtml,
+}: Props) {
   const [mode, setMode] = React.useState<"parallel" | "detail">("parallel");
   const [compareIdx, setCompareIdx] = React.useState(0);
   const compare = variantSet.variants[compareIdx];
@@ -55,7 +67,11 @@ export function VariantDiffView({ variantSet, referenceText }: Props) {
       </div>
 
       {mode === "parallel" ? (
-        <ParallelOverview variantSet={variantSet} referenceText={referenceText} />
+        <ParallelOverview
+          variantSet={variantSet}
+          referenceText={referenceText}
+          referenceTextHtml={referenceTextHtml}
+        />
       ) : (
         <DetailedDiff
           variantSet={variantSet}
@@ -71,7 +87,13 @@ export function VariantDiffView({ variantSet, referenceText }: Props) {
 function ParallelOverview({
   variantSet,
   referenceText,
+  referenceTextHtml,
 }: Props) {
+  const referenceHtml = referenceBodyDisplayHtml(
+    referenceText,
+    referenceTextHtml,
+  );
+
   return (
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">
@@ -81,9 +103,9 @@ function ParallelOverview({
       <div className="grid gap-3 lg:grid-cols-[1.1fr,2fr]">
         <section className="rounded-lg border bg-card p-3">
           <p className="mb-2 text-xs font-medium text-muted-foreground">Эталон</p>
-          <pre className="max-h-[36rem] overflow-auto whitespace-pre-wrap text-xs leading-relaxed">
-            {referenceText}
-          </pre>
+          <div className="max-h-[36rem] overflow-auto text-xs">
+            <HtmlContentView html={referenceHtml} />
+          </div>
         </section>
         <section className="grid gap-3 sm:grid-cols-2">
           {variantSet.variants.map((variant) => {
@@ -103,9 +125,14 @@ function ParallelOverview({
                     <JudgeBadges judges={variant.judge_results_json} />
                   </div>
                 ) : null}
-                <pre className="max-h-72 overflow-auto whitespace-pre-wrap text-xs leading-relaxed">
-                  {variant.content}
-                </pre>
+                <div className="max-h-72 overflow-auto text-xs">
+                  <HtmlContentView
+                    html={variantBodyDisplayHtml(
+                      variant.content,
+                      variant.content_html,
+                    )}
+                  />
+                </div>
               </article>
             );
           })}
@@ -195,7 +222,9 @@ function DetailedDiff({
           oldValue={referenceText}
           newValue={compare.content}
           splitView
-          compareMethod={DiffMethod.WORDS}
+          compareMethod={DiffMethod.LINES}
+          disableWordDiff
+          renderContent={renderDiffLineContent}
           leftTitle="Эталон"
           rightTitle={`Вариант #${compare.idx + 1}`}
           codeFoldMessageRenderer={(count) => (
@@ -241,4 +270,14 @@ function foldLinesLabel(count: number): string {
   if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14))
     return "одинаковые строки";
   return "одинаковых строк";
+}
+
+function renderDiffLineContent(source: string): React.ReactElement {
+  const html = sanitizeHtml(plainLineDisplayHtml(source));
+  return (
+    <span
+      className="whitespace-pre-wrap font-sans leading-relaxed [&_.katex]:text-[inherit]"
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
 }

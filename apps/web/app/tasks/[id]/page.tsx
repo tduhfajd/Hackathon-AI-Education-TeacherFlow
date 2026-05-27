@@ -402,6 +402,7 @@ function GenerationSection({
         taskId={task.id}
         taskTitle={task.title}
         referenceText={task.original_text}
+        referenceTextHtml={task.original_text_html}
         viewMode={viewMode}
         onViewModeChange={setViewMode}
         onRegenerate={regenerate}
@@ -478,6 +479,7 @@ function GenerationResult({
   taskId,
   taskTitle,
   referenceText,
+  referenceTextHtml,
   viewMode,
   onViewModeChange,
   onRegenerate,
@@ -490,6 +492,7 @@ function GenerationResult({
   taskId: number;
   taskTitle: string;
   referenceText: string;
+  referenceTextHtml?: string | null;
   viewMode: "cards" | "diff";
   onViewModeChange: (mode: "cards" | "diff") => void;
   onRegenerate: ReturnType<typeof useGenerationFlow>["regenerate"];
@@ -591,6 +594,7 @@ function GenerationResult({
         <VariantDiffView
           variantSet={variantSet}
           referenceText={referenceText}
+          referenceTextHtml={referenceTextHtml}
         />
       ) : (
         <div id="variant-cards" className="grid gap-4 md:grid-cols-2">
