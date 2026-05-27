@@ -54,6 +54,13 @@ export function getLinksHubGroups(): LinksHubGroup[] {
           href: L.yandexDisk,
         },
         {
+          id: "hackathon-checklist",
+          title: "Чек-лист хакатона",
+          description:
+            "Критерии жюри и подтверждение реализации по каждому пункту",
+          href: L.hackathonChecklist,
+        },
+        {
           id: "project-docs",
           title: "Проектная документация",
           description:

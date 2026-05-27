@@ -159,6 +159,12 @@ export function variantBodyDisplayHtml(
   return worksheetDisplayHtml(plain);
 }
 
+/** Single diff line: escape + KaTeX (comparison view, no block layout). */
+export function plainLineDisplayHtml(line: string): string {
+  const norm = normalizeCaretMathDelimiters(line);
+  return renderMathInHtml(escapeHtml(norm));
+}
+
 /** KaTeX-ready HTML for the answer line on variant cards. */
 export function variantAnswerDisplayHtml(answer: string): string {
   const norm = normalizeAnswerMath(answer.trim());

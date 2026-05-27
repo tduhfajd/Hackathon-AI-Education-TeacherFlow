@@ -54,6 +54,7 @@ docs/*
 !docs/difficulty-methodology.md
 !docs/research.md
 !docs/Карточка_прототипа.md
+!docs/Чек-лист-хакатона.md
 !docs/goldset/
 !docs/goldset/**
 !docs/antipatterns/
