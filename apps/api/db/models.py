@@ -419,6 +419,7 @@ class ShareLink(Base):
 
 MODIFICATION_EVENT_TYPES = (
     "generation_completed",
+    "task_edited",
     "variant_edited",
     "variant_regenerated",
     "variant_deleted",

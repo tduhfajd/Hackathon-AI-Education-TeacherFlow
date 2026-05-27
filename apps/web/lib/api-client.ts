@@ -221,6 +221,8 @@ export const tasks = {
   delete: (id: number) => apiDelete<void>(`/tasks/${id}`),
   modificationEvents: (id: number, limit = 50) =>
     apiGet<ModificationEvent[]>(`/tasks/${id}/modification_events?limit=${limit}`),
+  rollback: (id: number, eventId: number) =>
+    apiPost<Task>(`/tasks/${id}/rollback`, { event_id: eventId }),
   upload: async (
     file: File,
     title: string,

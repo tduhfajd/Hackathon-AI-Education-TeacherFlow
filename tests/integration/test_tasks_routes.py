@@ -277,6 +277,46 @@ async def test_patch_task_original_text_html(client: AsyncClient) -> None:
     assert "1)" in body["original_text"]
 
 
+async def test_patch_task_records_modification_event_and_rollback(
+    client: AsyncClient,
+) -> None:
+    token = await _signup(client, "hist@example.com")
+    cr = await client.post(
+        "/tasks",
+        headers=await _auth(token),
+        json={"title": "t", "subject": "math", "original_text": "version one"},
+    )
+    task_id = cr.json()["id"]
+
+    r = await client.patch(
+        f"/tasks/{task_id}",
+        headers=await _auth(token),
+        json={"original_text": "version two"},
+    )
+    assert r.status_code == 200, r.text
+
+    ev = await client.get(
+        f"/tasks/{task_id}/modification_events",
+        headers=await _auth(token),
+    )
+    assert ev.status_code == 200, ev.text
+    edited = [e for e in ev.json() if e["event_type"] == "task_edited"]
+    assert len(edited) >= 1
+    snap_id = next(
+        e["id"]
+        for e in edited
+        if e["detail"].get("before", {}).get("original_text") == "version one"
+    )
+
+    rb = await client.post(
+        f"/tasks/{task_id}/rollback",
+        headers=await _auth(token),
+        json={"event_id": snap_id},
+    )
+    assert rb.status_code == 200, rb.text
+    assert rb.json()["original_text"] == "version one"
+
+
 async def test_patch_task_empty_body_422(client: AsyncClient) -> None:
     token = await _signup(client, "patch2@example.com")
     cr = await client.post(
