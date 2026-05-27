@@ -10,6 +10,9 @@ export const ZAKAZCHIK_LINKS = {
   apiOpenApi: "https://api.teacherflow.ru/openapi.json",
   share: "https://share.teacherflow.ru",
   repo: "https://gitlab.vadimevgrafov.ru/learning/teacherflow",
+  projectDocs:
+    "https://gitlab.vadimevgrafov.ru/learning/teacherflow/-/tree/main/docs/project",
+  yandexDisk: "https://disk.yandex.ru/d/9jmZrsxHyS-Evw",
   devHandbook:
     "https://gitlab.vadimevgrafov.ru/learning/teacherflow/-/tree/main/docs/developer",
 } as const;

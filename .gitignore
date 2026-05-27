@@ -60,4 +60,6 @@ docs/*
 !docs/antipatterns/**
 !docs/developer/
 !docs/developer/**
+!docs/project/
+!docs/project/**
 scripts/build_prototype_card_pdf.py

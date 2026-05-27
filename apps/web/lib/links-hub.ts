@@ -32,26 +32,33 @@ export function getLinksHubGroups(): LinksHubGroup[] {
   return [
     {
       id: "product",
-      title: "Продукт",
-      hint: "Рабочий сервис и материалы для учителя",
+      title: "Проект",
+      hint: "Сервис, исходники, материалы для сдачи кейса",
       links: [
         {
           id: "app",
-          title: "Веб-приложение",
-          description: "Вход, генерация вариантов, библиотека, классы, экспорт",
-          href: web("/login"),
+          title: "TeacherFlow — сервис",
+          description: "Рабочее веб-приложение: эталон, варианты, экспорт",
+          href: L.app,
         },
         {
-          id: "help",
-          title: "Справка для учителя",
-          description: "Пошаговые инструкции с примерами экранов",
-          href: web("/help"),
+          id: "repo",
+          title: "Репозиторий",
+          description: "Исходный код, goldset, CI",
+          href: L.repo,
         },
         {
-          id: "share",
-          title: "Публичные раздачи",
-          description: "Read-only ссылки для учеников (без ответов)",
-          href: L.share,
+          id: "yandex-disk",
+          title: "Яндекс Диск",
+          description: "Скринкаст, карточка прототипа (PDF), презентация",
+          href: L.yandexDisk,
+        },
+        {
+          id: "project-docs",
+          title: "Проектная документация",
+          description:
+            "PDD, функциональная спецификация, архитектура, API, план поставки",
+          href: L.projectDocs,
         },
       ],
     },
@@ -65,6 +72,12 @@ export function getLinksHubGroups(): LinksHubGroup[] {
           title: "Страница заказчика",
           description: "Ценность, пайплайн, goldset, границы MVP",
           href: web("/zakazchik"),
+        },
+        {
+          id: "help",
+          title: "Справка для учителя",
+          description: "Пошаговые инструкции с примерами экранов",
+          href: web("/help"),
         },
         {
           id: "pipeline",
@@ -101,7 +114,7 @@ export function getLinksHubGroups(): LinksHubGroup[] {
     {
       id: "tech",
       title: "Техническое",
-      hint: "API, исходный код, проверки",
+      hint: "API, руководство разработчика, проверки",
       links: [
         {
           id: "api",
@@ -128,23 +141,11 @@ export function getLinksHubGroups(): LinksHubGroup[] {
           href: `${L.api}/healthz`,
         },
         {
-          id: "repo",
-          title: "Репозиторий",
-          description: "Исходный код, goldset, CI",
-          href: L.repo,
-        },
-        {
           id: "dev-handbook",
           title: "Руководство разработчика",
           description:
             "Архитектура, backend, frontend, пайплайн, БД, тесты, деплой",
           href: L.devHandbook,
-        },
-        {
-          id: "links-hub",
-          title: "Эта страница (/links)",
-          description: "Сводная посадочная для QR в презентации",
-          href: web("/links"),
         },
       ],
     },
