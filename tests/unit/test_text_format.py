@@ -58,6 +58,18 @@ def test_literal_backslash_n_splits_numbered_tasks() -> None:
     assert "3,6 к 2" in html.split("<li><strong>2)")[0]
 
 
+def test_double_backslash_before_number_splits_tasks() -> None:
+    """Generator may emit ``\\\\2)`` as a pseudo line break between tasks."""
+    text = (
+        r"1) Вычислите: \frac{5}{8} - \frac{3}{4} \cdot \frac{2}{15}\\2) "
+        r"\left(\frac{3}{5}-\frac{1}{3}\right)\cdot\frac{15}{4}"
+    )
+    normalized = normalize_worksheet_line_breaks(text)
+    assert "\n2)" in normalized
+    html = format_plain_text_to_html(text)
+    assert html.count("<li>") == 2
+
+
 def test_sub_items_stay_inside_same_list_item() -> None:
     """а)/б) lines must not become a separate <p> (WeasyPrint overlap in PDF)."""
     text = """1) Найдите отношение:
