@@ -28,6 +28,10 @@ def normalize_worksheet_line_breaks(text: str) -> str:
         return text
     out = text.replace("\r\n", "\n")
     out = out.replace("\\r\\n", "\n").replace("\\n", "\n")
+    # Some generator outputs leak LaTeX line-break style ``\\2)`` between tasks.
+    # Treat it as a task separator, but keep regular LaTeX commands untouched.
+    out = re.sub(r"\\\\(?=\s*\d+[\.\)]\s)", "\n", out)
+    out = out.replace("\\\n", "\n")
     return out
 
 

@@ -18,7 +18,11 @@ const SUB_ITEM = /^(?:[а-яa-z][.)]\s|—\s)/;
 
 export function normalizeWorksheetLineBreaks(text: string): string {
   if (!text) return text;
-  return text.replace(/\r\n/g, "\n").replace(/\\r\\n/g, "\n").replace(/\\n/g, "\n");
+  let out = text.replace(/\r\n/g, "\n").replace(/\\r\\n/g, "\n").replace(/\\n/g, "\n");
+  // Mirror API normalization: leaked LaTeX ``\\2)`` between tasks means a line break.
+  out = out.replace(/\\\\(?=\s*\d+[.)]\s)/g, "\n");
+  out = out.replace(/\\\n/g, "\n");
+  return out;
 }
 
 function nextNonemptyLine(lines: string[], start: number): string | null {
