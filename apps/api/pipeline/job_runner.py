@@ -92,6 +92,55 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+async def recover_interrupted_jobs() -> int:
+    """Mark orphaned running jobs as failed after worker restart.
+
+    Background jobs run in-memory as asyncio tasks. If the API process
+    restarts (deploy/crash), in-flight tasks disappear but DB rows may
+    remain in ``running`` forever. On startup we convert those rows to a
+    terminal state so polling clients can retry instead of hanging.
+    """
+    session_factory = _async_session_factory()
+    async with session_factory() as session:
+        interrupted = (
+            await session.execute(
+                select(GenerationJob.id, GenerationJob.variant_set_id).where(
+                    GenerationJob.status == "running"
+                )
+            )
+        ).all()
+        if not interrupted:
+            return 0
+
+        job_ids = [row.id for row in interrupted]
+        variant_set_ids = [row.variant_set_id for row in interrupted]
+        await session.execute(
+            update(GenerationJob)
+            .where(GenerationJob.id.in_(job_ids), GenerationJob.status == "running")
+            .values(
+                status="failed",
+                error_code="worker_restarted",
+                error_detail=(
+                    "Generation interrupted by API restart. "
+                    "Please retry generation."
+                ),
+                finished_at=_now(),
+            )
+        )
+        await session.execute(
+            update(VariantSet)
+            .where(VariantSet.id.in_(variant_set_ids), VariantSet.status == "pending")
+            .values(status="failed")
+        )
+        await session.commit()
+
+    logger.warning(
+        "Recovered %d interrupted running generation job(s) after startup",
+        len(job_ids),
+    )
+    return len(job_ids)
+
+
 async def _mark_running(session: AsyncSession, job_id: int) -> None:
     await session.execute(
         update(GenerationJob)

@@ -19,7 +19,7 @@ import time
 from collections.abc import AsyncIterator
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     async_sessionmaker,
@@ -152,6 +152,47 @@ def _fake_pipeline_result(n: int) -> PipelineResult:
 
 
 # --- tests ----------------------------------------------------------------
+
+@pytest.mark.fast
+async def test_recover_interrupted_jobs_marks_running_failed(
+    seeded: tuple[async_sessionmaker, int, int, int],
+) -> None:
+    factory, vs_id, job_id, _task_id = seeded
+    async with factory() as s:
+        await s.execute(
+            update(GenerationJob)
+            .where(GenerationJob.id == job_id)
+            .values(status="running", step="judge", started_at=job_runner._now())
+        )
+        await s.commit()
+
+    recovered = await job_runner.recover_interrupted_jobs()
+    assert recovered == 1
+
+    async with factory() as s:
+        job = await s.get(GenerationJob, job_id)
+        assert job.status == "failed"
+        assert job.error_code == "worker_restarted"
+        assert job.finished_at is not None
+
+        vs = await s.get(VariantSet, vs_id)
+        assert vs.status == "failed"
+
+
+@pytest.mark.fast
+async def test_recover_interrupted_jobs_noop_without_running_jobs(
+    seeded: tuple[async_sessionmaker, int, int, int],
+) -> None:
+    factory, vs_id, job_id, _task_id = seeded
+    recovered = await job_runner.recover_interrupted_jobs()
+    assert recovered == 0
+
+    async with factory() as s:
+        job = await s.get(GenerationJob, job_id)
+        assert job.status == "queued"
+        vs = await s.get(VariantSet, vs_id)
+        assert vs.status == "pending"
+
 
 @pytest.mark.fast
 async def test_persist_draft_variants_writes_pending_rows(
