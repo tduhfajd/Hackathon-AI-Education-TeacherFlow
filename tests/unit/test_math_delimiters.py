@@ -152,4 +152,4 @@ def test_simplify_fractions_for_print_strips_left_right_and_cdot() -> None:
     assert r"\left" not in out
     assert r"\right" not in out
     assert r"\cdot" not in out
-    assert "( ³⁄₅ - ¹⁄₂ ) · ⁵⁄₆." in out
+    assert "( ⅗ - ½ ) · ⅚." in out
