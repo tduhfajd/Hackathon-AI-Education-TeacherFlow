@@ -88,9 +88,15 @@ def test_variant_body_html_drops_leaked_answer_tail() -> None:
 
 
 @pytest.mark.fast
-def test_variant_body_html_for_export_keeps_katex_math() -> None:
+def test_variant_body_html_for_export_simplifies_latex() -> None:
     text = r"2) \left( \frac{5}{6} - \frac{1}{4} \right) \cdot \frac{12}{11}"
     html = variant_body_html_for_export(text, None)
-    assert r"$\left(" in html
-    assert r"\right)$" in html
-    assert r"$\frac{12}{11}$" in html
+    # PDF/DOCX path strips \left / \right / \cdot and converts \frac → a/b;
+    # the PDF then wraps a/b into CSS-flex spans (handled in payload.py).
+    assert r"\left" not in html
+    assert r"\right" not in html
+    assert r"\cdot" not in html
+    assert r"\frac" not in html
+    assert "5/6" in html
+    assert "12/11" in html
+    assert "·" in html

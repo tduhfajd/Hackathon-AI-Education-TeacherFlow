@@ -149,8 +149,27 @@ def test_simplify_fractions_for_print_compacts_mixed_fraction() -> None:
 def test_simplify_fractions_for_print_strips_left_right_and_cdot() -> None:
     raw = r"2) \left( \frac{3}{5} - \frac{1}{2} \right) \cdot \frac{5}{6}."
     out = simplify_fractions_for_print(raw)
-    assert r"\left" in out
-    assert r"\right" in out
-    assert r"\cdot" in out
+    assert r"\left" not in out
+    assert r"\right" not in out
+    assert r"\cdot" not in out
     assert r"\frac" not in out
-    assert r"\left( 3/5 - 1/2 \right) \cdot 5/6." in out
+    assert "( 3/5 - 1/2 ) · 5/6." in out
+
+
+@pytest.mark.fast
+def test_simplify_fractions_for_print_replaces_pm_and_times() -> None:
+    raw = r"$x = \pm 5$ и $a \times b$"
+    out = simplify_fractions_for_print(raw)
+    assert "\\pm" not in out
+    assert "\\times" not in out
+    assert "±" in out
+    assert "×" in out
+
+
+@pytest.mark.fast
+def test_simplify_fractions_for_print_drops_redundant_dollars() -> None:
+    raw = r"Найдите $\frac{1}{2}$ + $\frac{2}{3}$"
+    out = simplify_fractions_for_print(raw)
+    assert "$" not in out
+    assert "1/2" in out
+    assert "2/3" in out
