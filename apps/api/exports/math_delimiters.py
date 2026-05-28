@@ -172,6 +172,12 @@ def simplify_fractions_for_print(text: str) -> str:
     out = repair_json_latex_escapes(text)
     out = _FRAC_IN_DOLLARS.sub(r"\1/\2", out)
     out = _FRAC_BARE.sub(r"\1/\2", out)
+    # Strip common LaTeX wrapper commands in print-friendly mode.
+    out = out.replace(r"\left(", "(").replace(r"\right)", ")")
+    out = out.replace(r"\left[", "[").replace(r"\right]", "]")
+    out = out.replace(r"\left\{", "{").replace(r"\right\}", "}")
+    out = out.replace(r"\left|", "|").replace(r"\right|", "|")
+    out = out.replace(r"\cdot", "·").replace(r"\times", "·")
     # Keep mixed fractions readable in print (same visual style as DOCX export).
     for frac, glyph in _VULGAR_FRACTIONS:
         out = re.sub(rf"\b(\d+)\s+{re.escape(frac)}\b", rf"\1{glyph}", out)
