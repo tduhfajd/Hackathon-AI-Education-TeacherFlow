@@ -19,6 +19,7 @@ const JSON_LATEX_REPAIRS: [string, string][] = [
   ["\u0009imes", "\\times"],
   ["\u0009heta", "\\theta"],
   ["\u0009ext{", "\\text{"],
+  ["\u000dight", "\\right"],
   ["\u0008eta", "\\beta"],
   ["\u0008egin{", "\\begin"],
   ["\u000aeq", "\\neq"],
