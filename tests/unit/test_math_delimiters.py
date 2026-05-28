@@ -94,6 +94,21 @@ def test_wrap_bare_latex_expressions_skips_already_wrapped() -> None:
 
 
 @pytest.mark.fast
+def test_wrap_bare_latex_expressions_wraps_left_right_group() -> None:
+    raw = r"2) \left( \frac{5}{6} - \frac{1}{4} \right) · \frac{12}{11}."
+    out = wrap_bare_latex_expressions(raw)
+    assert r"$\left( \frac{5}{6} - \frac{1}{4} \right)$" in out
+    assert out.count("$") == 4  # left/right group + trailing fraction
+
+
+@pytest.mark.fast
+def test_normalize_caret_math_wraps_left_right_group() -> None:
+    raw = r"2) \left( \frac{5}{6} - \frac{1}{4} \right) · \frac{12}{11}."
+    out = normalize_caret_math_delimiters(raw)
+    assert r"$\left( \frac{5}{6} - \frac{1}{4} \right)$" in out
+
+
+@pytest.mark.fast
 def test_normalize_does_not_nest_dollars_inside_ocr_equation() -> None:
     """OCR often wraps a full proportion in one $…$; inner \\frac must not get extra $."""
     raw = (

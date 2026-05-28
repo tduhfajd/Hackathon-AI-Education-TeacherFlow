@@ -53,6 +53,17 @@ _BARE_LATEX_INLINE = re.compile(
     r"(?!\$)",
 )
 
+# Bare \left ... \right groups (often emitted without $...$).
+_LEFT_RIGHT_INLINE = re.compile(
+    r"(?<!\$)"
+    r"("
+    r"\\left(?:\\\(|\\\)|\\\[|\\\]|\\\{|\\\}|\\\||[()\[\]{}|.])"
+    r"[\s\S]*?"
+    r"\\right(?:\\\(|\\\)|\\\[|\\\]|\\\{|\\\}|\\\||[()\[\]{}|.])"
+    r")"
+    r"(?!\$)",
+)
+
 
 def repair_json_latex_escapes(text: str) -> str:
     """Restore LaTeX commands broken by JSON \\f, \\t, \\n escapes in LLM output."""
@@ -66,7 +77,11 @@ def repair_json_latex_escapes(text: str) -> str:
 
 def wrap_bare_latex_expressions(text: str) -> str:
     """Wrap un-delimited \\frac{…}{…} and similar in $…$ for KaTeX."""
-    return _BARE_LATEX_INLINE.sub(lambda m: f"${m.group(1)}$", text)
+    out = _LEFT_RIGHT_INLINE.sub(lambda m: f"${m.group(1)}$", text)
+    return _map_outside_math_delimiters(
+        out,
+        lambda segment: _BARE_LATEX_INLINE.sub(lambda m: f"${m.group(1)}$", segment),
+    )
 
 
 _BLOCK_MATH_RE = re.compile(r"\$\$([\s\S]+?)\$\$")
