@@ -39,14 +39,32 @@ def test_render_variant_set_docx_contains_cyrillic() -> None:
 
 
 @pytest.mark.fast
-def test_render_variant_set_docx_compacts_common_mixed_fractions() -> None:
+def test_render_variant_set_docx_uses_linear_fractions_uniformly() -> None:
+    """Both ``common`` (1/3) and ``uncommon`` (2/15) fractions must use slash form.
+
+    Mixing ``1⅓`` with ``1 2/15`` in the same handout looks jarring; pick one
+    notation and keep it everywhere. The PDF export gives the pretty stack;
+    Word users get consistent ``a/b`` until OMML is implemented.
+    """
     payload = {
         **_PAYLOAD,
         "variants": [
-            {"idx": 1, "content": "Найдите отношение: 2,8 к 1 1/3", "answer": "—"},
+            {
+                "idx": 1,
+                "content": (
+                    "1) Найдите 2 3/5 + 1 2/15.\n"
+                    "2) Найдите отношение: 2,8 к 1 1/3."
+                ),
+                "answer": "—",
+            },
         ],
     }
     data = render_variant_set_docx(payload)
     with zipfile.ZipFile(BytesIO(data)) as zf:
         xml = zf.read("word/document.xml").decode("utf-8")
-    assert "2,8 к 1⅓" in xml
+    assert "2 3/5" in xml
+    assert "1 2/15" in xml
+    assert "1 1/3" in xml
+    # No leftover vulgar glyphs that would create mixed notation.
+    for glyph in "⅓⅔½¾⅗⅕⅙⅛":
+        assert glyph not in xml
