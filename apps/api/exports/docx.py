@@ -2,42 +2,19 @@
 
 Day 8. Mirrors the PDF payload shape from ``render_variant_set_pdf`` so the
 export route can share the same DB → dict shaping logic.
+
+Fractions are rendered as linear ``a/b`` throughout. We used to compact common
+glyphs (⅓ ⅔ ½ …) for some cases but that produced mixed notation in the same
+worksheet (``2⅗ + 1 2/15`` next to ``3/4``). Word stack fractions need OMML,
+which is a separate scope; until then keep one consistent slash form.
 """
 
 from __future__ import annotations
 
 from io import BytesIO
-import re
 
 from docx import Document
 from docx.shared import Pt
-
-
-_VULGAR_FRACTIONS = {
-    "1/2": "½",
-    "1/3": "⅓",
-    "2/3": "⅔",
-    "1/4": "¼",
-    "3/4": "¾",
-    "1/5": "⅕",
-    "2/5": "⅖",
-    "3/5": "⅗",
-    "4/5": "⅘",
-    "1/6": "⅙",
-    "5/6": "⅚",
-    "1/8": "⅛",
-    "3/8": "⅜",
-    "5/8": "⅝",
-    "7/8": "⅞",
-}
-
-
-def _compact_common_mixed_fractions(text: str) -> str:
-    """Turn ``1 1/3`` into ``1⅓`` for better Word readability."""
-    out = text
-    for frac, glyph in _VULGAR_FRACTIONS.items():
-        out = re.sub(rf"\b(\d+)\s+{re.escape(frac)}\b", rf"\1{glyph}", out)
-    return out
 
 
 def render_variant_set_docx(payload: dict) -> bytes:
@@ -75,7 +52,6 @@ def render_variant_set_docx(payload: dict) -> bytes:
 
         content = normalize_worksheet_line_breaks(variant["content"])
         content = simplify_fractions_for_print(content)
-        content = _compact_common_mixed_fractions(content)
         # Word doesn't render $...$ math delimiters; keep content readable.
         content = content.replace("$$", "").replace("$", "")
 
