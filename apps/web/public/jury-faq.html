@@ -240,7 +240,7 @@
       Тап по вопросу — короткий ответ. Поиск по всему тексту.
       <a href="https://teacherflow.ru/links">teacherflow.ru/links</a>
     </p>
-    <input type="search" id="q" placeholder="Поиск: «goldset», «судьи», «OCR», «GigaChat»…" autocomplete="off">
+    <input type="search" id="q" placeholder="Поиск: «оси сложности», «судьи», «экспорт», «GigaChat»…" autocomplete="off">
     <nav class="chips" id="chips">
       <a href="#core">Кейс 4</a>
       <a href="#quality">Качество</a>
@@ -279,7 +279,7 @@
 <summary>Какие способы ввода эталона поддержаны?</summary>
 <div class="a">
 <p class="tldr"><strong>Текст</strong>, <strong>PDF</strong>, <strong>DOCX</strong>, <strong>изображение с OCR</strong>, повтор из <strong>библиотеки</strong> заданий.</p>
-<p class="extra">OCR — vision-вызов GigaChat по промпту <code>ocr.md</code> (дроби, степени, разбиение на пункты). После распознавания — нормализация переносов строк.</p>
+<p class="extra">Фото распознаётся через GigaChat по шаблону <code>ocr.md</code> (дроби, степени, разбиение на пункты), затем текст автоматически приводится к нормальному виду.</p>
 </div>
 </details>
 
@@ -287,7 +287,7 @@
 <summary>Сколько вариантов можно сгенерировать?</summary>
 <div class="a">
 <p class="tldr">От <strong>2 до 10</strong> за один запуск — по требованию кейса.</p>
-<p class="extra">Каждый вариант проходит тот же контур проверки; при провале — repair/retry в рамках бюджета (до 4 попыток на весь <code>variant_set</code>, не на каждый вариант отдельно).</p>
+<p class="extra">Каждый вариант проходит тот же контур проверки; если не проходит, система делает автоматическую доработку и повторную попытку (до 4 попыток на весь набор вариантов, а не на каждый вариант отдельно).</p>
 </div>
 </details>
 
@@ -295,14 +295,14 @@
 <summary>Какие типы вариации реализованы?</summary>
 <div class="a">
 <p class="tldr">Числа, порядок условий, синонимы, контекст (с сохранением логики), имена/единицы — через анализатор + генератор.</p>
-<p class="extra">Учитель может зафиксировать части условия. Пресеты в UI упрощают выбор («стандартная вариация чисел» и т.п.). Детали — <code>docs/research.md</code>, §2.</p>
+<p class="extra">Учитель может зафиксировать части условия. В интерфейсе есть готовые наборы настроек («стандартная вариация чисел» и т.п.). Детали — <code>docs/research.md</code>, §2.</p>
 </div>
 </details>
 
 <details>
 <summary>Есть ли параллельное сравнение вариантов?</summary>
 <div class="a">
-<p class="tldr">Да — <strong>сетка карточек</strong> с diff-подсветкой относительно эталона и вердиктами качества.</p>
+<p class="tldr">Да — <strong>сетка карточек</strong> с подсветкой различий относительно эталона и вердиктами качества.</p>
 <p class="extra">Можно открыть вариант, отредактировать вручную, перегенерировать один вариант, не трогая остальные.</p>
 </div>
 </details>
@@ -318,7 +318,7 @@
 <details>
 <summary>Библиотека заданий — это что?</summary>
 <div class="a">
-<p class="tldr">Личное хранилище эталонов и прошлых <code>variant_set</code> с поиском и повторным запуском генерации.</p>
+<p class="tldr">Личное хранилище эталонов и прошлых наборов вариантов с поиском и повторным запуском генерации.</p>
 <p class="extra">Не публичный каталог чужих заданий — только данные учителя после регистрации.</p>
 </div>
 </details>
@@ -327,7 +327,7 @@
 <summary>Классы и назначение вариантов ученикам?</summary>
 <div class="a">
 <p class="tldr">Да — сущности <strong>класс</strong>, <strong>ученики</strong>, назначение «вариант №» каждому.</p>
-<p class="extra">Дополнение к кейсу: помогает на уроке раздать разные листы без ручной таблицы. Не полноценная LMS.</p>
+<p class="extra">Дополнение к кейсу: помогает на уроке раздать разные листы без ручной таблицы. Это не полноценная система ведения журнала и оценок.</p>
 </div>
 </details>
 
@@ -335,7 +335,7 @@
 <summary>Публичные ссылки для учеников — без ответов?</summary>
 <div class="a">
 <p class="tldr">Да — <code>/share/[slug]</code> на <strong>share.teacherflow.ru</strong>: только условие, без эталона и без ключей.</p>
-<p class="extra">Отдельный хост для раздачи; учитель копирует ссылку из UI. Это не «второй продукт», а read-only представление варианта.</p>
+<p class="extra">Раздача вынесена на отдельный домен; учитель копирует ссылку из интерфейса. Это не «второй продукт», а страница только для просмотра варианта.</p>
 </div>
 </details>
 
@@ -347,7 +347,7 @@
 <details>
 <summary>Как вы доказываете «одинаковую сложность»?</summary>
 <div class="a">
-<p class="tldr"><strong>5-осевой профиль сложности</strong> + YAML-пороги + (в полном режиме) <strong>3 LLM-судьи</strong> с голосованием.</p>
+<p class="tldr"><strong>5-осевой профиль сложности</strong> + пороги в правилах + (в полном режиме) <strong>3 ИИ-судьи</strong> с голосованием.</p>
 <p class="extra">Не IRT по реальным ответам учеников — честно заявляем: <strong>относительная</strong> сопоставимость с эталоном. Подробно: <code>docs/difficulty-methodology.md</code>.</p>
 </div>
 </details>
@@ -356,22 +356,28 @@
 <summary>Какие 5 осей в профиле сложности?</summary>
 <div class="a">
 <p class="tldr"><code>steps</code>, <code>operations</code>, <code>bloom_level</code>, <code>lexical_complexity</code>, <code>answer_form</code>.</p>
-<p class="extra">Для математики — расширение (диапазон чисел, уникальность решения). Для английского — CEFR, grammar targets. Пороги в <code>apps/api/policies/</code>, версионируются.</p>
+<p class="extra"><strong>Что это значит на практике:</strong></p>
+<p class="extra"><strong>steps</strong> — число шагов решения. Сколько логических действий нужно, чтобы решить задачу. Пример: «найти 3/4 от 60» — это 2 шага (умножить, потом разделить), а не 1.</p>
+<p class="extra"><strong>operations</strong> — какие именно действия нужны. Не только «сколько шагов», но и «какие»: сложение, деление, перевод, грамматическая трансформация и т.д. Если в варианте появилась новая операция, сложность может уехать.</p>
+<p class="extra"><strong>bloom_level</strong> — когнитивный уровень по Блуму. Условно: вспомнить / понять / применить / проанализировать и т.п. Большинство школьных задач — <code>apply</code>; если вариант сдвинулся в <code>analyze</code>, это уже другой уровень.</p>
+<p class="extra"><strong>lexical_complexity</strong> — сложность формулировки текста. Насколько «тяжелый» язык условия: длина, структура фраз, лексика. Даже при одинаковой математике текст может стать сложнее для ученика.</p>
+<p class="extra"><strong>answer_form</strong> — форма ответа. Что ожидается: число, выражение, список, текст, выбор. Если было «одно число», а стало «развернутый текст», это уже другое задание.</p>
+<p class="extra">Для математики добавляются диапазон чисел и уникальность решения. Для английского — уровень CEFR и грамматические цели. Пороги лежат в <code>apps/api/policies/</code> и версионируются.</p>
 </div>
 </details>
 
 <details>
 <summary>Кто такие три судьи?</summary>
 <div class="a">
-<p class="tldr"><strong>StructuralJudge</strong> (инварианты), <strong>DifficultyJudge</strong> (когнитивная нагрузка), <strong>AnswerUniquenessJudge</strong> (ответы не совпали).</p>
-<p class="extra">Голосование: 2 из 3 → pass; иначе repair или reject. Модель судей — GigaChat-2 Lite (дешевле и быстрее Pro).</p>
+<p class="tldr">Три независимые проверки: сохранена ли структура задания, сопоставима ли сложность, и не дублируются ли ответы между вариантами.</p>
+<p class="extra">Если «за» минимум 2 из 3 проверок — вариант принимается. Иначе уходит на доработку или в ручной разбор. Судьи работают на GigaChat-2 Lite (быстрее и дешевле Pro).</p>
 </div>
 </details>
 
 <details>
 <summary>Быстрый и полный режим — в чём разница?</summary>
 <div class="a">
-<p class="tldr"><strong>Быстрый</strong> — для демо: меньше судей, быстрее wall-clock. <strong>Полный</strong> — три судьи + голосование, как в методологии.</p>
+<p class="tldr"><strong>Быстрый</strong> — для демо: меньше проверок и заметно быстрее. <strong>Полный</strong> — все три судьи и голосование, как в методологии.</p>
 <p class="extra">На скринкасте для жюри лучше показывать полный режим на 2–3 вариантах; для массовой генерации учитель может выбрать быстрый.</p>
 </div>
 </details>
@@ -379,16 +385,24 @@
 <details>
 <summary>Что такое goldset и зачем он в CI?</summary>
 <div class="a">
-<p class="tldr"><strong>Эталонный набор</strong> пар «задание → хороший вариант»; CI на живом GigaChat: pass-rate <strong>≥80%</strong> — иначе PR не мержится.</p>
-<p class="extra">Ядро — 15 ручных пар (10 math 5–6 + 5 english A2). Расширение каталога — до <strong>47 фикстур / 26 предметов</strong> в blocking matrix. См. <code>docs/goldset/</code>.</p>
+<p class="tldr"><strong>Эталонный набор</strong> пар «задание → хороший вариант». В автоматической проверке на живом GigaChat нужно набрать минимум <strong>80%</strong>, иначе изменение не принимается.</p>
+<p class="extra">Базовое ядро — 15 ручных пар (10 математика 5–6 + 5 английский A2). Далее покрытие расширено до <strong>47 фикстур / 26 предметов</strong>. См. <code>docs/goldset/</code>.</p>
 </div>
 </details>
 
 <details>
-<summary>Antipatterns — что это?</summary>
+<summary>Антипримеры — что это?</summary>
 <div class="a">
-<p class="tldr"><strong>9 заведомо плохих</strong> вариантов; CI требует reject-rate <strong>≥80%</strong>.</p>
+<p class="tldr"><strong>9 заведомо плохих</strong> вариантов; в автоматической проверке система должна отклонять минимум <strong>80%</strong> таких кейсов.</p>
 <p class="extra">Примеры: сдвиг Bloom, скачок лексики, коллизия ответов, дубликат формулировок. <code>docs/antipatterns/</code>.</p>
+</div>
+</details>
+
+<details>
+<summary>Что значат статусы keep / warn / repair / needs_review?</summary>
+<div class="a">
+<p class="tldr"><strong>keep</strong> — вариант принят; <strong>warn</strong> — принят с предупреждением; <strong>repair</strong> — уходит на автодоработку; <strong>needs_review</strong> — нужен ручной разбор учителем.</p>
+<p class="extra">Это подсказка, а не жёсткий запрет: финальное решение всё равно остаётся за учителем.</p>
 </div>
 </details>
 
@@ -411,8 +425,8 @@
 <details>
 <summary>Математика «на уровне 7–9» в демо — это обман?</summary>
 <div class="a">
-<p class="tldr">MVP <strong>откалиброван</strong> на math 5–6 и english A2; старшие классы — через каталог предметов с флагами rollout.</p>
-<p class="extra">В проде <code>SUBJECTS_REPORT_ONLY_GOLDSET</code> может ограничивать UI. Честно: без goldset на предмет — «best effort», не гарантия CI.</p>
+<p class="tldr">MVP сначала калибровали на математике 5–6 и английском A2, затем расширяли покрытие на каталог предметов.</p>
+<p class="extra">Важно: строгая проверка в CI есть там, где уже собран goldset. Для остальных направлений это режим пилота, без той же гарантии порога.</p>
 </div>
 </details>
 
@@ -424,7 +438,7 @@
 <details>
 <summary>Где отчёт по продуктовому исследованию?</summary>
 <div class="a">
-<p class="tldr"><code>docs/research.md</code> — desk research: AIG, parallel forms, Bloom, CLT, барьеры учителей.</p>
+<p class="tldr"><code>docs/research.md</code> — обзор практик и ограничений: вариативные задания, таксономия Блума, когнитивная нагрузка, реальные барьеры учителей.</p>
 <p class="extra">Ограничение: без живых интервью (соло-участник). После MVP — 5+ интервью для калибровки порогов. Ссылка на диске и в <a href="https://teacherflow.ru/links">/links</a>.</p>
 </div>
 </details>
@@ -433,15 +447,15 @@
 <summary>Сколько времени экономите учителю?</summary>
 <div class="a">
 <p class="tldr">Гипотеза: с <strong>30–60 мин</strong> ручной работы до <strong>нескольких минут</strong> (генерация + просмотр).</p>
-<p class="extra">Цифра из PDD, не подтверждена полевым A/B — готовы уточнить на пилоте в школе (roadmap).</p>
+<p class="extra">Это оценка из проектной модели, пока без полноценного полевого сравнения. На пилоте в школе планируем уточнить цифры на реальных уроках.</p>
 </div>
 </details>
 
 <details>
 <summary>Почему не ChatGPT / Copilot «в лоб»?</summary>
 <div class="a">
-<p class="tldr">Нужен <strong>контур</strong>: анализ структуры, инварианты, метрики, судьи, регрессионный gate, экспорт, библиотека, классы.</p>
-<p class="extra">Сырой промпт «сделай 5 вариантов» не даёт воспроизводимости и не проходит ваш критерий методического качества.</p>
+<p class="tldr">Нужен не один «умный запрос», а целый контур: анализ структуры, инварианты, метрики сложности, судьи, автоматическая проверка регрессий, экспорт, библиотека, классы.</p>
+<p class="extra">Простой запрос в чат не даёт повторяемости результата и не проходит критерий методического качества из кейса.</p>
 </div>
 </details>
 
@@ -456,7 +470,7 @@
 <details>
 <summary>Кто в команде?</summary>
 <div class="a">
-<p class="tldr"><strong>Соло-участник</strong> + оркестрация ИИ-агентов (Claude, Codex, Cursor) под единым планом и goldset gate.</p>
+<p class="tldr"><strong>Соло-участник</strong> + оркестрация ИИ-агентов (Claude, Codex, Cursor) под единым планом и проверками качества в CI.</p>
 <p class="extra">Школьный учитель-предметник в команде не привлекался — методику валидируем через goldset и документацию.</p>
 </div>
 </details>
@@ -469,8 +483,8 @@
 <details>
 <summary>Дизайн — откуда система?</summary>
 <div class="a">
-<p class="tldr"><code>DESIGN.md</code> — Inter, нейтральный canvas, акцент <strong>#3D52D5</strong>, без «AI slop» градиентов.</p>
-<p class="extra">Вердикты: зелёный pass / янтарный warn / красный fail. Иконки SVG, не emoji в статусах.</p>
+<p class="tldr"><code>DESIGN.md</code> — шрифт Inter, нейтральный фон, акцент <strong>#3D52D5</strong>, без визуального шума.</p>
+<p class="extra">Статусы: зелёный «принято», янтарный «предупреждение», красный «нужна доработка». Иконки SVG, без эмодзи.</p>
 </div>
 </details>
 
@@ -485,7 +499,7 @@
 <details>
 <summary>Страница для жюри / заказчика?</summary>
 <div class="a">
-<p class="tldr"><a href="https://teacherflow.ru/zakazchik">/zakazchik</a> — ценность, пайплайн, goldset, границы MVP, roadmap.</p>
+<p class="tldr"><a href="https://teacherflow.ru/zakazchik">/zakazchik</a> — ценность, пайплайн, контроль качества, границы MVP и план развития.</p>
 <p class="extra">Все ссылки собраны на <a href="https://teacherflow.ru/links">/links</a> (QR в презентации).</p>
 </div>
 </details>
@@ -493,8 +507,8 @@
 <details>
 <summary>Регистрация обязательна?</summary>
 <div class="a">
-<p class="tldr">Да для генерации — <strong>JWT</strong>, личная библиотека и классы привязаны к аккаунту.</p>
-<p class="extra">Публичный share — без логина для ученика. Отдельного SSO МТС/Сбер в MVP нет.</p>
+<p class="tldr">Да, для генерации нужен вход: личная библиотека и классы привязаны к аккаунту учителя.</p>
+<p class="extra">Публичная ссылка для ученика открывается без логина. Отдельного единого школьного входа в MVP пока нет.</p>
 </div>
 </details>
 
@@ -507,7 +521,7 @@
 <summary>Стек?</summary>
 <div class="a">
 <p class="tldr"><strong>FastAPI</strong> + PostgreSQL + <strong>Next.js 14</strong> + <strong>GigaChat</strong> (Pro/Lite) + WeasyPrint (PDF).</p>
-<p class="extra">Python 3.12, Pydantic v2, Alembic, asyncio jobs. Фронт: Tailwind, shadcn/ui.</p>
+<p class="extra">Python 3.12, Pydantic v2, Alembic, фоновые asyncio-задачи. Фронт: Tailwind, shadcn/ui.</p>
 </div>
 </details>
 
@@ -515,23 +529,23 @@
 <summary>Почему GigaChat?</summary>
 <div class="a">
 <p class="tldr">Требование/контур хакатона СберОбразования; Pro для анализа/генерации/OCR, Lite для судей.</p>
-<p class="extra">Единый <code>LLMClient</code> с режимами <code>fake</code> / <code>recorded</code> / <code>gigachat</code> — тесты без сети, CI с живым API.</p>
+<p class="extra">Единый клиент <code>LLMClient</code> с режимами «без сети», «записанные ответы» и «живой GigaChat» — это позволяет стабильно тестировать и локально, и в CI.</p>
 </div>
 </details>
 
 <details>
 <summary>Почему не Celery / RQ?</summary>
 <div class="a">
-<p class="tldr">Генерация — <strong>asyncio.Task</strong> + строка в <code>generation_jobs</code>; UI polling раз в 2 с.</p>
-<p class="extra">Сознательный cut: pet-server, один воркер, без Redis. Масштабирование — roadmap (отдельные воркеры).</p>
+<p class="tldr">Генерация запускается как фоновая <strong>asyncio-задача</strong> и пишется в <code>generation_jobs</code>; интерфейс обновляет статус каждые 2 секунды.</p>
+<p class="extra">Осознанное упрощение MVP: один сервер и один воркер, без Redis. Масштабирование вынесено в следующий этап.</p>
 </div>
 </details>
 
 <details>
 <summary>Лимиты и бюджеты?</summary>
 <div class="a">
-<p class="tldr">Семафор <strong>8</strong> параллельных LLM-вызовов; <strong>60 с</strong> wall-clock на запрос; <strong>4</strong> retry на <code>variant_set</code>.</p>
-<p class="extra">Idempotency key — повторный клик не плодит дубли pipeline. Correlation ID в логах.</p>
+<p class="tldr">Ограничения такие: не больше <strong>8</strong> параллельных LLM-вызовов, <strong>60 секунд</strong> на один запрос, до <strong>4</strong> повторных попыток на набор вариантов.</p>
+<p class="extra">Идемпотентный ключ защищает от дублей при повторном клике. Корреляционный ID помогает разбирать ошибки в логах.</p>
 </div>
 </details>
 
@@ -539,7 +553,7 @@
 <summary>Все LLM-вызовы через один слой?</summary>
 <div class="a">
 <p class="tldr">Да — <code>apps.api.llm.LLMClient.call(schema=…)</code>. Прямой httpx к GigaChat вне слоя <strong>запрещён</strong>.</p>
-<p class="extra">Промпты в <code>apps/api/prompts/*.md</code> с версиями; что ушло в прод — в <code>variant_sets.prompt_versions_json</code>.</p>
+<p class="extra">Шаблоны запросов версионируются в <code>apps/api/prompts/*.md</code>; какая версия ушла в прод — сохраняется в <code>variant_sets.prompt_versions_json</code>.</p>
 </div>
 </details>
 
@@ -554,7 +568,7 @@
 <details>
 <summary>Как версионирование промптов и политик видно в продукте?</summary>
 <div class="a">
-<p class="tldr">В каждом наборе вариантов сохраняются версии промптов и policy-версия — можно понять, «какой конфигурацией» получен результат.</p>
+<p class="tldr">В каждом наборе вариантов сохраняются версии шаблонов запросов и правил — можно точно понять, «на какой конфигурации» получен результат.</p>
 <p class="extra">Технически: <code>variant_sets.prompt_versions_json</code> + <code>policy_name/policy_version</code>. Это помогает разбирать регрессии после изменений и связывать поведение с конкретным MR.</p>
 </div>
 </details>
@@ -562,7 +576,7 @@
 <details>
 <summary>Как устроен пайплайн?</summary>
 <div class="a">
-<p class="tldr"><strong>Analyzer</strong> → <strong>Generator</strong> → профиль/политики → <strong>Judges</strong> → <strong>Voting</strong> → <strong>Repair</strong> (при fail).</p>
+<p class="tldr"><strong>Анализатор</strong> → <strong>Генератор</strong> → профиль и правила → <strong>Судьи</strong> → <strong>Голосование</strong> → <strong>Доработка</strong> (если вариант не прошёл).</p>
 <p class="extra">Схема: <a href="https://teacherflow.ru/zakazchik/pipeline">/zakazchik/pipeline</a>, код: <code>apps/api/pipeline/</code>.</p>
 </div>
 </details>
@@ -570,8 +584,8 @@
 <details>
 <summary>Тесты — что гоняется в CI?</summary>
 <div class="a">
-<p class="tldr"><code>pytest -m fast</code> (&lt;5 с) + на MR <strong>goldset + antipatterns</strong> на GigaChat.</p>
-<p class="extra">Кассеты <code>tests/cassettes/</code> для детерминизма без ключа. Self-hosted runner (Docker).</p>
+<p class="tldr"><code>pytest -m fast</code> (&lt;5 с) + в merge request проверка <strong>goldset + антипримеров</strong> на GigaChat.</p>
+<p class="extra">Кассеты <code>tests/cassettes/</code> нужны для повторяемых тестов без ключа. Раннер — свой, на Docker.</p>
 </div>
 </details>
 
@@ -579,7 +593,7 @@
 <summary>Открытый API?</summary>
 <div class="a">
 <p class="tldr"><a href="https://api.teacherflow.ru/docs">Swagger</a>, OpenAPI JSON, healthz/readyz.</p>
-<p class="extra">Основной потребитель — наш фронт; партнёрская интеграция — в roadmap (<code>mat-production</code>).</p>
+<p class="extra">Сейчас API в первую очередь обслуживает собственный фронт; партнёрские интеграции вынесены на следующий этап (<code>mat-production</code>).</p>
 </div>
 </details>
 
@@ -598,14 +612,14 @@
 <details>
 <summary>SSO / роли администратора?</summary>
 <div class="a">
-<p class="tldr"><strong>Нет.</strong> Один тип пользователя — учитель. Школьный админ — post-MVP.</p>
+<p class="tldr"><strong>Нет.</strong> Один тип пользователя — учитель. Роль школьного администратора — после MVP.</p>
 </div>
 </details>
 
 <details>
 <summary>Горизонтальное масштабирование / Kubernetes?</summary>
 <div class="a">
-<p class="tldr"><strong>Нет.</strong> Один pet-server, Docker Compose, nginx-proxy + Let's Encrypt.</p>
+<p class="tldr"><strong>Нет.</strong> Сейчас один сервер, Docker Compose, nginx-proxy + Let's Encrypt.</p>
 <p class="extra">Достаточно для демо и пилота; при росте — вынести workers и Redis (план в PDD).</p>
 </div>
 </details>
@@ -639,7 +653,7 @@
 <details>
 <summary>Где крутится прод?</summary>
 <div class="a">
-<p class="tldr">VPS <strong>pet-server</strong>, <code>docker compose -f infra/docker-compose.prod.yml</code>.</p>
+<p class="tldr">VPS <strong>pet-server</strong>, запуск через <code>docker compose -f infra/docker-compose.prod.yml</code>.</p>
 <p class="extra">Домены: <code>teacherflow.ru</code> (web), <code>api.teacherflow.ru</code> (API), <code>share.teacherflow.ru</code> (раздачи). Инструкция: <code>docs/deploy.md</code>.</p>
 </div>
 </details>
@@ -675,23 +689,23 @@
 <details>
 <summary>Вы просто обёртка над промптом?</summary>
 <div class="a">
-<p class="tldr">Промпт — один слой. Ещё: <strong>структурированный анализ</strong>, политики, метрики, ансамбль судей, goldset gate, продуктовый UX.</p>
-<p class="extra">Без gate любое изменение промпта ломало бы демо — у нас CI ловит регрессии.</p>
+<p class="tldr">Шаблон запроса — только один слой. Поверх него есть структурированный анализ, правила, метрики, ансамбль судей и автоматическая проверка регрессий.</p>
+<p class="extra">Без этого контура любое изменение запроса легко ломало бы результат; CI ловит такие срывы до выката.</p>
 </div>
 </details>
 
 <details>
 <summary>IRT / ФИПИ / ЕГЭ — почему не сделали?</summary>
 <div class="a">
-<p class="tldr">Нужны <strong>большие выборки ответов</strong> и предметные банки; scope MVP — классный учитель, 2–10 вариантов за урок.</p>
-<p class="extra">Методически опираемся на content-parallel forms (см. research), не на калибровку по статистике экзамена.</p>
+<p class="tldr">Для IRT нужны <strong>большие массивы реальных ответов</strong> и предметные банки. В MVP мы решаем более узкую задачу: учителю быстро получить 2–10 сопоставимых вариантов на урок.</p>
+<p class="extra">По методике опираемся на идею параллельных форм заданий (см. research), а не на экзаменационную статистическую калибровку.</p>
 </div>
 </details>
 
 <details>
 <summary>LLM галлюцинирует условие — что делаете?</summary>
 <div class="a">
-<p class="tldr">StructuralJudge + инварианты + warn/fail на карточке + ручная правка + перегенерация одного варианта.</p>
+<p class="tldr">Срабатывает многоуровневая защита: структурный судья, инварианты, предупреждение на карточке, ручная правка и точечная перегенерация одного варианта.</p>
 <p class="extra">Antipatterns ловят типовые срывы (Bloom, шаги, ответы). 100% автоматом — нереалистично обещать.</p>
 </div>
 </details>
@@ -699,7 +713,7 @@
 <details>
 <summary>Почему OCR на фото иногда кривой?</summary>
 <div class="a">
-<p class="tldr">Vision LLM + промпт v1.2 (дроби, пункты). После смены промпта нужен <strong>повторный upload</strong> фото.</p>
+<p class="tldr">Фото распознаёт vision-модель по шаблону v1.2 (дроби, пункты). После обновления шаблона фото нужно загрузить заново.</p>
 <p class="extra">Учитель всегда может поправить текст эталона перед генерацией — это ожидаемый путь.</p>
 </div>
 </details>
@@ -715,7 +729,7 @@
 <details>
 <summary>Стоимость одной генерации?</summary>
 <div class="a">
-<p class="tldr">Зависит от N, режима (быстрый/полный), числа repair. Ограничиваем семафором и retry budget.</p>
+<p class="tldr">Зависит от N, выбранного режима и числа доработок. Нагрузку ограничиваем лимитами параллельности и бюджетом повторных попыток.</p>
 <p class="extra">Точные рубли за запрос не обещаем на защите — есть лимиты в коде; биллинга для учителя в MVP нет.</p>
 </div>
 </details>
@@ -723,24 +737,24 @@
 <details>
 <summary>Что если GigaChat упал?</summary>
 <div class="a">
-<p class="tldr">Job переходит в failed, учитель видит ошибку; retry по кнопке. API остального сайта жив.</p>
-<p class="extra">Recorded mode для тестов; в проде — зависимость от внешнего SLA провайдера.</p>
+<p class="tldr">Задача помечается как неуспешная, учитель видит ошибку и может повторить запуск. Остальная часть сервиса при этом продолжает работать.</p>
+<p class="extra">Для тестов есть режим записанных ответов; в проде остаёмся зависимы от внешней доступности провайдера модели.</p>
 </div>
 </details>
 
 <details>
 <summary>Чем вы лучше конкурентов (Worksheet Crafter, etc.)?</summary>
 <div class="a">
-<p class="tldr">Фокус на <strong>сопоставимой сложности</strong> с измеримым профилем и CI gate, не только на «красивый лист».</p>
+<p class="tldr">Наш фокус — <strong>сопоставимая сложность</strong> с измеримым профилем и автоматическим контролем качества, а не просто «красивый лист».</p>
 <p class="extra">Конкурентный обзор — в research; честно: у крупных игроков больше контента, у нас — прозрачная методика для жюри кейса 4.</p>
 </div>
 </details>
 
 <details>
-<summary>Дальнейший roadmap?</summary>
+<summary>План развития после хакатона?</summary>
 <div class="a">
-<p class="tldr"><a href="https://teacherflow.ru/zakazchik/mat-roadmap">/zakazchik/mat-roadmap</a> — пилот в школе, больше предметов, SSO, API партнёров.</p>
-<p class="extra">Execution plan: <code>docs/project/09-execution-plan.md</code>.</p>
+<p class="tldr"><a href="https://teacherflow.ru/zakazchik/mat-roadmap">/zakazchik/mat-roadmap</a> — пилот в школе, расширение предметов, единый школьный вход, API для партнёров.</p>
+<p class="extra">Подробный план: <code>docs/project/09-execution-plan.md</code>.</p>
 </div>
 </details>
 
