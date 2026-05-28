@@ -142,7 +142,7 @@ def test_normalize_repairs_form_feed_inside_dollar_wrapped_equation() -> None:
 def test_simplify_fractions_for_print_compacts_mixed_fraction() -> None:
     raw = r"б) 2,8 к 1 \frac{1}{3}."
     out = simplify_fractions_for_print(raw)
-    assert "2,8 к 1⅓" in out
+    assert "2,8 к 1 1/3" in out
 
 
 @pytest.mark.fast
@@ -152,4 +152,4 @@ def test_simplify_fractions_for_print_strips_left_right_and_cdot() -> None:
     assert r"\left" not in out
     assert r"\right" not in out
     assert r"\cdot" not in out
-    assert "( ⅗ - ½ ) · ⅚." in out
+    assert "( 3/5 - 1/2 ) · 5/6." in out
