@@ -24,6 +24,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from apps.api.config import get_settings
 from apps.api.middleware import RequestIDMiddleware
+from apps.api.pipeline.job_runner import recover_interrupted_jobs
 from apps.api.ratelimit import RateLimitMiddleware
 from apps.api.routes import (
     assignments,
@@ -55,6 +56,12 @@ _SHUTDOWN_DRAIN_SECONDS = 5.0
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.background_tasks = {}
     try:
+        recovered_jobs = await recover_interrupted_jobs()
+        if recovered_jobs:
+            logger.warning(
+                "lifespan startup: recovered %d interrupted job(s)",
+                recovered_jobs,
+            )
         yield
     finally:
         tasks_list = list(app.state.background_tasks.values())
