@@ -145,14 +145,48 @@ _FRAC_IN_DOLLARS = re.compile(
     r"\$\s*\\(?:dfrac|tfrac|frac)\{([^{}]+)\}\{([^{}]+)\}\s*\$"
 )
 _FRAC_BARE = re.compile(r"\\(?:dfrac|tfrac|frac)\{([^{}]+)\}\{([^{}]+)\}")
+# Pair-delimiters that KaTeX renders but WeasyPrint can't reproduce.
+_LEFT_PAREN = re.compile(r"\\left\s*\\?([()\[\]{}|.])")
+_RIGHT_PAREN = re.compile(r"\\right\s*\\?([()\[\]{}|.])")
+# Inline operator macros — substitute Unicode equivalents.
+_LATEX_OPERATORS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\\cdot\b"), "·"),
+    (re.compile(r"\\times\b"), "×"),
+    (re.compile(r"\\div\b"), "÷"),
+    (re.compile(r"\\pm\b"), "±"),
+    (re.compile(r"\\mp\b"), "∓"),
+    (re.compile(r"\\leq\b"), "≤"),
+    (re.compile(r"\\geq\b"), "≥"),
+    (re.compile(r"\\neq\b"), "≠"),
+)
+# Bare $...$ around something that's already plain text after stripping.
+_EMPTY_INLINE_MATH = re.compile(
+    r"\$\s*([^$\\\n]*?)\s*\$"
+)
+
 
 def simplify_fractions_for_print(text: str) -> str:
-    """Use slash fractions for PDF — WeasyPrint often breaks KaTeX \\frac layout."""
+    """Reduce KaTeX math to PDF/DOCX-safe plain text.
+
+    WeasyPrint can't render KaTeX HTML's absolute positioning, so we strip
+    LaTeX wrappers (``\\left``/``\\right``/``\\cdot`` …) and convert ``\\frac``
+    to ``a/b``. Stacked fractions are later restored as CSS flex spans in the
+    PDF path (see ``apps.api.exports.fraction_html``).
+    """
     if not text:
         return text
     out = repair_json_latex_escapes(text)
     out = _FRAC_IN_DOLLARS.sub(r"\1/\2", out)
     out = _FRAC_BARE.sub(r"\1/\2", out)
+    out = _LEFT_PAREN.sub(r"\1", out)
+    out = _RIGHT_PAREN.sub(r"\1", out)
+    for pat, repl in _LATEX_OPERATORS:
+        out = pat.sub(repl, out)
+    # Drop redundant $-delimiters that survived around already-plain text.
+    def _drop_empty(match: re.Match[str]) -> str:
+        body = match.group(1)
+        return body if body else ""
+    out = _EMPTY_INLINE_MATH.sub(_drop_empty, out)
     return out
 
 

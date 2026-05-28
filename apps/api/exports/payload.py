@@ -6,6 +6,7 @@ from typing import Literal
 
 from apps.api.db.models import Task, VariantSet
 from apps.api.exports.difficulty_label import difficulty_delta_label
+from apps.api.exports.fraction_html import wrap_fractions_for_pdf
 from apps.api.exports.html_sanitize import sanitize_html
 from apps.api.exports.math_render import render_math_in_html
 from apps.api.pipeline.worksheet_strip import variant_body_html_for_export
@@ -13,7 +14,12 @@ from apps.api.pipeline.worksheet_strip import variant_body_html_for_export
 
 def _export_content_html(content: str, content_html: str | None) -> str:
     raw = variant_body_html_for_export(content, content_html)
-    return sanitize_html(render_math_in_html(raw))
+    # PDF cannot use KaTeX HTML (WeasyPrint breaks its absolute positioning);
+    # ``raw`` already has slash fractions, so we restore stacked layout via
+    # plain CSS spans and only run render_math_in_html for the residual
+    # \sqrt / \pm-style expressions that survived simplification.
+    stacked = wrap_fractions_for_pdf(raw)
+    return sanitize_html(render_math_in_html(stacked))
 
 ExportLayout = Literal["handout", "compact"]
 

@@ -94,6 +94,38 @@
       content: none;
     }
 
+    /* CSS-only stacked fractions for WeasyPrint (KaTeX HTML breaks here). */
+    .frac {
+      display: inline-block;
+      vertical-align: -0.45em;
+      text-align: center;
+      margin: 0 0.15em;
+      line-height: 1.0;
+    }
+    .frac-num {
+      display: block;
+      border-bottom: 0.8pt solid currentColor;
+      padding: 0 0.2em 0.05em;
+      font-size: 0.85em;
+      line-height: 1.05;
+    }
+    .frac-den {
+      display: block;
+      padding: 0.05em 0.2em 0;
+      font-size: 0.85em;
+      line-height: 1.05;
+    }
+    .mixfrac {
+      display: inline-block;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+    .mixfrac-int {
+      display: inline-block;
+      vertical-align: -0.05em;
+      margin-right: 0.1em;
+    }
+
   .answer-key h2 {
       font-size: 14pt;
       border-bottom: 1px solid #1a1a1a;
