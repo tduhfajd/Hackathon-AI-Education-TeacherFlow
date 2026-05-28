@@ -37,6 +37,7 @@ _JSON_LATEX_REPAIRS: tuple[tuple[str, str], ...] = (
     ("\x09imes", r"\times"),
     ("\x09heta", r"\theta"),
     ("\x09ext{", r"\text{"),
+    ("\x0dight", r"\right"),
     ("\x08eta", r"\beta"),
     ("\x08egin{", r"\begin"),
     ("\x0aeq", r"\neq"),

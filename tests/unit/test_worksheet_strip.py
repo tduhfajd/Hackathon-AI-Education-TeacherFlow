@@ -6,6 +6,7 @@ from apps.api.pipeline.worksheet_strip import (
     strip_trailing_answer_block,
     strip_worksheet_boilerplate,
     variant_body_html,
+    variant_body_html_for_export,
 )
 
 _SAMPLE_WITH_HEADER = """Самостоятельная работа № 5. Задачи на десятичные дроби
@@ -84,3 +85,12 @@ def test_variant_body_html_drops_leaked_answer_tail() -> None:
     assert "53%" not in html
     assert "9:1" not in html
     assert "256 к 4" in html
+
+
+@pytest.mark.fast
+def test_variant_body_html_for_export_keeps_katex_math() -> None:
+    text = r"2) \left( \frac{5}{6} - \frac{1}{4} \right) \cdot \frac{12}{11}"
+    html = variant_body_html_for_export(text, None)
+    assert r"$\left(" in html
+    assert r"\right)$" in html
+    assert r"$\frac{12}{11}$" in html

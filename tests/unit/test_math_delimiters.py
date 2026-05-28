@@ -73,6 +73,14 @@ def test_repair_json_latex_escapes_fixes_form_feed_frac() -> None:
 
 
 @pytest.mark.fast
+def test_repair_json_latex_escapes_fixes_carriage_return_right() -> None:
+    broken = "2) \\left( \\frac{5}{6} - \\frac{1}{4} \x0dight) \\cdot \\frac{12}{11}"
+    fixed = repair_json_latex_escapes(broken)
+    assert "\\right)" in fixed
+    assert "\x0d" not in fixed
+
+
+@pytest.mark.fast
 def test_normalize_wraps_bare_frac_after_json_repair() -> None:
     raw = "2) Значение \x0crac{4x + 3}{3} при $x = 5$."
     out = normalize_caret_math_delimiters(raw)

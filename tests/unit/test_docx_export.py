@@ -36,3 +36,17 @@ def test_render_variant_set_docx_contains_cyrillic() -> None:
     assert "Квадратные уравнения" in xml
     assert "Вариант 1" in xml
     assert "Ответы" in xml
+
+
+@pytest.mark.fast
+def test_render_variant_set_docx_compacts_common_mixed_fractions() -> None:
+    payload = {
+        **_PAYLOAD,
+        "variants": [
+            {"idx": 1, "content": "Найдите отношение: 2,8 к 1 1/3", "answer": "—"},
+        ],
+    }
+    data = render_variant_set_docx(payload)
+    with zipfile.ZipFile(BytesIO(data)) as zf:
+        xml = zf.read("word/document.xml").decode("utf-8")
+    assert "2,8 к 1⅓" in xml
