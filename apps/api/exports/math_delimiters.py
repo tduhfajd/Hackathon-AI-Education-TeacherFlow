@@ -146,6 +146,24 @@ _FRAC_IN_DOLLARS = re.compile(
 )
 _FRAC_BARE = re.compile(r"\\(?:dfrac|tfrac|frac)\{([^{}]+)\}\{([^{}]+)\}")
 
+_VULGAR_FRACTIONS: tuple[tuple[str, str], ...] = (
+    ("1/2", "½"),
+    ("1/3", "⅓"),
+    ("2/3", "⅔"),
+    ("1/4", "¼"),
+    ("3/4", "¾"),
+    ("1/5", "⅕"),
+    ("2/5", "⅖"),
+    ("3/5", "⅗"),
+    ("4/5", "⅘"),
+    ("1/6", "⅙"),
+    ("5/6", "⅚"),
+    ("1/8", "⅛"),
+    ("3/8", "⅜"),
+    ("5/8", "⅝"),
+    ("7/8", "⅞"),
+)
+
 
 def simplify_fractions_for_print(text: str) -> str:
     """Use slash fractions for PDF — WeasyPrint often breaks KaTeX \\frac layout."""
@@ -154,6 +172,9 @@ def simplify_fractions_for_print(text: str) -> str:
     out = repair_json_latex_escapes(text)
     out = _FRAC_IN_DOLLARS.sub(r"\1/\2", out)
     out = _FRAC_BARE.sub(r"\1/\2", out)
+    # Keep mixed fractions readable in print (same visual style as DOCX export).
+    for frac, glyph in _VULGAR_FRACTIONS:
+        out = re.sub(rf"\b(\d+)\s+{re.escape(frac)}\b", rf"\1{glyph}", out)
     return out
 
 
