@@ -91,6 +91,6 @@ def test_variant_body_html_drops_leaked_answer_tail() -> None:
 def test_variant_body_html_for_export_keeps_katex_math() -> None:
     text = r"2) \left( \frac{5}{6} - \frac{1}{4} \right) \cdot \frac{12}{11}"
     html = variant_body_html_for_export(text, None)
-    assert r"\frac" not in html
-    assert "5/6" in html
-    assert "12/11" in html
+    assert r"$\left(" in html
+    assert r"\right)$" in html
+    assert r"$\frac{12}{11}$" in html

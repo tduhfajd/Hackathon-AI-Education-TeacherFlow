@@ -221,7 +221,7 @@ def variant_body_html(text: str, content_html: str | None = None) -> str:
 
 
 def variant_body_html_for_export(text: str, content_html: str | None = None) -> str:
-    """PDF/DOCX path: slash fractions instead of KaTeX \\frac (WeasyPrint-safe)."""
+    """PDF/DOCX path: keep math equivalent to in-app card rendering."""
     from apps.api.exports.html_sanitize import html_to_plain_text, sanitize_html
     from apps.api.exports.text_format import format_plain_text_to_html
 
@@ -231,7 +231,7 @@ def variant_body_html_for_export(text: str, content_html: str | None = None) -> 
     return sanitize_html(
         format_plain_text_to_html(
             stripped,
-            print_friendly_math=True,
+            print_friendly_math=False,
             render_task_list=False,
         )
     )
