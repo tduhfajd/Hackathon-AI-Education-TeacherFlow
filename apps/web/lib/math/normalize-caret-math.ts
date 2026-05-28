@@ -27,6 +27,9 @@ const JSON_LATEX_REPAIRS: [string, string][] = [
 const BARE_LATEX_INLINE =
   /(?<!\$)(\\(?:frac|dfrac|tfrac)\{[^{}]+\}\{[^{}]+\}|\\sqrt\{[^{}]+\}|\\(?:times|cdot|div|pm|mp|leq|geq|neq))(?!\$)/g;
 
+const LEFT_RIGHT_INLINE =
+  /(?<!\$)(\\left(?:\\\(|\\\)|\\\[|\\\]|\\\{|\\\}|\\\||[()\[\]{}|.])[\s\S]*?\\right(?:\\\(|\\\)|\\\[|\\\]|\\\{|\\\}|\\\||[()\[\]{}|.]))(?!\$)/g;
+
 const VARIABLE_PM_ANSWER =
   /(?<!\$)([a-zA-Z](?:_\{?[^{}]+\}?)?\s*=\s*\\pm\s*-?\d+(?:\.\d+)?)(?!\$)/g;
 
@@ -39,7 +42,11 @@ function repairJsonLatexEscapes(text: string): string {
 }
 
 function wrapBareLatexExpressions(text: string): string {
-  return text.replace(BARE_LATEX_INLINE, (cmd) => `$${cmd}$`);
+  let out = text.replace(LEFT_RIGHT_INLINE, (expr) => `$${expr}$`);
+  out = mapOutsideMathDelimiters(out, (segment) =>
+    segment.replace(BARE_LATEX_INLINE, (cmd) => `$${cmd}$`),
+  );
+  return out;
 }
 
 const BLOCK_MATH_RE = /\$\$([\s\S]+?)\$\$/g;
