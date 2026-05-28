@@ -164,6 +164,18 @@ _VULGAR_FRACTIONS: tuple[tuple[str, str], ...] = (
     ("7/8", "⅞"),
 )
 
+_SUPERSCRIPT_DIGITS = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
+_SUBSCRIPT_DIGITS = str.maketrans("0123456789", "₀₁₂₃₄₅₆₇₈₉")
+
+
+def _to_stacked_fraction(match: re.Match[str]) -> str:
+    numerator = match.group(1)
+    denominator = match.group(2)
+    return (
+        f"{numerator.translate(_SUPERSCRIPT_DIGITS)}⁄"
+        f"{denominator.translate(_SUBSCRIPT_DIGITS)}"
+    )
+
 
 def simplify_fractions_for_print(text: str) -> str:
     """Use slash fractions for PDF — WeasyPrint often breaks KaTeX \\frac layout."""
@@ -181,6 +193,8 @@ def simplify_fractions_for_print(text: str) -> str:
     # Keep mixed fractions readable in print (same visual style as DOCX export).
     for frac, glyph in _VULGAR_FRACTIONS:
         out = re.sub(rf"\b(\d+)\s+{re.escape(frac)}\b", rf"\1{glyph}", out)
+    # Render generic fractions in a more fraction-like text form.
+    out = re.sub(r"\b(\d{1,3})/(\d{1,3})\b", _to_stacked_fraction, out)
     return out
 
 
