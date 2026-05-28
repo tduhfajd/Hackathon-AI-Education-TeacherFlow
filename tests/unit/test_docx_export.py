@@ -39,7 +39,7 @@ def test_render_variant_set_docx_contains_cyrillic() -> None:
 
 
 @pytest.mark.fast
-def test_render_variant_set_docx_keeps_mixed_fractions_linear() -> None:
+def test_render_variant_set_docx_compacts_common_mixed_fractions() -> None:
     payload = {
         **_PAYLOAD,
         "variants": [
@@ -49,4 +49,4 @@ def test_render_variant_set_docx_keeps_mixed_fractions_linear() -> None:
     data = render_variant_set_docx(payload)
     with zipfile.ZipFile(BytesIO(data)) as zf:
         xml = zf.read("word/document.xml").decode("utf-8")
-    assert "2,8 к 1 1/3" in xml
+    assert "2,8 к 1⅓" in xml
