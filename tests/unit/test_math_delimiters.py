@@ -8,6 +8,7 @@ from apps.api.exports.math_delimiters import (
     normalize_caret_math_delimiters,
     reference_uses_latex_delimiters,
     repair_json_latex_escapes,
+    simplify_fractions_for_print,
     wrap_bare_latex_expressions,
 )
 
@@ -135,3 +136,10 @@ def test_normalize_repairs_form_feed_inside_dollar_wrapped_equation() -> None:
     assert "\x0c" not in out
     assert "1\\frac{5}{8}" in out
     assert out.count("$") == 2
+
+
+@pytest.mark.fast
+def test_simplify_fractions_for_print_compacts_mixed_fraction() -> None:
+    raw = r"б) 2,8 к 1 \frac{1}{3}."
+    out = simplify_fractions_for_print(raw)
+    assert "2,8 к 1⅓" in out
