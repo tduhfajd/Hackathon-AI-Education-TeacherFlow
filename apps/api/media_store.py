@@ -16,6 +16,11 @@ _ALLOWED_MIME: dict[str, str] = {
     "image/gif": ".gif",
 }
 
+_ALLOWED_DOC_MIME: dict[str, str] = {
+    "text/plain": ".txt",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+}
+
 _MEDIA_ID_RE = re.compile(r"^[a-f0-9-]{36}$")
 
 
@@ -53,6 +58,34 @@ def find_media_path(media_id: str) -> Path | None:
     root = media_root()
     for ext in _ALLOWED_MIME.values():
         path = root / f"{media_id}{ext}"
+        if path.is_file():
+            return path
+    return None
+
+
+def save_document(*, data: bytes, content_type: str) -> tuple[str, Path]:
+    """Persist an uploaded methodical-material file; return (blob_ref, path).
+
+    blob_ref is a bare uuid (no extension), matching the image media pattern.
+    Only docx/txt are accepted in the current contour.
+    """
+    ext = _ALLOWED_DOC_MIME.get(content_type.lower())
+    if ext is None:
+        raise ValueError(f"unsupported document type: {content_type}")
+
+    blob_ref = str(uuid.uuid4())
+    dest = media_root() / f"{blob_ref}{ext}"
+    dest.write_bytes(data)
+    return blob_ref, dest
+
+
+def find_document_path(blob_ref: str) -> Path | None:
+    """Resolve a stored document by blob_ref, probing known doc extensions."""
+    if not _MEDIA_ID_RE.match(blob_ref):
+        return None
+    root = media_root()
+    for ext in _ALLOWED_DOC_MIME.values():
+        path = root / f"{blob_ref}{ext}"
         if path.is_file():
             return path
     return None

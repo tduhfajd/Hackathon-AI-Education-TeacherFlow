@@ -458,3 +458,58 @@ class VotingDecision(BaseModel):
         max_length=10,
         description="Human-readable reasons (joined judge reasonings) for UI display.",
     )
+
+
+# --- Methodical advisor (advisory compliance) ------------------------------
+#
+# Decoupled, advisory-only check of a finished variant set against teacher
+# methodical materials. By design there is NO "block" severity — the result
+# never gates generation. Severity is a closed Literal so the LLM cannot
+# invent a blocking level.
+
+MethodicalSeverity = Literal["ok", "warn"]
+MethodicalOverall = Literal["aligned", "minor_issues"]
+
+
+class MethodicalNote(BaseModel):
+    """One advisory observation about the variant set vs. the materials."""
+
+    severity: MethodicalSeverity
+    axis: str = Field(
+        ...,
+        min_length=1,
+        max_length=40,
+        description="Aspect checked, e.g. тема|сложность|термины|формат|критерии.",
+    )
+    message: str = Field(..., min_length=1, max_length=600)
+    variant_indexes: list[int] = Field(
+        default_factory=list,
+        max_length=10,
+        description="0-indexed variants this note refers to; empty = whole set.",
+    )
+
+
+class MethodicalAdvice(BaseModel):
+    """Advisory compliance result stored in variant_sets.methodical_advice_json.
+
+    ``status`` is ``ok`` for a successful check and ``error`` for fail-open
+    (advisor unavailable). Never contains blocking verdicts — see module note.
+    """
+
+    status: Literal["ok", "error"] = "ok"
+    overall: MethodicalOverall = "aligned"
+    notes: list[MethodicalNote] = Field(default_factory=list, max_length=30)
+    material_ids: list[int] = Field(default_factory=list, max_length=20)
+    checked_at: str | None = Field(
+        default=None, description="ISO-8601 timestamp set by the endpoint."
+    )
+    error: str | None = None
+
+    @model_validator(mode="after")
+    def _overall_matches_notes(self) -> "MethodicalAdvice":
+        # On a successful check, presence of any warn note implies minor_issues;
+        # keeps the badge honest. Skipped for error status (notes empty).
+        if self.status == "ok":
+            has_warn = any(n.severity == "warn" for n in self.notes)
+            self.overall = "minor_issues" if has_warn else "aligned"
+        return self

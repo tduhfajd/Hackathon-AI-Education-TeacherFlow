@@ -43,6 +43,7 @@ def test_all_tables_registered() -> None:
         "class_members",
         "variant_set_assignments",
         "assignment_rows",
+        "methodical_materials",
     }
     assert set(Base.metadata.tables.keys()) == expected
 

@@ -10,7 +10,7 @@ import {
 } from "@/components/layout/app-shell-header";
 import type { ProductIconName } from "@/lib/product-icons";
 
-type NavKey = "dashboard" | "library" | "classes" | "stats";
+type NavKey = "dashboard" | "library" | "methodical" | "classes" | "stats";
 
 const MAIN_NAV: {
   key: NavKey;
@@ -20,6 +20,7 @@ const MAIN_NAV: {
 }[] = [
   { key: "dashboard", href: "/dashboard", label: "Рабочий стол", icon: "clipboard-list" },
   { key: "library", href: "/library", label: "Библиотека", icon: "library" },
+  { key: "methodical", href: "/methodical", label: "Методматериалы", icon: "book-open" },
   { key: "classes", href: "/classes", label: "Классы", icon: "users" },
   { key: "stats", href: "/stats", label: "Статистика", icon: "sigma" },
 ];
@@ -29,6 +30,7 @@ function activeNavKey(pathname: string): NavKey | null {
     return "dashboard";
   }
   if (pathname === "/library") return "library";
+  if (pathname.startsWith("/methodical")) return "methodical";
   if (pathname.startsWith("/classes")) return "classes";
   if (pathname === "/stats") return "stats";
   return null;

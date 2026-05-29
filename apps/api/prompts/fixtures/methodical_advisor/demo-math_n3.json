@@ -1,0 +1,30 @@
+{
+  "_meta": {
+    "prompt": "methodical_advisor",
+    "fixture_id": "demo-math",
+    "n": 3,
+    "note": "Fake-backend fixture for deterministic demo/tests. Aligned set with one advisory warn."
+  },
+  "status": "ok",
+  "overall": "minor_issues",
+  "notes": [
+    {
+      "severity": "ok",
+      "axis": "тема",
+      "message": "Все варианты остаются в рамках темы «Пропорции и отношения» из методички — выхода за пределы изученного нет.",
+      "variant_indexes": []
+    },
+    {
+      "severity": "ok",
+      "axis": "формат",
+      "message": "Формат задания и формат ответа (числовой) сохранены во всех вариантах.",
+      "variant_indexes": [0, 1, 2]
+    },
+    {
+      "severity": "warn",
+      "axis": "сложность",
+      "message": "Вариант 2 использует трёхзначные числа — на грани верхней планки сложности по методичке для 6 класса. Рекомендуется снизить до двузначных.",
+      "variant_indexes": [2]
+    }
+  ]
+}

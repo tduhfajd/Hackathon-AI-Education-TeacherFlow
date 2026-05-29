@@ -28,6 +28,7 @@ import { VariantCard } from "@/components/variants/variant-card";
 import { VariantDiffView } from "@/components/variants/variant-diff-view";
 import { GenerationProgressRail } from "@/components/variants/generation-status";
 import { EquivalenceProofPanel } from "@/components/variants/equivalence-proof";
+import { MethodicalCheckPanel } from "@/components/variants/methodical-check-panel";
 import { TrustStrip } from "@/components/variants/trust-strip";
 import { VerdictHeader } from "@/components/variants/verdict-header";
 import { useGenerationFlow } from "@/components/variants/use-generation-flow";
@@ -397,6 +398,7 @@ function GenerationSection({
         state={state}
         taskId={task.id}
         taskTitle={task.title}
+        taskSubject={task.subject}
         referenceText={task.original_text}
         referenceTextHtml={task.original_text_html}
         viewMode={viewMode}
@@ -474,6 +476,7 @@ function GenerationResult({
   state,
   taskId,
   taskTitle,
+  taskSubject,
   referenceText,
   referenceTextHtml,
   viewMode,
@@ -487,6 +490,7 @@ function GenerationResult({
   state: ReturnType<typeof useGenerationFlow>["state"];
   taskId: number;
   taskTitle: string;
+  taskSubject: string;
   referenceText: string;
   referenceTextHtml?: string | null;
   viewMode: "cards" | "diff";
@@ -561,6 +565,12 @@ function GenerationResult({
           <BeginnerHint hintId="equivalence-proof">
             <EquivalenceProofPanel variantSet={variantSet} />
           </BeginnerHint>
+          <MethodicalCheckPanel
+            variantSetId={variantSet.id}
+            taskSubject={taskSubject}
+            initialAdvice={variantSet.methodical_advice}
+            fixtureId={`user-${taskId}`}
+          />
         </>
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
