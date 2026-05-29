@@ -3,50 +3,38 @@
 import * as React from "react";
 
 import {
+  AXIS_HINTS,
+  AXIS_TOLERANCE,
   axesForSubject,
+  axisValueLabel,
   normalizeProfileToAxes,
-  type FingerprintSeries,
 } from "./fingerprint-utils";
 import type { EvaluationModel } from "./parse-evaluation";
-
-const WIDTH = 360;
-const HEIGHT = 200;
-const PAD = { top: 16, right: 12, bottom: 36, left: 12 };
 
 interface Props {
   model: EvaluationModel;
 }
 
-function buildSeries(model: EvaluationModel): FingerprintSeries[] {
-  const axes = axesForSubject(model.subject);
-  const out: FingerprintSeries[] = [];
-  if (model.referenceProfile) {
-    out.push({
-      key: "ref",
-      label: "Эталон",
-      isReference: true,
-      values: normalizeProfileToAxes(model.referenceProfile, axes),
-    });
-  }
-  for (const v of model.variants) {
-    if (!v.profile) continue;
-    out.push({
-      key: `v-${v.idx}`,
-      label: `Вариант ${v.idx + 1}`,
-      isReference: false,
-      values: normalizeProfileToAxes(v.profile, axes),
-    });
-  }
-  return out;
+const REF_COLOR = "hsl(var(--verdict-pass))";
+const VARIANT_COLOR = "hsl(var(--primary))";
+
+function clamp01(x: number): number {
+  return Math.min(Math.max(x, 0), 1);
 }
 
 export function DifficultyFingerprint({ model }: Props) {
   const axes = axesForSubject(model.subject);
-  const series = buildSeries(model);
-  const plotW = WIDTH - PAD.left - PAD.right;
-  const plotH = HEIGHT - PAD.top - PAD.bottom;
+  const refValues = model.referenceProfile
+    ? normalizeProfileToAxes(model.referenceProfile, axes)
+    : null;
 
-  if (axes.length === 0 || series.length === 0) {
+  const variantsWithProfile = model.variants.filter((v) => v.profile != null);
+  const variantSeries = variantsWithProfile.map((v) => ({
+    idx: v.idx,
+    values: normalizeProfileToAxes(v.profile, axes),
+  }));
+
+  if (axes.length === 0 || variantSeries.length === 0) {
     return (
       <p className="text-xs text-muted-foreground">
         Отпечаток сложности недоступен — перегенерируйте набор в полном режиме.
@@ -54,80 +42,147 @@ export function DifficultyFingerprint({ model }: Props) {
     );
   }
 
-  const xAt = (i: number) =>
-    PAD.left + (axes.length <= 1 ? plotW / 2 : (i / (axes.length - 1)) * plotW);
+  // Per-axis: how many variants land outside the эталон tolerance band.
+  const perAxis = axes.map((axis, i) => {
+    const refT = refValues ? refValues[i] : null;
+    const offCount =
+      refT == null
+        ? 0
+        : variantSeries.filter((s) => Math.abs(s.values[i] - refT) > AXIS_TOLERANCE)
+            .length;
+    return {
+      axis,
+      refT,
+      offCount,
+      matched: refT != null && offCount === 0,
+      refLabel: axisValueLabel(axis.id, model.referenceProfile),
+      variantTs: variantSeries.map((s) => s.values[i]),
+    };
+  });
 
-  const yAt = (t: number) => PAD.top + (1 - t) * plotH;
-
-  const linePoints = (values: number[]) =>
-    values.map((t, i) => `${xAt(i)},${yAt(t)}`).join(" ");
-
-  const profilesWithData = model.variants.filter((v) => v.profile).length;
-  const aligned =
-    profilesWithData > 0 &&
-    series.length > 1 &&
-    series
-      .slice(1)
-      .every(
-        (s) =>
-          s.values.length === series[0].values.length &&
-          s.values.every((v, i) => Math.abs(v - series[0].values[i]) < 0.08),
-      );
+  const alignedAxes = perAxis.filter((p) => p.matched).length;
+  const comparable = refValues != null;
+  const allAligned = comparable && alignedAxes === axes.length;
 
   return (
-    <div className="space-y-2">
-      <svg
-        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-        className="w-full max-w-md text-foreground"
-        role="img"
-        aria-label="Отпечаток сложности: профили вариантов наложены на эталон"
-      >
-        {axes.map((axis, i) => (
-          <g key={axis.id}>
-            <line
-              x1={xAt(i)}
-              y1={PAD.top}
-              x2={xAt(i)}
-              y2={PAD.top + plotH}
-              stroke="currentColor"
-              strokeOpacity={0.15}
-            />
-            <text
-              x={xAt(i)}
-              y={HEIGHT - 8}
-              textAnchor="middle"
-              className="fill-muted-foreground text-[9px]"
-            >
-              {axis.label}
-            </text>
-          </g>
-        ))}
-        {series.map((s) => (
-          <polyline
-            key={s.key}
-            points={linePoints(s.values)}
-            fill="none"
-            stroke={
-              s.isReference
-                ? "hsl(var(--verdict-pass))"
-                : "hsl(var(--primary))"
-            }
-            strokeWidth={s.isReference ? 2.5 : 1.25}
-            strokeDasharray={s.isReference ? "6 3" : undefined}
-            strokeOpacity={s.isReference ? 1 : 0.55}
+    <div className="space-y-3">
+      {/* Legend — tells the reader what the marks mean before they read the rows. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5">
+          <span
+            className="inline-block size-2 rotate-45"
+            style={{ background: REF_COLOR }}
           />
-        ))}
-      </svg>
+          эталон
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span
+            className="inline-block size-2 rounded-full"
+            style={{ background: VARIANT_COLOR }}
+          />
+          вариант
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span
+            className="inline-block h-2 w-4 rounded-full"
+            style={{ background: "hsl(var(--verdict-pass) / 0.22)" }}
+          />
+          допустимое отклонение
+        </span>
+      </div>
+
+      <ul className="space-y-2.5">
+        {perAxis.map((p) => {
+          const bandLeft = p.refT != null ? clamp01(p.refT - AXIS_TOLERANCE) : 0;
+          const bandRight = p.refT != null ? clamp01(p.refT + AXIS_TOLERANCE) : 0;
+          return (
+            <li
+              key={p.axis.id}
+              className="space-y-1"
+              aria-label={`Ось ${p.axis.label}: эталон ${p.refLabel}, ${
+                p.matched ? "варианты совпадают" : `${p.offCount} вне зоны`
+              }`}
+            >
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-xs font-medium text-foreground">
+                  {p.axis.label}{" "}
+                  <span className="font-normal text-muted-foreground">
+                    · {AXIS_HINTS[p.axis.id]}
+                  </span>
+                </span>
+                {p.refT == null ? (
+                  <span className="text-[10px] text-muted-foreground">нет эталона</span>
+                ) : p.matched ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[hsl(var(--verdict-pass)/0.12)] px-1.5 py-0.5 text-[10px] font-medium text-[hsl(var(--verdict-pass))]">
+                    ✓ совпадает
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400">
+                    ⚠ {p.offCount} вне зоны
+                  </span>
+                )}
+              </div>
+
+              <div className="relative h-4">
+                {/* baseline track */}
+                <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border" />
+                {/* tolerance band around эталон */}
+                {p.refT != null && (
+                  <div
+                    className="absolute top-1/2 h-2 -translate-y-1/2 rounded-full"
+                    style={{
+                      left: `${bandLeft * 100}%`,
+                      width: `${(bandRight - bandLeft) * 100}%`,
+                      background: "hsl(var(--verdict-pass) / 0.22)",
+                    }}
+                  />
+                )}
+                {/* variant dots */}
+                {p.variantTs.map((t, vi) => (
+                  <span
+                    key={vi}
+                    className="absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-1 ring-card"
+                    style={{
+                      left: `${clamp01(t) * 100}%`,
+                      background: VARIANT_COLOR,
+                      opacity: 0.75,
+                    }}
+                  />
+                ))}
+                {/* эталон marker on top */}
+                {p.refT != null && (
+                  <span
+                    className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 ring-1 ring-card"
+                    style={{ left: `${p.refT * 100}%`, background: REF_COLOR }}
+                  />
+                )}
+              </div>
+
+              <div className="text-[11px] text-muted-foreground">
+                Эталон:{" "}
+                <span className="font-medium text-foreground/80">{p.refLabel}</span>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
       <p className="text-xs text-foreground/80">
-        {aligned ? (
+        {!comparable ? (
           <>
-            Линии совпадают — сложность сохранена по всем осям (
-            {profilesWithData} из {model.total} вариантов с профилем).
+            Профиль эталона недоступен — показаны только позиции вариантов. Чтобы
+            увидеть зону соответствия, проанализируйте эталон и перегенерируйте
+            набор.
+          </>
+        ) : allAligned ? (
+          <>
+            Все {variantSeries.length} из {model.total} вариантов попали в зону
+            эталона по всем {axes.length} осям — сложность сохранена.
           </>
         ) : (
           <>
-            Наложение профилей эталона и вариантов: чем ближе линии, тем равнее
-            сложность. Профиль есть у {profilesWithData} из {model.total}.
+            Совпадение по {alignedAxes} из {axes.length} осей. Где стоит «вне зоны» —
+            вариант отклонился от уровня эталона; проверьте эти задания вручную.
           </>
         )}
       </p>
