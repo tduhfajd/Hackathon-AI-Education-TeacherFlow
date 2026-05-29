@@ -14,7 +14,7 @@ Wires the full end-to-end generation pipeline with speed optimizations
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 from apps.api.llm.metrics import get_llm_metrics, reset_llm_metrics
@@ -68,6 +68,7 @@ class PipelineResult:
     difficulty_results: list[DifficultyJudgeOutput]
     semantic_result: SemanticJudgeOutput
     repair_attempts: int
+    variant_profiles: dict[int, AnalyzerOutput] = field(default_factory=dict)
     llm_calls_total: int = 0
     llm_calls_skipped: int = 0
     llm_tokens_total: int = 0
@@ -153,6 +154,7 @@ def run_pipeline(
     semantic_result: SemanticJudgeOutput | None = None
     judge_sources: JudgeSources | None = None
     last_changed_idxs: set[int] | None = None
+    final_variant_profiles: dict[int, AnalyzerOutput] = {}
 
     while True:
         _step("judge")
@@ -212,6 +214,7 @@ def run_pipeline(
             request_id=request_id,
             reference_text=task_text,
         )
+        final_variant_profiles = variant_profiles
         decisions: list[VotingDecision] = []
         for v in variants.variants:
             distance = compute_profile_distance(
@@ -264,6 +267,7 @@ def run_pipeline(
         difficulty_results=difficulty_results,
         semantic_result=semantic_result,
         repair_attempts=repair_attempts,
+        variant_profiles=final_variant_profiles,
         llm_calls_total=metrics.calls_total,
         llm_calls_skipped=metrics.calls_skipped,
         llm_tokens_total=metrics.tokens_total,

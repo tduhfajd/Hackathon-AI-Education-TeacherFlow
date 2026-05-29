@@ -336,6 +336,18 @@ export interface SemanticVerdict {
   reasoning: string;
 }
 
+/** Per-variant difficulty axes (Equivalence Proof fingerprint). */
+export interface VariantProfileAxes {
+  steps?: number;
+  operations?: string[];
+  bloom_level?: string;
+  lexical_complexity?: string;
+  answer_form?: string;
+  numeric_range_class?: string | null;
+  cefr_level?: string | null;
+  grammar_targets?: string[] | null;
+}
+
 export interface VariantJudgeResults {
   /** Progressive UI: variants visible before judges finish. */
   draft?: boolean;
@@ -351,6 +363,7 @@ export interface VariantJudgeResults {
     difficulty?: string;
     semantic?: string;
   };
+  profile?: VariantProfileAxes;
 }
 
 export interface VariantPayload {
