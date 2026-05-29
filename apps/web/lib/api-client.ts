@@ -407,7 +407,149 @@ export interface VariantSet {
   quality_mode?: QualityMode;
   variants: VariantPayload[];
   latest_job: LatestJob | null;
+  /** Advisory methodical-compliance result; null until a check is run. */
+  methodical_advice?: MethodicalAdvice | null;
 }
+
+// --- Methodical materials + advisory compliance ---------------------------
+
+export type MethodicalSeverity = "ok" | "warn";
+export type MethodicalOverall = "aligned" | "minor_issues";
+
+export interface MethodicalNote {
+  severity: MethodicalSeverity;
+  axis: string;
+  message: string;
+  variant_indexes: number[];
+}
+
+export interface MethodicalAdvice {
+  status: "ok" | "error";
+  overall: MethodicalOverall;
+  notes: MethodicalNote[];
+  material_ids: number[];
+  checked_at: string | null;
+  error?: string | null;
+}
+
+export type MaterialType =
+  | "methodichka"
+  | "rabochaya_programma"
+  | "ktp"
+  | "criteria"
+  | "demoversiya"
+  | "trebovaniya"
+  | "custom";
+
+export type MaterialScope = "general" | "subject";
+
+export interface MethodicalMaterial {
+  id: number;
+  title: string;
+  material_type: MaterialType;
+  scope: MaterialScope;
+  subject: string | null;
+  grade_level: number | null;
+  course_slug: string | null;
+  topic_tag: string | null;
+  source_type: string;
+  char_count: number;
+  has_blob: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MethodicalMaterialDetail extends MethodicalMaterial {
+  extracted_text: string;
+}
+
+export interface MethodicalMaterialUpload extends MethodicalMaterial {
+  truncated: boolean;
+}
+
+export interface MethodicalListParams {
+  q?: string;
+  subject?: string;
+  grade?: number;
+  material_type?: string;
+  scope?: string;
+}
+
+export interface UploadMaterialFields {
+  title: string;
+  material_type: MaterialType;
+  scope: MaterialScope;
+  subject?: string;
+  grade_level?: number;
+  course_slug?: string;
+  topic_tag?: string;
+}
+
+export interface UpdateMaterialRequest {
+  title?: string;
+  material_type?: MaterialType;
+  scope?: MaterialScope;
+  subject?: string;
+  grade_level?: number;
+  course_slug?: string;
+  topic_tag?: string;
+  extracted_text?: string;
+}
+
+export const methodical = {
+  list: (params?: MethodicalListParams) => {
+    const search = new URLSearchParams();
+    if (params?.q?.trim()) search.set("q", params.q.trim());
+    if (params?.subject?.trim()) search.set("subject", params.subject.trim());
+    if (params?.grade !== undefined) search.set("grade", String(params.grade));
+    if (params?.material_type) search.set("material_type", params.material_type);
+    if (params?.scope) search.set("scope", params.scope);
+    const qs = search.toString();
+    return apiGet<MethodicalMaterial[]>(`/methodical${qs ? `?${qs}` : ""}`);
+  },
+  get: (id: number) =>
+    apiGet<MethodicalMaterialDetail>(`/methodical/${id}`),
+  update: (id: number, body: UpdateMaterialRequest) =>
+    apiPatch<MethodicalMaterial>(`/methodical/${id}`, body),
+  delete: (id: number) => apiDelete<void>(`/methodical/${id}`),
+  downloadPath: (id: number) => `${BASE}/methodical/${id}/download`,
+  upload: async (
+    file: File,
+    fields: UploadMaterialFields
+  ): Promise<MethodicalMaterialUpload> => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("title", fields.title);
+    form.append("material_type", fields.material_type);
+    form.append("scope", fields.scope);
+    if (fields.subject) form.append("subject", fields.subject);
+    if (fields.grade_level !== undefined) {
+      form.append("grade_level", String(fields.grade_level));
+    }
+    if (fields.course_slug) form.append("course_slug", fields.course_slug);
+    if (fields.topic_tag) form.append("topic_tag", fields.topic_tag);
+    const token = getToken();
+    const res = await fetch(`${BASE}/methodical/upload`, {
+      method: "POST",
+      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: form,
+    });
+    if (!res.ok) {
+      let parsed: unknown;
+      try {
+        parsed = await res.json();
+      } catch {
+        parsed = await res.text();
+      }
+      const detail =
+        typeof parsed === "object" && parsed !== null && "detail" in parsed
+          ? String((parsed as { detail: unknown }).detail)
+          : `HTTP ${res.status}`;
+      throw new ApiError(res.status, parsed, detail);
+    }
+    return res.json() as Promise<MethodicalMaterialUpload>;
+  },
+};
 
 export type VariationType =
   | "numbers"
@@ -621,6 +763,14 @@ export const variantSets = {
     apiPost<VariantPayload>(
       `/variant_sets/${variantSetId}/variants/${variantIdx}/refine`,
       { instruction }
+    ),
+  methodicalCheck: (
+    variantSetId: number,
+    body: { material_ids?: number[]; auto?: boolean; fixture_id?: string }
+  ) =>
+    apiPost<MethodicalAdvice>(
+      `/variant_sets/${variantSetId}/methodical-check`,
+      body
     ),
   exportPdf: (
     variantSetId: number,

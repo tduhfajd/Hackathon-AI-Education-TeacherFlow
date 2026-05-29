@@ -72,6 +72,20 @@ SHARE_KINDS = ("variant_card", "variant_set_legacy")
 SHARE_KIND_VARIANT_CARD = "variant_card"
 SHARE_KIND_VARIANT_SET_LEGACY = "variant_set_legacy"
 
+# Methodical materials (advisory compliance feature). Free-text topic tag, no
+# taxonomy. source_type limited to docx/txt in the minimal contour (pdf/img later).
+MATERIAL_TYPES = (
+    "methodichka",        # методичка
+    "rabochaya_programma",  # рабочая программа
+    "ktp",                # календарно-тематическое планирование
+    "criteria",           # критерии оценивания
+    "demoversiya",        # демоверсия
+    "trebovaniya",        # школьные требования
+    "custom",             # собственные примеры
+)
+MATERIAL_SCOPES = ("general", "subject")
+MATERIAL_SOURCE_TYPES = ("docx", "txt")
+
 
 class User(Base):
     __tablename__ = "users"
@@ -91,6 +105,9 @@ class User(Base):
 
     tasks: Mapped[list[Task]] = relationship(back_populates="user", cascade="all, delete-orphan")
     classes: Mapped[list[SchoolClass]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    methodical_materials: Mapped[list[MethodicalMaterial]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
 
@@ -216,6 +233,10 @@ class VariantSet(Base):
     # difficulty profile without re-running the pipeline. Populated by the
     # job_runner after run_pipeline completes.
     analyzed_profile_json: Mapped[dict | None] = mapped_column(_JSONB, nullable=True)
+    # Advisory methodical-compliance result, written by the decoupled
+    # POST /variant_sets/{id}/methodical-check endpoint. NULL until checked.
+    # Never gates generation — generation never reads or writes this column.
+    methodical_advice_json: Mapped[dict | None] = mapped_column(_JSONB, nullable=True)
     status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="pending")
     idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
@@ -461,3 +482,64 @@ class ModificationEvent(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+class MethodicalMaterial(Base):
+    """Teacher-uploaded reference material for advisory compliance checks.
+
+    Stored per-user. ``extracted_text`` is the normalized parse used by the
+    methodical advisor; ``blob_ref`` points at the original file in media_store
+    (kept for download + future RAG). Scope is either ``general`` (applies to
+    any task) or ``subject`` (bound to subject/grade/course). ``topic_tag`` is a
+    free-text label — there is no topic taxonomy by design.
+
+    Invariant (enforced at the request layer): scope=general ⇒ subject/
+    grade_level/course_slug are NULL; scope=subject ⇒ subject is required.
+    """
+
+    __tablename__ = "methodical_materials"
+    __table_args__ = (
+        CheckConstraint(
+            f"material_type IN {MATERIAL_TYPES!r}",
+            name="material_type_enum",
+        ),
+        CheckConstraint(
+            f"scope IN {MATERIAL_SCOPES!r}",
+            name="material_scope_enum",
+        ),
+        CheckConstraint(
+            f"source_type IN {MATERIAL_SOURCE_TYPES!r}",
+            name="material_source_type_enum",
+        ),
+        Index(
+            "ix_methodical_materials_user_id_created_at",
+            "user_id",
+            "created_at",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    title: Mapped[str] = mapped_column(String(500), nullable=False)
+    material_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    scope: Mapped[str] = mapped_column(String(20), nullable=False)
+    subject: Mapped[str | None] = mapped_column(String(50), nullable=True)  # catalog slug
+    grade_level: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    course_slug: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    topic_tag: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    source_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    blob_ref: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    extracted_text: Mapped[str] = mapped_column(Text, nullable=False)
+    char_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    user: Mapped[User] = relationship(back_populates="methodical_materials")

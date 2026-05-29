@@ -36,6 +36,7 @@ from apps.api.routes import (
     jobs,
     library,
     media,
+    methodical,
     root,
     share,
     stats,
@@ -114,6 +115,7 @@ def create_app() -> FastAPI:
     app.include_router(share.router)
     app.include_router(library.router)
     app.include_router(media.router)
+    app.include_router(methodical.router)
     app.include_router(stats.router)
 
     return app

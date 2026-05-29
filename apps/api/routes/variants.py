@@ -139,6 +139,9 @@ class VariantSetResponse(BaseModel):
     quality_mode: Literal["fast", "full"] = "full"
     variants: list[VariantResponse]
     latest_job: LatestJobResponse | None
+    # Advisory methodical-compliance result (decoupled check). None until the
+    # teacher runs POST /variant_sets/{id}/methodical-check. Never gates output.
+    methodical_advice: dict | None = None
 
 
 class RegenerateResponse(BaseModel):
@@ -166,6 +169,28 @@ class RefineVariantRequest(BaseModel):
 
 class RollbackVariantRequest(BaseModel):
     event_id: int = Field(ge=1)
+
+
+# Cap materials per check to keep the advisor prompt bounded.
+MAX_MATERIALS_PER_CHECK = 5
+
+
+class MethodicalCheckRequest(BaseModel):
+    """Decoupled advisory check against methodical materials.
+
+    Either pass explicit ``material_ids`` or set ``auto=true`` to auto-select
+    the user's materials matching the task's subject/grade (plus general ones).
+    """
+
+    material_ids: list[int] | None = Field(default=None, max_length=MAX_MATERIALS_PER_CHECK)
+    auto: bool = False
+    fixture_id: str | None = Field(default=None, max_length=100)
+
+    @model_validator(mode="after")
+    def require_selection(self) -> MethodicalCheckRequest:
+        if not self.auto and not self.material_ids:
+            raise ValueError("provide material_ids or set auto=true")
+        return self
 
 
 # --- Helpers ---------------------------------------------------------------
@@ -240,6 +265,7 @@ async def _variant_set_response(
             key=lambda v: v.idx,
         ),
         latest_job=LatestJobResponse.model_validate(latest) if latest else None,
+        methodical_advice=variant_set.methodical_advice_json,
     )
 
 
@@ -451,6 +477,170 @@ async def get_variant_set(
     await load_owned_task(session, vs.task_id, user.id)
 
     return await _variant_set_response(session, vs)
+
+
+@router.post(
+    "/{variant_set_id}/methodical-check",
+    response_model=dict,
+)
+async def methodical_check(
+    variant_set_id: int,
+    body: MethodicalCheckRequest,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict:
+    """Advisory compliance of a finished set vs. methodical materials.
+
+    Decoupled from generation: reads the already-stored variants + reference +
+    selected materials, runs the advisor LLM once, and writes
+    ``variant_sets.methodical_advice_json``. Never touches idempotency_key or
+    params_json, and never creates a new set. Fail-open: advisor errors yield
+    ``status=error`` with empty notes; the set and its variants are untouched.
+    """
+    from datetime import timezone
+
+    from sqlalchemy import select as _select
+
+    from apps.api.db.models import MethodicalMaterial
+    from apps.api.pipeline.methodical_advisor import (
+        MaterialContext,
+        methodical_advice,
+    )
+    from apps.api.pipeline.schemas import (
+        GeneratedVariant,
+        GeneratorOutput,
+        MethodicalAdvice,
+    )
+
+    vs = (
+        await session.execute(
+            select(VariantSet)
+            .where(VariantSet.id == variant_set_id)
+            .options(selectinload(VariantSet.variants))
+        )
+    ).scalar_one_or_none()
+    if vs is None:
+        raise HTTPException(status_code=404, detail="variant_set not found")
+
+    task = await load_owned_task(session, vs.task_id, user.id)
+
+    if vs.status not in ("ok", "partial"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="variant_set is not in a terminal state — cannot check",
+        )
+
+    ordered = sorted(vs.variants, key=lambda v: v.idx)
+    if len(ordered) < 2:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="not enough variants to check",
+        )
+
+    # Resolve materials (ownership-checked). Auto = subject/grade match + general.
+    if body.auto:
+        rows = list(
+            (
+                await session.execute(
+                    _select(MethodicalMaterial).where(
+                        MethodicalMaterial.user_id == user.id
+                    )
+                )
+            ).scalars().all()
+        )
+        materials = [
+            m
+            for m in rows
+            if m.scope == "general"
+            or (
+                m.subject == task.subject
+                and (m.grade_level is None or m.grade_level == task.grade_level)
+            )
+        ][:MAX_MATERIALS_PER_CHECK]
+    else:
+        ids = body.material_ids or []
+        if len(ids) > MAX_MATERIALS_PER_CHECK:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"at most {MAX_MATERIALS_PER_CHECK} materials per check",
+            )
+        materials = []
+        for mid in ids:
+            m = await session.get(MethodicalMaterial, mid)
+            if m is None or m.user_id != user.id:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="material not found",
+                )
+            materials.append(m)
+
+    now_iso = datetime.now(tz=timezone.utc).isoformat()
+    material_ids = [m.id for m in materials]
+
+    # No materials → nothing to compare against; aligned by definition.
+    if not materials:
+        advice = MethodicalAdvice(
+            status="ok",
+            notes=[],
+            material_ids=[],
+            checked_at=now_iso,
+        )
+        vs.methodical_advice_json = advice.model_dump()
+        await session.commit()
+        return advice.model_dump()
+
+    # Re-index variants 0..N-1 for the advisor payload; map back to original idx.
+    payload_to_original = {i: v.idx for i, v in enumerate(ordered)}
+    generator_output = GeneratorOutput(
+        variants=[
+            GeneratedVariant(
+                idx=i,
+                text=v.content or "—",
+                answer=(v.answer or "—"),
+            )
+            for i, v in enumerate(ordered)
+        ]
+    )
+    material_ctx = [
+        MaterialContext(
+            title=m.title, material_type=m.material_type, text=m.extracted_text
+        )
+        for m in materials
+    ]
+    fixture_id = body.fixture_id or f"set-{vs.id}"
+
+    try:
+        advice = methodical_advice(
+            reference_text=task.original_text,
+            variants=generator_output,
+            materials=material_ctx,
+            fixture_id=fixture_id,
+        )
+    except LLMError as exc:
+        advice = MethodicalAdvice(
+            status="error",
+            notes=[],
+            material_ids=material_ids,
+            checked_at=now_iso,
+            error=str(exc),
+        )
+        vs.methodical_advice_json = advice.model_dump()
+        await session.commit()
+        return advice.model_dump()
+
+    # Remap advisor note indexes back to original variant idx; drop OOB refs.
+    for note in advice.notes:
+        note.variant_indexes = [
+            payload_to_original[i]
+            for i in note.variant_indexes
+            if i in payload_to_original
+        ]
+    advice.material_ids = material_ids
+    advice.checked_at = now_iso
+
+    vs.methodical_advice_json = advice.model_dump()
+    await session.commit()
+    return advice.model_dump()
 
 
 @router.post(
