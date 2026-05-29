@@ -27,6 +27,7 @@ import { ExportDownloadMenu } from "@/components/variants/export-download-menu";
 import { VariantCard } from "@/components/variants/variant-card";
 import { VariantDiffView } from "@/components/variants/variant-diff-view";
 import { GenerationProgressRail } from "@/components/variants/generation-status";
+import { EquivalenceProofPanel } from "@/components/variants/equivalence-proof";
 import { TrustStrip } from "@/components/variants/trust-strip";
 import { VerdictHeader } from "@/components/variants/verdict-header";
 import { useGenerationFlow } from "@/components/variants/use-generation-flow";
@@ -556,6 +557,9 @@ function GenerationResult({
           </BeginnerHint>
           <BeginnerHint hintId="trust-strip">
             <TrustStrip variantSet={variantSet} />
+          </BeginnerHint>
+          <BeginnerHint hintId="equivalence-proof">
+            <EquivalenceProofPanel variantSet={variantSet} />
           </BeginnerHint>
         </>
       ) : null}

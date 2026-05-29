@@ -58,6 +58,7 @@ from apps.api.pipeline.schemas import (
     AnalyzerOutput,
     GeneratedVariant,
     GeneratorOutput,
+    VariantProfileSnapshot,
 )
 
 logger = logging.getLogger(__name__)
@@ -318,6 +319,20 @@ def _record_job_failure_metrics(
     record_generation_failed(ctx, error_code=error_code)
 
 
+def _profile_axes_payload(vp: AnalyzerOutput | VariantProfileSnapshot) -> dict[str, object]:
+    """Compact per-variant difficulty axes for Equivalence Proof UI (JSONB, no migration)."""
+    return {
+        "steps": vp.steps,
+        "operations": vp.operations,
+        "bloom_level": vp.bloom_level,
+        "lexical_complexity": vp.lexical_complexity,
+        "answer_form": vp.answer_form,
+        "numeric_range_class": vp.numeric_range_class,
+        "cefr_level": vp.cefr_level,
+        "grammar_targets": vp.grammar_targets,
+    }
+
+
 def _classify_llm_error(message: str) -> tuple[str, str]:
     """Return (error_code, friendly_detail) for LLMError text.
 
@@ -395,6 +410,9 @@ async def _persist_success(
         }
         if sources is not None:
             judge_payload["judge_sources"] = sources.for_variant(v.idx)
+        vp = result.variant_profiles.get(v.idx)
+        if vp is not None:
+            judge_payload["profile"] = _profile_axes_payload(vp)
         variant_row = Variant(
             variant_set_id=variant_set_id,
             idx=v.idx,
@@ -621,6 +639,16 @@ async def _persist_regenerate_success(
     llm_tokens_total: int,
 ) -> None:
     """UPDATE the existing Variant row + mark job ok."""
+    judge_payload: dict = {
+        "structural": result.structural.model_dump(by_alias=True),
+        "difficulty": result.difficulty.model_dump(by_alias=True),
+        "semantic": result.semantic.model_dump(by_alias=True),
+        "decision": result.decision.decision,
+        "pass_count": result.decision.pass_count,
+        "reasons": result.decision.reasons,
+    }
+    if result.variant.profile is not None:
+        judge_payload["profile"] = result.variant.profile.model_dump(by_alias=True)
     await session.execute(
         update(Variant)
         .where(Variant.id == variant_id)
@@ -628,14 +656,7 @@ async def _persist_regenerate_success(
             content=result.variant.text,
             content_html=None,
             answer=result.variant.answer,
-            judge_results_json={
-                "structural": result.structural.model_dump(by_alias=True),
-                "difficulty": result.difficulty.model_dump(by_alias=True),
-                "semantic": result.semantic.model_dump(by_alias=True),
-                "decision": result.decision.decision,
-                "pass_count": result.decision.pass_count,
-                "reasons": result.decision.reasons,
-            },
+            judge_results_json=judge_payload,
         )
     )
     await session.execute(
