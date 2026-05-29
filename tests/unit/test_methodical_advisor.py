@@ -6,7 +6,11 @@ import pytest
 from pydantic import ValidationError
 
 from apps.api.llm.base import LLMError
-from apps.api.pipeline.methodical_advisor import MaterialContext, methodical_advice
+from apps.api.pipeline.methodical_advisor import (
+    MaterialContext,
+    methodical_advice,
+    methodical_reference_advice,
+)
 from apps.api.pipeline.schemas import (
     GeneratedVariant,
     GeneratorOutput,
@@ -50,6 +54,32 @@ def test_missing_fixture_raises_llm_error(monkeypatch: pytest.MonkeyPatch) -> No
         methodical_advice(
             reference_text="ref",
             variants=_variants(3),
+            materials=_materials(),
+            fixture_id="no-such-fixture",
+        )
+
+
+@pytest.mark.fast
+def test_reference_fake_backend_loads_fixture(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LLM_BACKEND", "fake")
+    advice = methodical_reference_advice(
+        reference_text="Решите пропорцию: 3/4 = x/8.",
+        materials=_materials(),
+        fixture_id="demo-math",
+    )
+    assert advice.status == "ok"
+    assert advice.overall == "minor_issues"
+    assert advice.notes
+    # Reference fixtures never carry variant indexes — there are no variants.
+    assert all(n.variant_indexes == [] for n in advice.notes)
+
+
+@pytest.mark.fast
+def test_reference_missing_fixture_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LLM_BACKEND", "fake")
+    with pytest.raises(LLMError):
+        methodical_reference_advice(
+            reference_text="ref",
             materials=_materials(),
             fixture_id="no-such-fixture",
         )

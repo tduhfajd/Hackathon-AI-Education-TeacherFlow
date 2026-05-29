@@ -96,8 +96,8 @@ export function MaterialUploadForm({ onUploaded }: Props) {
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1 sm:col-span-2">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="space-y-1 sm:col-span-2 lg:col-span-4">
           <Label htmlFor="m_file">Файл (DOCX или TXT, до 2 МБ)</Label>
           <Input
             id="m_file"
@@ -108,7 +108,7 @@ export function MaterialUploadForm({ onUploaded }: Props) {
           />
         </div>
 
-        <div className="space-y-1 sm:col-span-2">
+        <div className="space-y-1 sm:col-span-2 lg:col-span-4">
           <Label htmlFor="m_title">Название</Label>
           <Input
             id="m_title"
@@ -182,7 +182,7 @@ export function MaterialUploadForm({ onUploaded }: Props) {
           </>
         ) : null}
 
-        <div className="space-y-1 sm:col-span-2">
+        <div className="space-y-1 sm:col-span-2 lg:col-span-4">
           <Label htmlFor="m_tag">Тема / раздел (необязательно)</Label>
           <Input
             id="m_tag"

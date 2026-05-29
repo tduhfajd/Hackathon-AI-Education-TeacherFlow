@@ -22,9 +22,10 @@ from apps.api.llm.recorded_client import RecordedLLMClient
 from apps.api.pipeline.schemas import GeneratorOutput, MethodicalAdvice
 
 PROMPT_NAME = "methodical_advisor"
-FIXTURES_DIR = (
-    Path(__file__).resolve().parent.parent / "prompts" / "fixtures" / PROMPT_NAME
-)
+REFERENCE_PROMPT_NAME = "methodical_reference"
+_FIXTURES_ROOT = Path(__file__).resolve().parent.parent / "prompts" / "fixtures"
+FIXTURES_DIR = _FIXTURES_ROOT / PROMPT_NAME
+REFERENCE_FIXTURES_DIR = _FIXTURES_ROOT / REFERENCE_PROMPT_NAME
 
 # Keep prompt length bounded — long materials are truncated at upload time, but
 # also cap here defensively before sending to the LLM.
@@ -105,12 +106,78 @@ def methodical_advice(
     raise LLMError(f"unknown LLM_BACKEND: {backend!r}")
 
 
-def _load_fixture(cassette_key: str) -> MethodicalAdvice:
-    path = FIXTURES_DIR / f"{cassette_key}.json"
+def methodical_reference_advice(
+    *,
+    reference_text: str,
+    materials: list[MaterialContext],
+    fixture_id: str,
+    request_id: str | None = None,
+) -> MethodicalAdvice:
+    """Advise whether the REFERENCE task (эталон) aligns with the materials.
+
+    Reference-first contour used while preparing the эталон, before generation
+    (spec: `.planning/2026-05-29-methodical-materials.md`). Mirrors
+    ``methodical_advice`` but the subject is the reference text only — no
+    variants. Cassette key is ``{fixture_id}_ref``. Raises LLMError on missing
+    fixture or unknown backend; the caller handles fail-open.
+    """
+    backend = os.environ.get("LLM_BACKEND", "fake")
+    cassette_key = f"{fixture_id}_ref"
+
+    if backend == "fake":
+        return _load_fixture(cassette_key, REFERENCE_FIXTURES_DIR)
+
+    materials_json = json.dumps(
+        [
+            {
+                "title": m.title,
+                "type": m.material_type,
+                "text": m.text[:_MATERIAL_TEXT_CAP],
+            }
+            for m in materials
+        ],
+        ensure_ascii=False,
+        indent=2,
+    )
+
+    if backend == "recorded":
+        client = RecordedLLMClient()
+        return client.call(
+            prompt=REFERENCE_PROMPT_NAME,
+            fixture_id=cassette_key,
+            schema=MethodicalAdvice,
+            request_id=request_id,
+        )
+
+    if backend == "gigachat":
+        client = GigaChatClient(
+            model=os.environ.get(
+                "GIGACHAT_MODEL_JUDGE",
+                os.environ.get("GIGACHAT_MODEL_LITE", "GigaChat-2"),
+            )
+        )
+        return client.call(
+            prompt=REFERENCE_PROMPT_NAME,
+            fixture_id=cassette_key,
+            schema=MethodicalAdvice,
+            request_id=request_id,
+            variables={
+                "reference_text": reference_text,
+                "materials_json": materials_json,
+            },
+        )
+
+    raise LLMError(f"unknown LLM_BACKEND: {backend!r}")
+
+
+def _load_fixture(
+    cassette_key: str, fixtures_dir: Path = FIXTURES_DIR
+) -> MethodicalAdvice:
+    path = fixtures_dir / f"{cassette_key}.json"
     if not path.exists():
         raise LLMError(
             f"MethodicalAdvisor fixture missing: {path}. Available fixtures: "
-            f"{sorted(p.stem for p in FIXTURES_DIR.glob('*.json'))}"
+            f"{sorted(p.stem for p in fixtures_dir.glob('*.json'))}"
         )
     raw = json.loads(path.read_text(encoding="utf-8"))
     raw.pop("_meta", None)

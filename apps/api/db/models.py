@@ -189,6 +189,11 @@ class Task(Base):
     # TipTap HTML after teacher edit; NULL until first rich-text save.
     original_text_html: Mapped[str | None] = mapped_column(Text, nullable=True)
     analyzed_json: Mapped[dict | None] = mapped_column(_JSONB, nullable=True)
+    # Advisory methodical check of the REFERENCE task vs. teacher materials.
+    # Written by POST /tasks/{id}/methodical-check; advisory + fail-open, never
+    # gates generation. Distinct from variant_sets.methodical_advice_json which
+    # checks the generated set. NULL until the teacher runs the check.
+    methodical_advice_json: Mapped[dict | None] = mapped_column(_JSONB, nullable=True)
     # No server_default — Postgres '{}' literal doesn't parse on SQLite (which
     # stores list as JSON). Python-side default=list keeps both dialects happy.
     tags: Mapped[list[str]] = mapped_column(

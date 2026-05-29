@@ -1,0 +1,29 @@
+{
+  "_meta": {
+    "prompt": "methodical_reference",
+    "fixture_id": "demo-math",
+    "note": "Fake-backend fixture for deterministic demo/tests. Reference (эталон) check with one advisory warn."
+  },
+  "status": "ok",
+  "overall": "minor_issues",
+  "notes": [
+    {
+      "severity": "ok",
+      "axis": "тема",
+      "message": "Эталон относится к теме «Пропорции и отношения» из методички — соответствует разделу программы.",
+      "variant_indexes": []
+    },
+    {
+      "severity": "ok",
+      "axis": "цель",
+      "message": "Эталон проверяет навык составления и решения пропорции — это и есть заявленная дидактическая цель темы.",
+      "variant_indexes": []
+    },
+    {
+      "severity": "warn",
+      "axis": "критерии",
+      "message": "Критерии оценивания требуют запись хода решения, а формулировка эталона просит только итоговое число. Рекомендуется добавить «запишите решение».",
+      "variant_indexes": []
+    }
+  ]
+}
