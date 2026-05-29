@@ -15,7 +15,8 @@
 | `/` | `app/page.tsx` | Лендинг |
 | `/login`, `/register` | `app/login/`, `app/register/` | Auth |
 | `/dashboard` | `app/dashboard/page.tsx` | Список задач |
-| `/tasks/[id]` | `app/tasks/[id]/page.tsx` | Генерация, карточки вариантов |
+| `/tasks/[id]` | `app/tasks/[id]/page.tsx` | Генерация, карточки, доказательство равноценности |
+| `/methodical` | `app/methodical/page.tsx` | CRUD методматериалов |
 | `/tasks/[id]/present` | presentation mode | Демо на проекторе |
 | `/library` | `app/library/page.tsx` | Библиотека / pin |
 | `/classes`, `/classes/[id]` | классы | Roster, назначение |
@@ -64,6 +65,8 @@
 | `site-origin.ts` | Абсолютные URL |
 | `zakazchik/*` | Секции сайта заказчика |
 | `help/*` | Каталог статей help |
+| `components/variants/equivalence-proof/*` | Блок «Почему эти варианты равноценны» |
+| `components/methodical/*` | Панели методсоветника (эталон + комплект) |
 
 ## 5.6 UI-потоки (связь с API)
 

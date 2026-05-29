@@ -87,6 +87,20 @@ export function getLinksHubGroups(): LinksHubGroup[] {
           href: web("/jury-faq.html"),
         },
         {
+          id: "demo-materials",
+          title: "Демо-материалы (репозиторий)",
+          description:
+            "TXT-методички и скриншоты эталонов для проверки методсоветника на защите",
+          href: `${L.repo}/-/tree/main/demo-materials`,
+        },
+        {
+          id: "methodical-materials",
+          title: "Методматериалы — для заказчика",
+          description:
+            "Два контура советника: эталон до генерации и комплект после",
+          href: web("/zakazchik/methodical-materials"),
+        },
+        {
           id: "help",
           title: "Справка для учителя",
           description: "Пошаговые инструкции с примерами экранов",

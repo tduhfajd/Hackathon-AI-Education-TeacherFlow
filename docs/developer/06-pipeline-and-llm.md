@@ -161,3 +161,16 @@ make eval-prompt PROMPT=analyzer FIXTURE=m01
 | Логи job | `generation_jobs.error_detail`, API logs + `X-Request-ID` |
 
 При изменении `orchestrator.py` или judges — обязательно `tests/unit/test_voting.py`, `test_orchestrator*.py`, goldset при смене поведения.
+
+## 6.8 Methodical advisor (вне пайплайна генерации)
+
+**Не часть** `run_pipeline()` — отдельные HTTP-контуры, fail-open:
+
+| Модуль | Промпт | Endpoint | Запись |
+|--------|--------|----------|--------|
+| `methodical_advisor.py` | `methodical_reference.md` | `POST /tasks/{id}/methodical-check` | `tasks.methodical_advice_json` |
+| `methodical_advisor.py` | `methodical_advisor.md` | `POST /variant_sets/{id}/methodical-check` | `variant_sets.methodical_advice_json` |
+
+Материалы для проверки: `routes/methodical.py` → `resolve_check_materials()` (auto до 5 шт. или manual IDs).
+
+**Контракт:** не менять `params_json` / `idempotency_key` variant set; ошибки LLM → пустой advice, не 500 на hot path генерации.

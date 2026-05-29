@@ -430,6 +430,22 @@
 </div>
 </details>
 
+<details>
+<summary>Что такое «Почему эти варианты равноценны»?</summary>
+<div class="a">
+<p class="tldr">Блок на странице задания после генерации: <strong>отпечаток сложности</strong> по пяти осям (эталон и варианты на одной шкале с зоной допуска) + заключения судей в полном режиме.</p>
+<p class="extra">Это объяснение для учителя, не оценка ученика. Дополняет карточки вариантов и goldset-контур, но не заменяет финальное решение педагога.</p>
+</div>
+</details>
+
+<details>
+<summary>Методматериалы и методсоветник — что это?</summary>
+<div class="a">
+<p class="tldr">Раздел <a href="https://teacherflow.ru/methodical">/methodical</a>: учитель загружает методички, КТП, критерии. Два <strong>совещательных</strong> контура: проверка <strong>эталона</strong> до генерации и <strong>комплекта</strong> после — по соответствию загруженным документам.</p>
+<p class="extra">API: <code>POST /tasks/{id}/methodical-check</code> и <code>POST /variant_sets/{id}/methodical-check</code>. Fail-open, не трогают idempotency генерации. Отличие от судей сложности: там сравнение с эталоном, здесь — с методичкой учителя.</p>
+</div>
+</details>
+
 </section>
 
 <section id="research">
@@ -500,7 +516,15 @@
 <summary>Страница для жюри / заказчика?</summary>
 <div class="a">
 <p class="tldr"><a href="https://teacherflow.ru/zakazchik">/zakazchik</a> — ценность, пайплайн, контроль качества, границы MVP и план развития.</p>
-<p class="extra">Все ссылки собраны на <a href="https://teacherflow.ru/links">/links</a> (QR в презентации).</p>
+<p class="extra">Все ссылки собраны на <a href="https://teacherflow.ru/links">/links</a> (QR в презентации). Методматериалы: <a href="https://teacherflow.ru/zakazchik/methodical-materials">/zakazchik/methodical-materials</a>.</p>
+</div>
+</details>
+
+<details>
+<summary>Демо-файлы для проверки на защите?</summary>
+<div class="a">
+<p class="tldr">В репозитории — папка <a href="https://gitlab.vadimevgrafov.ru/learning/teacherflow/-/tree/main/demo-materials">demo-materials</a>: TXT-методички (~3000 символов) для математики 6 и биологии 6, скриншоты эталонных контрольных, сценарий демо.</p>
+<p class="extra">Сценарий: загрузить методичку → эталон по скриншоту → проверка эталона → генерация → «Почему эти варианты равноценны» → проверка комплекта.</p>
 </div>
 </details>
 
@@ -760,7 +784,7 @@
 
 </section>
 
-<p class="hint">~54 вопроса в 8 блоках. Поиск по вопросам и ответам. Esc — очистить поиск. Тап по заголовку — наверх.</p>
+<p class="hint">~58 вопросов в 8 блоках. Поиск по вопросам и ответам. Esc — очистить поиск. Тап по заголовку — наверх.</p>
 
 </main>
 

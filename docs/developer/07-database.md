@@ -22,6 +22,7 @@
 | `AssignmentRow` | `assignment_rows` | Строка на ученика (псевдоним) |
 | `ShareLink` | `share_links` | Публичный slug |
 | `ModificationEvent` | `modification_events` | Аудит правок / rollback |
+| `MethodicalMaterial` | `methodical_materials` | Методички, КТП, критерии (blob + метаданные) |
 
 Источник: `apps/api/db/models.py`.
 
@@ -30,10 +31,12 @@
 | Таблица | Поле | Содержание |
 |---------|------|------------|
 | `tasks` | `analyzed_json` | Кэш профиля analyzer |
+| `tasks` | `methodical_advice_json` | Советник по эталону (`POST /tasks/{id}/methodical-check`) |
 | `tasks` | `tags` | ARRAY(TEXT) — библиотека / pin |
 | `variant_sets` | `params_json` | Параметры генерации (N, quality_mode, …) |
 | `variant_sets` | `prompt_versions_json` | Версии промптов прогона |
 | `variant_sets` | `analyzed_profile_json` | Снимок профиля на момент set |
+| `variant_sets` | `methodical_advice_json` | Советник по комплекту (`POST /variant_sets/{id}/methodical-check`) |
 | `variants` | `judge_results_json` | Вердикты судей |
 | `generation_jobs` | метаданные ошибок | `error_code`, `error_detail` |
 

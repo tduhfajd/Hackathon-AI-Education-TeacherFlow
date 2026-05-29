@@ -53,6 +53,22 @@ export const HELP_ARTICLES: HelpArticleMeta[] = [
     order: 20,
   },
   {
+    slug: "methodical",
+    title: "Методматериалы",
+    description:
+      "Загрузка методичек и КТП, проверка эталона и комплекта по вашим документам.",
+    keywords: [
+      "методматериалы",
+      "методичка",
+      "ктп",
+      "фоп",
+      "критерии",
+      "советник",
+      "проверка",
+    ],
+    order: 35,
+  },
+  {
     slug: "reference",
     title: "Эталон",
     description:

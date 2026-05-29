@@ -51,7 +51,8 @@ export function HelpStartArticle() {
           </li>
           <li>
             <strong className="text-foreground">Проверь эталон</strong> — это твоё
-            исходное условие. При необходимости отредактируй и запусти анализ.{" "}
+            исходное условие. При необходимости отредактируй, запусти анализ и
+            (если есть методички) проверку по методматериалам.{" "}
             <Link href="/help/reference" className="text-primary hover:underline">
               Эталон
             </Link>
@@ -92,10 +93,16 @@ export function HelpStartArticle() {
             — подсказки по интерфейсу.
           </li>
           <li>
+            <Link href="/help/methodical" className="text-primary hover:underline">
+              Методматериалы
+            </Link>{" "}
+            — методички, КТП, проверка эталона и комплекта.
+          </li>
+          <li>
             <Link href="/help/variants" className="text-primary hover:underline">
               Карточки вариантов
             </Link>{" "}
-            — статусы, правка, «Уточнить», «Перегенерировать», «Удалить».
+            — статусы, доказательство равноценности, правка, перегенерация.
           </li>
           <li>
             <Link

@@ -67,3 +67,6 @@ make smoke             # API_URL=http://localhost:8080/api при необход
 | **Goldset** | Набор пар «эталон → хороший вариант» для регрессии |
 | **Antipattern** | Заведомо плохой вариант; gate требует reject |
 | **Quality mode** | `fast` (только gates) / `full` (+ LLM-судьи) |
+| **Methodical material** | Загруженная методичка/КТП (`methodical_materials`) |
+| **Methodical check** | Совещательный LLM-контур vs. материалы (эталон или комплект) |
+| **Equivalence proof** | UI-блок отпечатка сложности + судьи на странице комплекта |
