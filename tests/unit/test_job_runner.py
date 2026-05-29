@@ -138,6 +138,7 @@ def _fake_pipeline_result(n: int) -> PipelineResult:
         VotingDecision(variant_idx=i, decision="keep", pass_count=3, reasons=[])
         for i in range(n)
     ]
+    variant_profiles = {i: profile.model_copy(deep=True) for i in range(n)}
     return PipelineResult(
         profile=profile,
         variants=variants,
@@ -146,6 +147,7 @@ def _fake_pipeline_result(n: int) -> PipelineResult:
         difficulty_results=difficulty,
         semantic_result=semantic,
         repair_attempts=0,
+        variant_profiles=variant_profiles,
         llm_calls_total=7,
         analyze_cache_hit=False,
     )
@@ -269,6 +271,8 @@ async def test_run_job_happy_path_persists_variants(
         assert len(rows) == 3
         assert [r.idx for r in rows] == [0, 1, 2]
         assert rows[0].judge_results_json["decision"] == "keep"
+        assert rows[0].judge_results_json["profile"]["steps"] == 2
+        assert rows[0].judge_results_json["profile"]["bloom_level"] == "apply"
 
 
 @pytest.mark.fast
