@@ -91,13 +91,19 @@ class TaskResponse(BaseModel):
     pinned: bool
     created_at: datetime
     analyzed_profile: dict | None = None
+    methodical_advice: dict | None = None
 
     model_config = {"from_attributes": True}
 
     @classmethod
     def from_task(cls, task: Task) -> TaskResponse:
         data = TaskResponse.model_validate(task)
-        return data.model_copy(update={"analyzed_profile": task.analyzed_json})
+        return data.model_copy(
+            update={
+                "analyzed_profile": task.analyzed_json,
+                "methodical_advice": task.methodical_advice_json,
+            }
+        )
 
 
 class AnalyzeTaskRequest(BaseModel):
@@ -109,6 +115,26 @@ class AnalyzeTaskRequest(BaseModel):
 class AnalyzeTaskResponse(BaseModel):
     analyzed_profile: dict
     cache_hit: bool
+
+
+class ReferenceMethodicalCheckRequest(BaseModel):
+    """Request for the advisory methodical check of the reference (эталон).
+
+    ``auto=True`` selects general + subject/grade-matching materials; otherwise
+    ``material_ids`` must list the materials explicitly. ``fixture_id`` is a
+    deterministic override for fake/recorded backends (defaults to
+    ``task-{id}``).
+    """
+
+    auto: bool = True
+    material_ids: list[int] | None = Field(default=None, max_length=5)
+    fixture_id: str | None = Field(default=None, max_length=100)
+
+    @model_validator(mode="after")
+    def require_selection(self) -> ReferenceMethodicalCheckRequest:
+        if not self.auto and not self.material_ids:
+            raise ValueError("material_ids required when auto=false")
+        return self
 
 
 # --- Helpers ---------------------------------------------------------------
@@ -225,6 +251,90 @@ async def analyze_task(
         analyzed_profile=profile.model_dump(),
         cache_hit=cache_hit,
     )
+
+
+@router.post("/{task_id}/methodical-check", response_model=dict)
+async def methodical_check_reference(
+    task_id: int,
+    body: ReferenceMethodicalCheckRequest,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict:
+    """Advisory methodical compliance of the REFERENCE task (эталон).
+
+    Reference-first prep tool: checks the эталон against the teacher's materials
+    *before* generation and writes ``tasks.methodical_advice_json``. Decoupled
+    and fail-open — advisor errors yield ``status=error`` with empty notes and
+    never block. Independent from the variant-set check; touches nothing in the
+    generation path.
+    """
+    from datetime import timezone
+
+    from apps.api.pipeline.methodical_advisor import (
+        MaterialContext,
+        methodical_reference_advice,
+    )
+    from apps.api.pipeline.schemas import MethodicalAdvice
+    from apps.api.routes.methodical import resolve_check_materials
+
+    task = await load_owned_task(session, task_id, user.id)
+
+    materials = await resolve_check_materials(
+        session,
+        user.id,
+        auto=body.auto,
+        material_ids=body.material_ids,
+        subject=task.subject,
+        grade_level=task.grade_level,
+    )
+
+    now_iso = datetime.now(tz=timezone.utc).isoformat()
+    material_ids = [m.id for m in materials]
+
+    # No materials → nothing to compare against; aligned by definition.
+    if not materials:
+        advice = MethodicalAdvice(
+            status="ok", notes=[], material_ids=[], checked_at=now_iso
+        )
+        task.methodical_advice_json = advice.model_dump()
+        await session.commit()
+        return advice.model_dump()
+
+    material_ctx = [
+        MaterialContext(
+            title=m.title, material_type=m.material_type, text=m.extracted_text
+        )
+        for m in materials
+    ]
+    fixture_id = body.fixture_id or f"task-{task.id}"
+
+    try:
+        advice = methodical_reference_advice(
+            reference_text=task.original_text,
+            materials=material_ctx,
+            fixture_id=fixture_id,
+        )
+    except LLMError as exc:
+        advice = MethodicalAdvice(
+            status="error",
+            notes=[],
+            material_ids=material_ids,
+            checked_at=now_iso,
+            error=str(exc),
+        )
+        task.methodical_advice_json = advice.model_dump()
+        await session.commit()
+        return advice.model_dump()
+
+    # Reference check has no variants — drop any stray indexes the LLM emitted.
+    for note in advice.notes:
+        note.variant_indexes = []
+    advice.material_ids = material_ids
+    advice.checked_at = now_iso
+
+    task.methodical_advice_json = advice.model_dump()
+    await session.commit()
+    return advice.model_dump()
 
 
 @router.patch("/{task_id}", response_model=TaskResponse)

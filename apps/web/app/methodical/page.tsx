@@ -108,8 +108,8 @@ function MethodicalBody() {
   };
 
   return (
-    <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,22rem)_1fr]">
-      <Card className="h-fit">
+    <div className="mt-8 space-y-6">
+      <Card>
         <CardHeader>
           <CardTitle className="text-lg">Загрузить материал</CardTitle>
         </CardHeader>
@@ -166,7 +166,7 @@ function MethodicalBody() {
           <div className="rounded-lg border border-dashed bg-muted/20 p-8 text-center text-sm text-muted-foreground">
             {query.trim() || subjectFilter
               ? "Ничего не найдено. Измените фильтры."
-              : "Материалов пока нет — загрузите первый слева."}
+              : "Материалов пока нет — загрузите первый в форме выше."}
           </div>
         ) : (
           <ul className="space-y-3">

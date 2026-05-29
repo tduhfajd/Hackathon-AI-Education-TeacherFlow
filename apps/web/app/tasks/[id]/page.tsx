@@ -21,6 +21,7 @@ import { DeleteTaskButton } from "@/components/tasks/delete-task-button";
 import { EditableReferenceBody } from "@/components/tasks/editable-reference-body";
 import { EditableTaskTitle } from "@/components/tasks/editable-task-title";
 import { ReferenceAnalysisPanel } from "@/components/tasks/reference-analysis-panel";
+import { ReferenceMethodicalPanel } from "@/components/methodical/reference-methodical-panel";
 import type { AnalyzerProfile } from "@/lib/analyzer-profile-display";
 import { AssignToClassButton } from "@/components/classes/assign-class-modal";
 import { ExportDownloadMenu } from "@/components/variants/export-download-menu";
@@ -206,6 +207,13 @@ function ReferenceCard({
           subjectLabels={subjectLabels}
         />
       </BeginnerHint>
+      <div className="mt-4">
+        <ReferenceMethodicalPanel
+          taskId={task.id}
+          initialAdvice={task.methodical_advice}
+          fixtureId={`user-${task.id}`}
+        />
+      </div>
     </section>
   );
 }

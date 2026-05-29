@@ -42,6 +42,10 @@ router = APIRouter(prefix="/methodical", tags=["methodical"])
 MAX_MATERIAL_BYTES = 2 * 1024 * 1024  # 2 MB
 MAX_MATERIAL_CHARS = 6000
 
+# Cap on materials fed to a single advisory check (reference or variant set).
+# Keeps the advisor prompt bounded and latency predictable.
+MAX_MATERIALS_PER_CHECK = 5
+
 # parser source_type → MethodicalMaterial.source_type (docx|txt)
 _MIME_TO_SOURCE_TYPE = {
     "text/plain": "txt",
@@ -154,6 +158,57 @@ def _validate_classification(
         )
     course = course_slug.strip() if course_slug and course_slug.strip() else None
     return subj, grade_level, course
+
+
+async def resolve_check_materials(
+    session: AsyncSession,
+    user_id: int,
+    *,
+    auto: bool,
+    material_ids: list[int] | None,
+    subject: str | None,
+    grade_level: int | None,
+) -> list[MethodicalMaterial]:
+    """Resolve the materials for an advisory check, ownership-enforced.
+
+    Shared by the reference check (``POST /tasks/{id}/methodical-check``) and the
+    variant-set check. ``auto`` picks general-scope materials plus subject-scoped
+    ones matching the task's subject/grade (grade-agnostic materials always
+    match); otherwise the explicit ``material_ids`` are loaded. Both paths cap at
+    ``MAX_MATERIALS_PER_CHECK`` and 404 on a cross-user / missing id.
+    """
+    if auto:
+        rows = list(
+            (
+                await session.execute(
+                    select(MethodicalMaterial).where(
+                        MethodicalMaterial.user_id == user_id
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        return [
+            m
+            for m in rows
+            if m.scope == "general"
+            or (
+                m.subject == subject
+                and (m.grade_level is None or m.grade_level == grade_level)
+            )
+        ][:MAX_MATERIALS_PER_CHECK]
+
+    ids = material_ids or []
+    if len(ids) > MAX_MATERIALS_PER_CHECK:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"at most {MAX_MATERIALS_PER_CHECK} materials per check",
+        )
+    materials: list[MethodicalMaterial] = []
+    for mid in ids:
+        materials.append(await load_owned_material(session, mid, user_id))
+    return materials
 
 
 # --- Routes ----------------------------------------------------------------

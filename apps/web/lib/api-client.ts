@@ -166,6 +166,8 @@ export interface Task {
   created_at: string;
   /** Cached AnalyzerOutput from POST /tasks/{id}/analyze or last generation. */
   analyzed_profile?: Record<string, unknown> | null;
+  /** Advisory methodical check of the эталон; null until a check is run. */
+  methodical_advice?: MethodicalAdvice | null;
 }
 
 export interface AnalyzeTaskResponse {
@@ -215,6 +217,11 @@ export const tasks = {
   get: (id: number) => apiGet<Task>(`/tasks/${id}`),
   analyze: (id: number, body?: { fixture_id?: string }) =>
     apiPost<AnalyzeTaskResponse>(`/tasks/${id}/analyze`, body ?? {}),
+  /** Advisory methodical check of the reference task (эталон), before generation. */
+  methodicalCheck: (
+    id: number,
+    body: { material_ids?: number[]; auto?: boolean; fixture_id?: string }
+  ) => apiPost<MethodicalAdvice>(`/tasks/${id}/methodical-check`, body),
   create: (body: CreateTaskRequest) => apiPost<Task>("/tasks", body),
   update: (id: number, body: PatchTaskRequest) =>
     apiPatch<Task>(`/tasks/${id}`, body),
