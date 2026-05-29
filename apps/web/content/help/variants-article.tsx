@@ -43,6 +43,44 @@ export function HelpVariantsArticle() {
       <VariantCardActionsDemo />
 
       <section className="mt-8">
+        <h2 className="text-xl font-semibold">
+          Почему эти варианты равноценны
+        </h2>
+        <p className="mt-2 text-muted-foreground">
+          Над карточками — блок доказательства равноценности: сводка по комплекту,
+          отпечаток сложности по осям (эталон и варианты на одной шкале) и
+          заключения судей в полном режиме. Зелёная зона — допустимое отклонение от
+          эталона; если ось вне зоны, будет пометка «вне зоны».
+        </p>
+        <p className="mt-3 text-sm text-muted-foreground">
+          Это объяснение для учителя, не оценка ученика. В{" "}
+          <Link href="/help/beginner-mode" className="text-primary hover:underline">
+            режиме новичка
+          </Link>{" "}
+          на блок можно навести курсор — появится короткая подсказка.
+        </p>
+      </section>
+
+      <section className="mt-8">
+        <h2 className="text-xl font-semibold">
+          Проверка комплекта по методматериалам
+        </h2>
+        <p className="mt-2 text-muted-foreground">
+          Рядом с доказательством равноценности — панель методсоветника для
+          готового набора. Система подберёт загруженные методички по предмету и
+          классу или ты выберешь их вручную. Советник совещательный: экспорт PDF
+          не блокируется.
+        </p>
+        <p className="mt-3 text-sm text-muted-foreground">
+          Подробнее —{" "}
+          <Link href="/help/methodical" className="text-primary hover:underline">
+            Методматериалы
+          </Link>
+          .
+        </p>
+      </section>
+
+      <section className="mt-8">
         <h2 className="text-xl font-semibold">Удалить вариант</h2>
         <p className="mt-2 text-muted-foreground">
           Кнопка <strong className="text-foreground">«Удалить»</strong> убирает

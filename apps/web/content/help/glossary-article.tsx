@@ -121,6 +121,29 @@ export function HelpGlossaryArticle() {
           </dd>
         </div>
         <div>
+          <dt className="font-semibold text-foreground">Методматериалы</dt>
+          <dd className="mt-1 text-muted-foreground">
+            Твои методички, КТП, критерии оценивания — загружаются в отдельном
+            разделе и используются советником при проверке эталона или комплекта.
+          </dd>
+        </div>
+        <div>
+          <dt className="font-semibold text-foreground">
+            Доказательство равноценности
+          </dt>
+          <dd className="mt-1 text-muted-foreground">
+            Блок на странице задания после генерации: отпечаток по осям сложности
+            и заключения судей — объясняет, почему варианты сопоставимы с эталоном.
+          </dd>
+        </div>
+        <div>
+          <dt className="font-semibold text-foreground">Отпечаток сложности</dt>
+          <dd className="mt-1 text-muted-foreground">
+            Наглядное сравнение эталона и вариантов по пяти осям профиля (шаги,
+            операции, Блум, лексика, форма ответа) с зоной допуска.
+          </dd>
+        </div>
+        <div>
           <dt className="font-semibold text-foreground">Каталог предметов</dt>
           <dd className="mt-1 text-muted-foreground">
             Список предметов по классу (1–11) по федеральной программе. Состав

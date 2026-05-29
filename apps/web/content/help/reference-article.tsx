@@ -152,6 +152,22 @@ export function HelpReferenceArticle() {
       </section>
 
       <section className="mt-8">
+        <h2 className="text-xl font-semibold">Проверка по методматериалам</h2>
+        <p className="mt-2 text-muted-foreground">
+          Если ты загрузил методичку или КТП в раздел{" "}
+          <Link href="/help/methodical" className="text-primary hover:underline">
+            Методматериалы
+          </Link>
+          , под блоком анализа появится панель{" "}
+          <strong className="text-foreground">
+            «Проверка эталона по методматериалам»
+          </strong>
+          . Это советник до генерации: тема, сложность, термины, формат ответа.
+          Результат не блокирует «Сгенерировать».
+        </p>
+      </section>
+
+      <section className="mt-8">
         <h2 className="text-xl font-semibold">Дальше</h2>
         <p className="mt-2 text-muted-foreground">
           Когда эталон готов —{" "}

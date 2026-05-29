@@ -30,8 +30,9 @@
 | `routes/config_public.py` | `GET /config/public` | Feature flags для UI |
 | `routes/health.py` | `/healthz`, `/readyz` | Liveness / readiness (DB) |
 | `routes/auth.py` | `/auth/signup`, `/login`, `/me` | JWT auth |
-| `routes/tasks.py` | `/tasks` | CRUD эталона, analyze, upload |
-| `routes/variants.py` | `/variant_sets` | Создание set, patch вариантов, refine, regenerate |
+| `routes/tasks.py` | `/tasks` | CRUD эталона, analyze, upload, `POST .../methodical-check` |
+| `routes/variants.py` | `/variant_sets` | Создание set, patch вариантов, refine, regenerate, `POST .../methodical-check` |
+| `routes/methodical.py` | `/methodical_materials` | CRUD методматериалов, `resolve_check_materials` |
 | `routes/jobs.py` | `/generation_jobs/{id}`, `.../stream` | Polling, SSE прогресса |
 | `routes/exports.py` | `/exports/.../pdf\|docx\|zip` | Выгрузки |
 | `routes/share.py` | `/share_links`, `/share/{slug}` | Публичные ссылки |

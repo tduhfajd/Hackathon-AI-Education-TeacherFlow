@@ -33,7 +33,7 @@
 
 | Путь | Содержание |
 |------|------------|
-| `tests/unit/` | Парсеры, voting, judges, policies, auth, orchestrator |
+| `tests/unit/` | Парсеры, voting, judges, policies, auth, orchestrator, methodical |
 | `tests/integration/` | Роуты, share, classes, assignments |
 | `tests/smoke/` | `test_stack.py` |
 | `tests/snapshots/` | PDF export snapshots |

@@ -42,12 +42,13 @@
 2. **Генерация** — `job_runner` + `generation_jobs`, не BackgroundTasks/Celery.
 3. **Semaphore** — `llm_concurrency` на уровне job, не безлимитный fan-out.
 4. **Retry budget** — 4 на `variant_set`, не per-variant × N.
-5. **Idempotency** — не плодить duplicate pipelines.
+5. **Idempotency** — не плодить duplicate pipelines; methodical-check **не** участвует в ключе.
 6. **Request ID** — прокидывать в LLM и логи.
 7. **Goldset** — не ослаблять gate без осознанного изменения методологии.
 8. **Goldset/antipattern YAML** — human-curated; не править «чтобы прошло».
 9. **Cassettes** — только через `regen_goldset.py`.
 10. **Help** — web + PDF синхронно при изменении статей.
+11. **Methodical checks** — advisory + fail-open; два контура (эталон / комплект) независимы от generation job.
 
 ## 10.6 Промпты и политики
 

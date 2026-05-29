@@ -7,6 +7,7 @@ import { problemValueSection } from "@/lib/zakazchik/sections/problem-value";
 import { researchEvidenceSection } from "@/lib/zakazchik/sections/research-evidence";
 import { solutionDemoSection } from "@/lib/zakazchik/sections/solution-demo";
 import { keyPointsSection } from "@/lib/zakazchik/sections/key-points";
+import { methodicalMaterialsSection } from "@/lib/zakazchik/sections/methodical-materials";
 import { materialsHubSection } from "@/lib/zakazchik/sections/materials/index";
 import { matMethodologySection } from "@/lib/zakazchik/sections/materials/mat-methodology";
 import { matProductionSection } from "@/lib/zakazchik/sections/materials/mat-production";
@@ -21,6 +22,7 @@ export const ZAKAZCHIK_SECTIONS: ZakazchikSection[] = [
   problemValueSection,
   researchEvidenceSection,
   solutionDemoSection,
+  methodicalMaterialsSection,
   methodologySection,
   pipelineSection,
   engineeringSpeedSection,
