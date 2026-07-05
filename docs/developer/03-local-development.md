@@ -10,8 +10,8 @@
 ## 3.2 Первый запуск
 
 ```bash
-git clone https://gitlab.vadimevgrafov.ru/learning/teacherflow.git
-cd teacherflow
+git clone https://github.com/tduhfajd/Hackathon-AI-Education-TeacherFlow.git
+cd Hackathon-AI-Education-TeacherFlow
 cp .env.example .env
 ```
 

@@ -115,7 +115,7 @@
 
 | Ресурс | URL / путь |
 |--------|------------|
-| Репозиторий | https://gitlab.vadimevgrafov.ru/learning/teacherflow |
+| Репозиторий | https://github.com/tduhfajd/Hackathon-AI-Education-TeacherFlow |
 | Prod | https://teacherflow.ru |
 | API docs | https://api.teacherflow.ru/docs |
 | Методология | `docs/difficulty-methodology.md` |

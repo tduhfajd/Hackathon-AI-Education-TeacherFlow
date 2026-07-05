@@ -10,6 +10,14 @@
 </p>
 
 <p align="center">
+  <img alt="Финалист хакатона" src="https://img.shields.io/static/v1?label=%D0%98%D0%98%20%D0%B4%D0%BB%D1%8F%20%D0%BE%D0%B1%D1%80%D0%B0%D0%B7%D0%BE%D0%B2%D0%B0%D0%BD%D0%B8%D1%8F&amp;message=%D1%84%D0%B8%D0%BD%D0%B0%D0%BB%D0%B8%D1%81%D1%82&amp;color=2f80ed&amp;style=for-the-badge">
+  <img alt="Solo project" src="https://img.shields.io/static/v1?label=solo&amp;message=project&amp;color=111111&amp;style=for-the-badge">
+  <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&amp;logo=python&amp;logoColor=white">
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-0.115-009688?style=for-the-badge&amp;logo=fastapi&amp;logoColor=white">
+  <img alt="Next.js 14" src="https://img.shields.io/badge/Next.js-14-000000?style=for-the-badge&amp;logo=nextdotjs&amp;logoColor=white">
+</p>
+
+<p align="center">
   <a href="https://teacherflow.ru">teacherflow.ru</a> ·
   <a href="https://teacherflow.ru/help">Справка</a> ·
   <a href="https://teacherflow.ru/zakazchik">О проекте</a> ·
@@ -29,11 +37,30 @@
 | **Кейс** | № 4 — «ИИ-генератор вариантов заданий» |
 | **Автор** | **Евграфов Вадим** · macadamm · Белгородский кампус Школы 21 |
 | **Контакты** | [@vadim_evgrafov](https://t.me/vadim_evgrafov) |
-| **Репозиторий** | https://gitlab.vadimevgrafov.ru/learning/teacherflow |
+| **Репозиторий** | https://github.com/tduhfajd/Hackathon-AI-Education-TeacherFlow |
 
 **Продакшен:** [teacherflow.ru](https://teacherflow.ru) · [API docs](https://api.teacherflow.ru/docs) · [share](https://share.teacherflow.ru).
 
 В UI — каталог школьных предметов (сначала **класс**, затем предмет по ФОП). Ядро с жёсткими YAML-политиками и **goldset**-контролем в CI: **математика 5–9**, **английский A2–B1**, **русский язык**; остальные предметы — с family-policies и пометкой «бета», по мере расширения фикстур.
+
+---
+
+## Хакатонный результат
+
+Проект разработан для хакатона **«ИИ для образования: автоматизация рутинных задач»** от **СберОбразования** и **Школы 21**. TeacherFlow участвовал в **кейсе 4 — «ИИ-генератор вариантов заданий»** и вышел в финал. Проект был разработан в соло-формате: автор, продукт, backend, frontend, методология, CI/goldset и деплой — **Евграфов Вадим**.
+
+| Достижение | Результат |
+|------------|-----------|
+| Статус | Финалист хакатона |
+| Формат участия | Соло-проект |
+| Кейс | № 4 — «ИИ-генератор вариантов заданий» |
+| Организаторы | СберОбразование × Школа 21 |
+
+### Сертификат
+
+<p align="center">
+  <img src="./docs/assets/certificates/ai-education-2026-finalist.png" alt="Диплом финалиста хакатона ИИ для образования" width="88%">
+</p>
 
 ---
 
@@ -180,8 +207,8 @@ teacherflow/
 **Нужно:** Docker + Compose v2, Git, порты 3000, 5432, 8000, 8080 (локально через nginx).
 
 ```bash
-git clone https://gitlab.vadimevgrafov.ru/learning/teacherflow.git
-cd teacherflow
+git clone https://github.com/tduhfajd/Hackathon-AI-Education-TeacherFlow.git
+cd Hackathon-AI-Education-TeacherFlow
 cp .env.example .env
 # Минимум без GigaChat:
 # LLM_BACKEND=fake
@@ -221,8 +248,8 @@ make smoke-e2e
 На сервере с **Docker** и **nginx-proxy** + Let's Encrypt:
 
 ```bash
-git clone https://gitlab.vadimevgrafov.ru/learning/teacherflow.git
-cd teacherflow
+git clone https://github.com/tduhfajd/Hackathon-AI-Education-TeacherFlow.git
+cd Hackathon-AI-Education-TeacherFlow
 cp .env.example .env
 # Заполнить: POSTGRES_PASSWORD, JWT_SECRET, GIGACHAT_*, LETSENCRYPT_EMAIL,
 # CORS_ALLOW_ORIGINS, NGINX_PROXY_NETWORK (имя сети proxy)

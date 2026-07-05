@@ -31,8 +31,8 @@
 ## 9.3 Первичный деплой (pet-server)
 
 ```bash
-git clone https://gitlab.vadimevgrafov.ru/learning/teacherflow.git
-cd teacherflow
+git clone https://github.com/tduhfajd/Hackathon-AI-Education-TeacherFlow.git
+cd Hackathon-AI-Education-TeacherFlow
 cp .env.example .env
 # Заполнить обязательно:
 # POSTGRES_PASSWORD, JWT_SECRET, GIGACHAT_*,

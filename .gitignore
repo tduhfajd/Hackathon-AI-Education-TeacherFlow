@@ -59,6 +59,9 @@ docs/*
 !docs/goldset/**
 !docs/antipatterns/
 !docs/antipatterns/**
+!docs/assets/
+!docs/assets/certificates/
+!docs/assets/certificates/**
 !docs/developer/
 !docs/developer/**
 !docs/project/
