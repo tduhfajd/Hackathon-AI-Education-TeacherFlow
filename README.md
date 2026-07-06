@@ -37,6 +37,7 @@
 | **Кейс** | № 4 — «ИИ-генератор вариантов заданий» |
 | **Автор** | **Евграфов Вадим** · macadamm · Белгородский кампус Школы 21 |
 | **Контакты** | [@vadim_evgrafov](https://t.me/vadim_evgrafov) |
+| **Портфолио** | https://vadimevgrafov.ru |
 | **Репозиторий** | https://github.com/tduhfajd/Hackathon-AI-Education-TeacherFlow |
 
 **Продакшен:** [teacherflow.ru](https://teacherflow.ru) · [API docs](https://api.teacherflow.ru/docs) · [share](https://share.teacherflow.ru).
@@ -310,6 +311,7 @@ make smoke-deploy   # с ноутбука
 ## Автор
 
 **Евграфов Вадим** (macadamm) · Белгородский кампус **Школы 21**  
+Портфолио: [vadimevgrafov.ru](https://vadimevgrafov.ru)  
 Telegram: [@vadim_evgrafov](https://t.me/vadim_evgrafov)
 
 Проект — хакатон **СберОбразование × Школа 21**, кейс **«ИИ-генератор вариантов заданий»**.
